@@ -71,7 +71,10 @@ status() {
     if [ -r $GS ]; then
         echo "  audio     $(gs blocks) blocks of 16 ms played: $(gs processed) by openMHA, $(gs fallback) by the guard's fallback"
         echo "  guard     now $(gs mode); output limited to $(gs ceiling) here too; longest fallback $(gs longest_fallback_ms) ms;"
-        echo "            $(gs watchdog_kills) hung openMHA stopped by the watchdog; $(gs clamped_samples) samples limited"
+        echo "            $(gs watchdog_kills) hung openMHA stopped by the watchdog, $(gs starved_waits) waits for a starved one;"
+        echo "            $(gs clamped_samples) samples limited"
+        echo "  queues    capture $(gs capture_backlog_ms) ms, guard and openMHA $(gs answer_ms) ms per block," \
+             "playback $(gs playback_queue_ms) ms (delay-test.sh adds openMHA's own delay)"
     else
         echo "  guard     not running (no $GS)"
     fi

@@ -53,7 +53,10 @@ int main(int argc, char **argv)
 
     /* The guard runs above the processing, so the processing can never starve it. */
     struct sched_param sp = { .sched_priority = 53 };
-    pthread_setschedparam(pthread_self(), SCHED_FIFO, &sp);
+    if (pthread_setschedparam(pthread_self(), SCHED_FIFO, &sp) != 0) {
+        fprintf(stderr, "guard: cannot set SCHED_FIFO 53\n");
+        return 1;
+    }
 
     /* Our own channel: with _NTO_CHF_FIXED_PRIORITY a message from a lower-priority client does not
      * lower this thread to the client's priority. The UNBLOCK and DISCONNECT flags make the kernel
@@ -79,7 +82,8 @@ int main(int argc, char **argv)
         struct _pulse pulse;
         struct lab_block b;
     } m;
-    int client = 0; /* rcvid of a client that is waiting for its next input block */
+    int client = 0;       /* rcvid of a client that is waiting for its next input block */
+    int client_scoid = 0; /* its connection: one client at a time */
     long blocks = 0, processed = 0, fallback = 0, run = 0;
     int was_fallback = 1;
     double next_report = now() + 10;
@@ -105,13 +109,18 @@ int main(int argc, char **argv)
             double left = waiting && !got ? end - now() : 0; /* 0: only what is already queued */
             uint64_t ns = left > 0 ? (uint64_t)(left * 1e9) : 0;
             TimerTimeout(CLOCK_MONOTONIC, _NTO_TIMEOUT_RECEIVE, NULL, &ns, NULL);
-            int rcvid = MsgReceive(chid, &m, sizeof m, NULL);
+            struct _msg_info info;
+            int rcvid = MsgReceive(chid, &m, sizeof m, &info);
             if (rcvid == -1)
                 break; /* the deadline passed, or nothing was queued */
             if (rcvid == 0) { /* a pulse from the kernel */
-                if (m.pulse.code == _PULSE_CODE_DISCONNECT) { /* the client has gone */
+                if (m.pulse.code == _PULSE_CODE_DISCONNECT) { /* a connection has gone */
+                    if (m.pulse.scoid == client_scoid) { /* our client: stop waiting for it */
+                        client_scoid = 0;
+                        client = 0;
+                        waiting = 0;
+                    }
                     ConnectDetach(m.pulse.scoid);
-                    waiting = 0;
                 } else if (m.pulse.code == _PULSE_CODE_UNBLOCK) { /* the client is being killed */
                     if (client == m.pulse.value.sival_int)
                         client = 0;
@@ -123,10 +132,15 @@ int main(int argc, char **argv)
                 MsgReply(rcvid, EOK, NULL, 0);
                 continue;
             }
-            if (m.type != LAB_MSG_BLOCK) {
-                MsgError(rcvid, ENOSYS);
+            if (m.type != LAB_MSG_BLOCK || info.msglen != (ssize_t)sizeof m.b) {
+                MsgError(rcvid, EINVAL); /* not a whole block */
                 continue;
             }
+            if (client_scoid && info.scoid != client_scoid) {
+                MsgError(rcvid, EBUSY); /* another client is connected */
+                continue;
+            }
+            client_scoid = info.scoid;
             client = rcvid; /* it is now blocked until we reply with its next input */
             if (waiting && m.b.seq == inb.seq) {
                 memcpy(outb.pcm, m.b.pcm, sizeof outb.pcm);

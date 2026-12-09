@@ -1,0 +1,430 @@
+From 9acbfae55cb24fb929505e27e5893088b18bec48 Mon Sep 17 00:00:00 2001
+From: usv240 <ujwalsureshv@gmail.com>
+Date: Wed, 9 Dec 2026 12:10:34 -0500
+Subject: [PATCH 9/9] io: MHAIOqnxmsg: bounded exchange, configuration errors
+ stop, unit tests
+
+- Each MsgSendv to the audio server is bounded to 1 s (TimerTimeout on send
+  and reply): a server that is alive but stuck no longer holds the
+  processing thread, or cmd=stop, for ever. On timeout it reconnects.
+- EPERM (wrong user) and EINVAL (block size or channels differ) stop the
+  loop and are reported through stop_event and last_error, instead of
+  being retried for ever while the server plays its fallback.
+- EINTR (the server let the client go during a signal) resends the block.
+- stop_event is called exactly once, on the processing thread, as
+  MHAIOalsa does.
+- New MHAIOqnxmsg_unit_tests.cpp (QNX only): an in-process server checks
+  the block exchange, both refusals, the timeout and reconnect, and stop
+  without a server.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ mha/plugins/io/Makefile                       |   2 +
+ mha/plugins/io/src/MHAIOqnxmsg.cpp            |  59 ++++-
+ mha/plugins/io/src/MHAIOqnxmsg_unit_tests.cpp | 234 ++++++++++++++++++
+ 3 files changed, 284 insertions(+), 11 deletions(-)
+ create mode 100644 mha/plugins/io/src/MHAIOqnxmsg_unit_tests.cpp
+
+diff --git a/mha/plugins/io/Makefile b/mha/plugins/io/Makefile
+index ba63070..370601d 100644
+--- a/mha/plugins/io/Makefile
++++ b/mha/plugins/io/Makefile
+@@ -63,6 +63,8 @@ ifeq "$(PLATFORM)" "QNX"
+ $(BUILD_DIR)/MHAIOalsa.o: CXXFLAGS += -D_QNX_SOURCE
+ # SETIOV, name_open() and MsgSendv() are QNX extensions, hidden by -D_XOPEN_SOURCE.
+ $(BUILD_DIR)/MHAIOqnxmsg.o: CXXFLAGS += -D_QNX_SOURCE
++# The unit-test runner compiles MHAIOqnxmsg.cpp with its tests.
++$(BUILD_DIR)/unit-test-runner: CXXFLAGS += -D_QNX_SOURCE
+ endif
+ 
+ $(BUILD_DIR)/MHAIOTCP$(PLUGIN_EXT) $(BUILD_DIR)/MHAIOAsterisk$(PLUGIN_EXT): $(BUILD_DIR)/mha_tcp.o
+diff --git a/mha/plugins/io/src/MHAIOqnxmsg.cpp b/mha/plugins/io/src/MHAIOqnxmsg.cpp
+index a64e128..0a842b7 100644
+--- a/mha/plugins/io/src/MHAIOqnxmsg.cpp
++++ b/mha/plugins/io/src/MHAIOqnxmsg.cpp
+@@ -28,8 +28,19 @@
+  *   block  (type 0x4802): header + output block (float, interleaved);
+  *                         seq = seq of the input block it answers;
+  *                         reply: header + next input block
++ *
++ * Errors: EPERM (wrong user) and EINVAL (block size or channels differ
++ * from the server's) are configuration errors: the loop stops and reports
++ * them, instead of retrying for ever while the server plays its fallback.
++ * EINTR (the server let us go while we were being signalled) resends the
++ * same block. Anything else, or no reply within 1 s, means the server is
++ * gone or stuck: reconnect.
+  */
+ 
++// QNX Neutrino only (the Makefile builds the plugin only there; the guard keeps
++// the unit-test runner, which compiles this file with its tests, building elsewhere).
++#ifdef __QNXNTO__
++
+ #include "mha_io_ifc.h"
+ #include "mha_toolbox.h"
+ #include "mha_signal.hh"
+@@ -45,6 +56,7 @@
+ #include <thread>
+ #include <chrono>
+ #include <atomic>
++#include <cstdio>
+ #include <iostream>
+ 
+ #define ERR_SUCCESS 0
+@@ -58,6 +70,7 @@ namespace {
+     const uint16_t MSG_HELLO = 0x4801u;
+     const uint16_t MSG_BLOCK = 0x4802u;
+     const uint32_t MAGIC = 0x31474d48u;
++    const uint64_t EXCHANGE_TIMEOUT_NS = 1000000000u; // send plus reply
+ 
+     struct msg_hdr {
+         uint16_t type;
+@@ -87,6 +100,7 @@ public:
+ 
+ private:
+     void loop();
++    void fail(const char* why);
+ 
+     unsigned int fragsize;
+     IOProcessEvent_t proc_event;
+@@ -119,6 +133,17 @@ void io_qnxmsg_t::release()
+     in.reset(nullptr);
+ }
+ 
++// Stops the processing loop with a configuration error, reported once
++// through stop_event (on this thread, as MHAIOalsa does).
++void io_qnxmsg_t::fail(const char* why)
++{
++    last_error.data = why;
++    snprintf(user_err_msg, MAX_USER_ERR, "MHAIOqnxmsg: %s", why);
++    std::cerr << user_err_msg << std::endl;
++    if (stop_event)
++        stop_event(stop_handle, 0, ERR_USER);
++}
++
+ void io_qnxmsg_t::loop()
+ {
+     if (priority.data >= 0) {
+@@ -164,12 +189,26 @@ void io_qnxmsg_t::loop()
+         }
+         SETIOV(&riov[0], &rh, sizeof rh);
+         SETIOV(&riov[1], in->buf, in_bytes);
++        // Bound the whole exchange: a server that is alive but no longer
++        // replies must not hold this thread (and cmd=stop) for ever.
++        uint64_t timeout = EXCHANGE_TIMEOUT_NS;
++        TimerTimeout(CLOCK_MONOTONIC, _NTO_TIMEOUT_SEND | _NTO_TIMEOUT_REPLY,
++                     nullptr, &timeout, nullptr);
+         if (MsgSendv(coid, siov, sparts, riov, 2) == -1) {
+-            // Refused (EPERM, EINVAL, EBUSY) or the server is gone (ESRCH,
+-            // EBADF): reconnect. A server restart costs no openMHA restart.
+             int e = errno;
+             send_errors.data++;
+             last_error.data = strerror(e);
++            if (e == EINTR)
++                continue; // resend the same block
++            if (e == EPERM || e == EINVAL) {
++                name_close(coid);
++                fail(e == EPERM
++                     ? "the server refused this user (EPERM)"
++                     : "the server needs a different block size or channel count (EINVAL)");
++                return;
++            }
++            // Busy (EBUSY), gone (ESRCH, EBADF) or stuck (ETIMEDOUT):
++            // reconnect. A server restart costs no openMHA restart.
+             name_close(coid);
+             coid = -1;
+             have_out = false;
+@@ -180,12 +219,9 @@ void io_qnxmsg_t::loop()
+         if (rh.magic != MAGIC || rh.type != MSG_BLOCK ||
+             rh.channels != (unsigned)nch_in || rh.frames != fragsize) {
+             send_errors.data++;
+-            last_error.data = "server block does not match fragsize or nchannels_in";
+             name_close(coid);
+-            coid = -1;
+-            have_out = false;
+-            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+-            continue;
++            fail("the server's blocks do not match fragsize or nchannels_in");
++            return;
+         }
+         seq = rh.seq;
+         if (!started) {
+@@ -195,8 +231,7 @@ void io_qnxmsg_t::loop()
+         }
+         int err = proc_event(proc_handle, in.get(), &out);
+         if (err != 0) {
+-            if (coid != -1)
+-                name_close(coid);
++            name_close(coid);
+             if (stop_event)
+                 stop_event(stop_handle, err, 0);
+             return;
+@@ -207,6 +242,8 @@ void io_qnxmsg_t::loop()
+     }
+     if (coid != -1)
+         name_close(coid);
++    if (stop_event)
++        stop_event(stop_handle, 0, 0);
+ }
+ 
+ void io_qnxmsg_t::start()
+@@ -220,8 +257,6 @@ void io_qnxmsg_t::stop()
+     stop_request = true;
+     if (main_loop.joinable())
+         main_loop.join();
+-    if (stop_event)
+-        stop_event(stop_handle, 0, 0);
+ }
+ 
+ io_qnxmsg_t::io_qnxmsg_t(unsigned int ifragsize,
+@@ -421,6 +456,8 @@ extern "C" {
+ #endif
+     }
+ }
++#endif // __QNXNTO__
++
+ /*
+  * Local Variables:
+  * compile-command: "make -C .."
+diff --git a/mha/plugins/io/src/MHAIOqnxmsg_unit_tests.cpp b/mha/plugins/io/src/MHAIOqnxmsg_unit_tests.cpp
+new file mode 100644
+index 0000000..7242024
+--- /dev/null
++++ b/mha/plugins/io/src/MHAIOqnxmsg_unit_tests.cpp
+@@ -0,0 +1,234 @@
++// This file is part of the HörTech Open Master Hearing Aid (openMHA)
++// Copyright © 2026 openmha-qnx contributors
++//
++// openMHA is free software: you can redistribute it and/or modify
++// it under the terms of the GNU Affero General Public License as published by
++// the Free Software Foundation, version 3 of the License.
++//
++// openMHA is distributed in the hope that it will be useful,
++// but WITHOUT ANY WARRANTY; without even the implied warranty of
++// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++// GNU Affero General Public License, version 3 for more details.
++//
++// You should have received a copy of the GNU Affero General Public License,
++// version 3 along with openMHA.  If not, see <http://www.gnu.org/licenses/>.
++
++// Tests of MHAIOqnxmsg through its plugin interface, against a small audio
++// server in a thread of the test (QNX Neutrino only: it uses name_attach,
++// MsgReceive and MsgReply like hearing-guard does).
++
++#ifdef __QNXNTO__
++
++#include <gtest/gtest.h>
++#include "mha_io_ifc.h"
++#include "mha_signal.hh"
++
++#include <sys/dispatch.h>
++#include <sys/iomsg.h>
++#include <sys/neutrino.h>
++#include <unistd.h>
++#include <errno.h>
++#include <atomic>
++#include <chrono>
++#include <cstring>
++#include <string>
++#include <thread>
++#include <vector>
++
++extern "C" {
++int MHA_DYNAMIC_IOInit(int, float, IOProcessEvent_t, void*, IOStartedEvent_t,
++                       void*, IOStoppedEvent_t, void*, void**);
++int MHA_DYNAMIC_IOPrepare(void*, int, int);
++int MHA_DYNAMIC_IOStart(void*);
++int MHA_DYNAMIC_IOStop(void*);
++int MHA_DYNAMIC_IORelease(void*);
++int MHA_DYNAMIC_IOSetVar(void*, const char*, char*, unsigned int);
++const char* MHA_DYNAMIC_IOStrError(void*, int);
++void MHA_DYNAMIC_IODestroy(void*);
++}
++
++namespace {
++const unsigned FRAMES = 64, CH = 2;
++struct hdr { uint16_t type, channels; uint32_t frames, seq, magic; };
++const uint16_t HELLO = 0x4801, BLOCK = 0x4802;
++const uint32_t MAGIC = 0x31474d48u;
++
++/* What the server does with the first message of each connection. */
++enum class mode { serve, refuse_eperm, refuse_einval, stall_after_5 };
++
++/* A minimal audio server: replies with input blocks whose samples are
++ * seq + 0.001 * index, and records the output blocks it gets back. */
++struct server {
++    std::string name = "mhaio-test-" + std::to_string(getpid());
++    mode m;
++    name_attach_t* att = nullptr;
++    std::thread t;
++    std::atomic<bool> quit{false};
++    std::atomic<int> blocks{0}, wrong{0}, hellos{0};
++    explicit server(mode mm) : m(mm) {
++        att = name_attach(nullptr, name.c_str(), 0);
++        EXPECT_NE(nullptr, att) << strerror(errno);
++        t = std::thread([this] { run(); });
++    }
++    ~server() {
++        quit = true;
++        t.join();
++        name_detach(att, 0);
++    }
++    void reply(int rcvid, uint32_t seq) {
++        hdr h{BLOCK, CH, FRAMES, seq, MAGIC};
++        std::vector<float> in(FRAMES * CH);
++        for (unsigned i = 0; i < in.size(); ++i)
++            in[i] = (float)seq + 0.001f * (float)i;
++        iov_t iov[2];
++        SETIOV(&iov[0], &h, sizeof h);
++        SETIOV(&iov[1], in.data(), in.size() * sizeof(float));
++        MsgReplyv(rcvid, EOK, iov, 2);
++    }
++    void run() {
++        union { uint16_t type; struct _pulse pulse; struct { hdr h; float d[FRAMES * CH]; } b; } rx;
++        uint32_t seq = 0;
++        while (!quit) {
++            uint64_t ns = 50000000;
++            TimerTimeout(CLOCK_MONOTONIC, _NTO_TIMEOUT_RECEIVE, nullptr, &ns, nullptr);
++            struct _msg_info info;
++            int rcvid = MsgReceive(att->chid, &rx, sizeof rx, &info);
++            if (rcvid <= 0) {
++                if (rcvid == 0 && rx.pulse.code == _PULSE_CODE_DISCONNECT)
++                    ConnectDetach(rx.pulse.scoid);
++                if (rcvid == 0 && rx.pulse.code == _PULSE_CODE_UNBLOCK)
++                    MsgError(rx.pulse.value.sival_int, EINTR); // as hearing-guard does
++                continue;
++            }
++            if (rx.type == _IO_CONNECT) { MsgReply(rcvid, EOK, nullptr, 0); continue; }
++            if (rx.type >= _IO_BASE && rx.type <= _IO_MAX) { MsgError(rcvid, ENOSYS); continue; }
++            if (rx.type == HELLO) {
++                ++hellos;
++                if (m == mode::refuse_eperm) { MsgError(rcvid, EPERM); continue; }
++                if (m == mode::refuse_einval) { MsgError(rcvid, EINVAL); continue; }
++                reply(rcvid, ++seq);
++                continue;
++            }
++            // A block: it must answer the last input, processed (times 2).
++            for (unsigned i = 0; i < FRAMES * CH; ++i)
++                if (rx.b.h.seq != seq || rx.b.d[i] != 2.0f * ((float)seq + 0.001f * (float)i)) {
++                    ++wrong;
++                    break;
++                }
++            ++blocks;
++            reply(rcvid, ++seq);
++            if (m == mode::stall_after_5 && blocks == 5) {
++                // Stop receiving for 1.5 s, as a server stuck elsewhere would: the
++                // client's next send must time out, and it must reconnect.
++                m = mode::serve;
++                std::this_thread::sleep_for(std::chrono::milliseconds(1500));
++            }
++        }
++    }
++};
++
++struct client {
++    void* h = nullptr;
++    std::atomic<int> started{0}, stopped{0}, last_io_err{0};
++    static int proc(void*, mha_wave_t* s, mha_wave_t** out) {
++        static MHASignal::waveform_t w(FRAMES, CH);
++        for (unsigned i = 0; i < FRAMES * CH; ++i)
++            w.buf[i] = 2.0f * s->buf[i];
++        *out = &w;
++        return 0;
++    }
++    static void on_start(void* c) { ++((client*)c)->started; }
++    static void on_stop(void* c, int, int io_err) {
++        ++((client*)c)->stopped;
++        ((client*)c)->last_io_err = io_err;
++    }
++    explicit client(const std::string& name) {
++        EXPECT_EQ(0, MHA_DYNAMIC_IOInit(FRAMES, 48000, proc, this, on_start, this, on_stop, this, &h));
++        char r[256];
++        EXPECT_EQ(0, MHA_DYNAMIC_IOSetVar(h, ("name=" + name).c_str(), r, sizeof r));
++        EXPECT_EQ(0, MHA_DYNAMIC_IOPrepare(h, CH, CH));
++    }
++    ~client() { MHA_DYNAMIC_IORelease(h); MHA_DYNAMIC_IODestroy(h); }
++    std::string get(const char* var) {
++        char r[256] = "";
++        MHA_DYNAMIC_IOSetVar(h, (std::string(var) + "?val").c_str(), r, sizeof r);
++        return r;
++    }
++};
++
++template <class F> bool wait_for(F cond, int ms) {
++    for (int i = 0; i < ms / 10; ++i) {
++        if (cond()) return true;
++        std::this_thread::sleep_for(std::chrono::milliseconds(10));
++    }
++    return cond();
++}
++}
++
++TEST(MHAIOqnxmsg, exchanges_blocks_with_the_server_in_order)
++{
++    server s(mode::serve);
++    client c(s.name);
++    ASSERT_EQ(0, MHA_DYNAMIC_IOStart(c.h));
++    EXPECT_TRUE(wait_for([&] { return s.blocks >= 50; }, 5000));
++    EXPECT_EQ(0, MHA_DYNAMIC_IOStop(c.h));
++    EXPECT_EQ(0, s.wrong.load()) << "an output block did not answer its input";
++    EXPECT_EQ(1, s.hellos.load());
++    EXPECT_EQ(1, c.started.load());
++    EXPECT_EQ(1, c.stopped.load()) << "stop_event must be called exactly once";
++    EXPECT_EQ(0, c.last_io_err.load());
++    EXPECT_EQ("1", c.get("connects"));
++}
++
++TEST(MHAIOqnxmsg, wrong_user_stops_with_an_error_instead_of_retrying)
++{
++    server s(mode::refuse_eperm);
++    client c(s.name);
++    ASSERT_EQ(0, MHA_DYNAMIC_IOStart(c.h));
++    EXPECT_TRUE(wait_for([&] { return c.stopped >= 1; }, 3000));
++    std::this_thread::sleep_for(std::chrono::milliseconds(200));
++    EXPECT_EQ(1, s.hellos.load()) << "a refusal for the wrong user must not be retried";
++    EXPECT_EQ(1, c.stopped.load());
++    EXPECT_NE(0, c.last_io_err.load());
++    EXPECT_NE(std::string::npos, std::string(MHA_DYNAMIC_IOStrError(c.h, c.last_io_err)).find("EPERM"));
++    MHA_DYNAMIC_IOStop(c.h);
++    EXPECT_EQ(1, c.stopped.load());
++}
++
++TEST(MHAIOqnxmsg, wrong_block_size_stops_with_an_error)
++{
++    server s(mode::refuse_einval);
++    client c(s.name);
++    ASSERT_EQ(0, MHA_DYNAMIC_IOStart(c.h));
++    EXPECT_TRUE(wait_for([&] { return c.stopped >= 1; }, 3000));
++    EXPECT_EQ(1, s.hellos.load());
++    EXPECT_NE(std::string::npos, std::string(MHA_DYNAMIC_IOStrError(c.h, c.last_io_err)).find("EINVAL"));
++    MHA_DYNAMIC_IOStop(c.h);
++}
++
++TEST(MHAIOqnxmsg, a_server_that_stops_replying_is_left_and_reconnected)
++{
++    server s(mode::stall_after_5);
++    client c(s.name);
++    ASSERT_EQ(0, MHA_DYNAMIC_IOStart(c.h));
++    // After the 5th block the server stops receiving for 1.5 s: the client's
++    // send times out after 1 s, and it reconnects.
++    EXPECT_TRUE(wait_for([&] { return s.blocks >= 20; }, 6000));
++    EXPECT_EQ(0, MHA_DYNAMIC_IOStop(c.h));
++    EXPECT_EQ(2, s.hellos.load());
++    EXPECT_EQ("2", c.get("connects"));
++    EXPECT_NE(std::string::npos, c.get("last_error").find("timed out"));
++    EXPECT_EQ(1, c.stopped.load());
++}
++
++TEST(MHAIOqnxmsg, stop_returns_while_the_server_is_absent)
++{
++    client c("mhaio-test-no-such-server");
++    ASSERT_EQ(0, MHA_DYNAMIC_IOStart(c.h));
++    std::this_thread::sleep_for(std::chrono::milliseconds(100));
++    EXPECT_EQ(0, MHA_DYNAMIC_IOStop(c.h));
++    EXPECT_EQ(0, c.started.load());
++    EXPECT_EQ(1, c.stopped.load());
++}
++
++#endif
+-- 
+2.47.0.windows.2
+

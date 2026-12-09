@@ -1,6 +1,11 @@
 #!/bin/sh
 # recovery-time.sh: what the wearer hears when a part of the hearing chain fails, and for how long.
-# Usage: sh recovery-time.sh [rounds]. Needs the chain from hearing-up.sh.
+# Usage: sh recovery-time.sh [-t] [rounds]. Needs the chain from hearing-up.sh.
+#   -t  restarts hearing-guard with a test tone in place of the microphone (-26 dB RMS, four sines) and a
+#       record of every block it plays (/tmp/guard-levels.txt; fault times in /tmp/guard-faults.txt), so
+#       the output can be checked for silence, not only for bytes: QEMU's timed audio backend gives the
+#       guest a silent microphone. The normal guard is restored at the end.
+#       host/plot-levels.py draws the record.
 # For each fault:
 #   missing    audio that did not play, in ms: over a window from just before the fault to 3 s after
 #              recovery, the bytes the virtio driver played (its own counter, so independent of the parts
@@ -10,6 +15,9 @@
 #              output was back. Counted by the guard in 16 ms blocks, so exact to one block.
 #   openMHA    whether openMHA had to restart (it reconnects to a restarted guard instead).
 #   /dev/mha   when the control path is back, if it went away (only an openMHA restart takes it away).
+#   silent     (-t) blocks the guard played silent although its input was not (guard_dsp.h: output more
+#              than 40 dB below the input). A gap in the device (guard or io-snd restart) is not a block:
+#              it shows as missing audio, and as missing time in the level record.
 export LD_LIBRARY_PATH=/data/snd/lib:/data/snd/dll:$LD_LIBRARY_PATH
 played() { /data/snd/vsnd/vsnd-info 2>/dev/null | sed -n 's/.*bytes_submitted=\([0-9]*\).*/\1/p'; }
 pid() { pidin -F '%a %N' 2>/dev/null | awk -v n="$1" '$2 == n { print $1; exit }'; }
@@ -25,7 +33,8 @@ since() { echo "$1 $(now)" | awk '{printf "%.1f", $2 - $1}'; }
 measure() { # $1 = label, $2 = signal, $3 = process name
     waitfor /dev/mha 30 >/dev/null 2>&1; sleep 4
     m0=$(pid mha); g0=$(pid hearing-guard); fb0=$(gs fallback); k0=$(gs watchdog_kills); last=$(played)
-    s0=$(stamp); t0=$(now); slay -s $2 $3 >/dev/null
+    sl0=$(gs silent_blocks)
+    s0=$(stamp); t0=$(now); echo "$t0 $1" >> /tmp/guard-faults.txt; slay -s $2 $3 >/dev/null
     stopped=""; ta=""; tp=""; td=""; gone=""
     while :; do
         el=$(since $t0)
@@ -57,11 +66,20 @@ measure() { # $1 = label, $2 = signal, $3 = process name
     fi
     # Blocks the guard played from its fallback in this window (a restarted guard counts from 0).
     [ "$(pid hearing-guard)" = "$g0" ] && fb=$(( $(gs fallback) - fb0 )) || fb=$(gs fallback)
+    [ "$(pid hearing-guard)" = "$g0" ] && sl=$(( $(gs silent_blocks) - sl0 )) || sl=$(gs silent_blocks)
+    [ -n "$TEST" ] && sl="; silent blocks $sl" || sl=""
     [ "$(pid mha)" = "$m0" ] && m="openMHA kept running" || m="openMHA restarted, /dev/mha back after ${td} s"
     w=""; [ "$(gs watchdog_kills)" != "$k0" ] && [ "$(pid hearing-guard)" = "$g0" ] && w=", stopped by the guard's watchdog"
-    echo "$1: $s; unprocessed (fallback) $(( fb * 16 )) ms, openMHA output at ${tp} s; $m$w"
+    echo "$1: $s; unprocessed (fallback) $(( fb * 16 )) ms, openMHA output at ${tp} s; $m$w$sl"
 }
 
+TEST=""; [ "$1" = -t ] && { TEST=1; shift; }
+if [ -n "$TEST" ]; then
+    echo 'GUARD_TEST="-t tone:-26 -r /tmp/guard-levels.txt"' > /tmp/guard-test.env
+    rm -f /tmp/guard-levels.txt /tmp/guard-faults.txt
+    slay -s KILL hearing-guard >/dev/null; sleep 3   # SLM restarts it with the test signal
+    echo "test signal: $(gs test_signal), level record /tmp/guard-levels.txt"
+fi
 waitfor /dev/mha 30 >/dev/null 2>&1; sleep 2
 for i in 1 2 3; do s0=$(stamp); sleep 6; s1=$(stamp); echo "no fault, 6 s: missing $(missing "$s0" "$s1") ms"; done
 # Killing mha-resmgr must not touch audio: the counter keeps growing during its restart.
@@ -74,3 +92,8 @@ for r in $(seq 1 ${1:-3}); do
     measure "kill -9 hearing-guard" KILL hearing-guard
     measure "SIGABRT io-snd" ABRT io-snd
 done
+if [ -n "$TEST" ]; then
+    sleep 3
+    awk '!/^#/ { n++; if ($3 == "F") f++ } END { printf "level record: %d blocks, %d from the fallback\n", n, f }' /tmp/guard-levels.txt
+    rm -f /tmp/guard-test.env; slay -s KILL hearing-guard >/dev/null; sleep 3   # back to the microphone
+fi

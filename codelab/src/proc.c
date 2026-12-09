@@ -39,8 +39,10 @@ int main(int argc, char **argv)
         b.seq = 0; /* "I am here" */
         /* Send our output, and stay blocked until the guard replies with the next input block. */
         while (MsgSend(coid, &b, sizeof b, &b, sizeof b) != -1) {
-            for (int i = 0; i < LAB_MSG_SAMPLES; ++i)
-                b.pcm[i] = (int16_t)(b.pcm[i] * gain);
+            for (int i = 0; i < LAB_MSG_SAMPLES; ++i) {
+                float v = b.pcm[i] * gain; /* saturate: a gain above 1 must not wrap around */
+                b.pcm[i] = (int16_t)(v > 32767.0f ? 32767.0f : v < -32768.0f ? -32768.0f : v);
+            }
             /* b.seq already holds the number of the block we answer */
             ++processed;
         }

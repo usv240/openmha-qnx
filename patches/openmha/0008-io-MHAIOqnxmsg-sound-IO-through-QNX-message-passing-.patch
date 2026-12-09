@@ -1,7 +1,7 @@
 From f4c40aaf173862e16cdcf04070a56b75ce8fa520 Mon Sep 17 00:00:00 2001
 From: usv240 <ujwalsureshv@gmail.com>
 Date: Wed, 9 Dec 2026 10:38:56 -0500
-Subject: [PATCH 8/8] io: MHAIOqnxmsg, sound IO through QNX message passing
+Subject: [PATCH 8/9] io: MHAIOqnxmsg, sound IO through QNX message passing
  (QNX only)
 
 openMHA connects by name (name_open) to an audio server that owns the

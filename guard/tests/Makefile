@@ -7,7 +7,7 @@ SAMPLES ?= 1000000
 
 all: test
 
-test_guard_dsp: test_guard_dsp.c ../guard_dsp.h
+test_guard_dsp: test_guard_dsp.c ../guard_dsp.h ../guard_watch.h
 	$(CC) $(CFLAGS) $(SAN) -o $@ test_guard_dsp.c -lm
 
 test: test_guard_dsp

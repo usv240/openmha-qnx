@@ -1,7 +1,7 @@
 From 367ebe1bc0cd4ccdde3bc501b4cca281d04c08b1 Mon Sep 17 00:00:00 2001
 From: usv240 <ujwalsureshv@gmail.com>
 Date: Tue, 8 Dec 2026 20:07:49 -0500
-Subject: [PATCH 2/8] Build the ALSA io plugin on QNX
+Subject: [PATCH 2/9] Build the ALSA io plugin on QNX
 
 QNX 8.0 ships an ALSA-compatible libasound (alsa/asoundlib.h) on top of
 io-snd, so MHAIOalsa builds unchanged apart from one flag: QNX's
