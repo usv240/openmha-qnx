@@ -44,6 +44,16 @@ static int starts_with(const char *s, const char *prefix)
     return strncmp(s, prefix, strlen(prefix)) == 0;
 }
 
+/* An allow prefix names a variable or a part of the tree, whole names only: "a.b" allows a.b and
+ * a.b.c, not a.bc. (Deny prefixes stay plain text prefixes: denying more is the safe side.) */
+static int under(const char *name, size_t nl, const char *prefix)
+{
+    size_t pl = strlen(prefix);
+    if (pl == 0 || pl > nl || strncmp(name, prefix, pl) != 0)
+        return 0;
+    return pl == nl || prefix[pl - 1] == '.' || name[pl] == '.';
+}
+
 int policy_add_rule(struct policy *p, const char *spec)
 {
     const char *a = strchr(spec, ':');
@@ -193,7 +203,7 @@ const char *policy_check(const struct policy *p, const char *line, char *canon, 
         }
     if (p->nallow) {
         for (int i = 0; i < p->nallow; ++i)
-            if (starts_with(canon, p->allow[i]))
+            if (under(name, nl, p->allow[i]))
                 return NULL;
         return refuse(why, whylen, "refused: \"%s\" is not one of the settings that may be changed here", name);
     }

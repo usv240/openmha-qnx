@@ -97,6 +97,10 @@ static void table(void)
     expect(&d, "mha.calib_out.softclip.hardlimit=1", 0, NULL);
     expect(&d, "mha. calib_out.softclip.hardlimit=1", 0, NULL);
     expect(&d, "mha.mhachain.rec_in.prefix=/data/evil-", 0, NULL);
+    /* an allow prefix covers whole names: rec_in.record, not a longer name that starts with it */
+    expect(&d, "mha.mhachain.rec_in.record=yes", 1, NULL);
+    expect(&d, "mha.mhachain.rec_in.recordx=yes", 0, NULL);
+    expect(&d, "mha.mhachain.rec_in.record_path=/data/evil", 0, NULL);
     expect(&d, "io.priority=0", 0, NULL);
     expect(&d, "cmd=quit", 0, NULL);
     expect(&d, "cmd = quit", 0, NULL);
@@ -231,6 +235,14 @@ static unsigned rnd(unsigned n)
 }
 
 static int starts(const char *s, const char *p) { return strncmp(s, p, strlen(p)) == 0; }
+/* The model's allow rule: whole names only (a.b allows a.b and a.b.c, not a.bc). */
+static int allowed_by(const char *path, const char *prefix)
+{
+    size_t pl = strlen(prefix), nl = strlen(path);
+    if (pl == 0 || pl > nl || strncmp(path, prefix, pl) != 0)
+        return 0;
+    return pl == nl || prefix[pl - 1] == '.' || path[pl] == '.';
+}
 
 /* Checks one line against the model. Returns NULL if the policy refused it or if its verdict is
  * consistent with what openMHA would do, else what went wrong. */
@@ -276,7 +288,7 @@ static const char *consistent(const struct policy *p, const char *line, int *was
         }
     if (p->nallow && !ruled) {
         for (int i = 0; i < p->nallow; ++i)
-            if (starts(full, p->allow[i]))
+            if (allowed_by(path, p->allow[i]))
                 return NULL;
         return "wrote a setting that is not allowed";
     }
