@@ -434,6 +434,10 @@ static int io_write(resmgr_context_t *ctp, io_write_t *msg, RESMGR_OCB_T *ocb)
     ocb->len = 0;
     ocb->reply[0] = '\0';
     char *save = NULL, *copy = strdup(text);
+    if (!copy) {
+        free(text);
+        return ENOMEM;
+    }
     int nlines = 0;
     for (char *line = strtok_r(copy, "\n", &save); line; line = strtok_r(NULL, "\n", &save)) {
         trim(line);
@@ -457,7 +461,10 @@ static int io_write(resmgr_context_t *ctp, io_write_t *msg, RESMGR_OCB_T *ocb)
 
     /* Pass 2: send, collecting openMHA's replies for the next read() on this open. Each assignment first
      * records openMHA's current value; if openMHA rejects a later line, the earlier ones are put back,
-     * so a write is applied whole or not at all. Kept settings change only when the whole write did. */
+     * so a write is applied whole or not at all. Kept settings change only when the whole write did.
+     * Everything a line needs for that (its old value, a copy for the kept settings) is in hand before
+     * the line is sent: a line that could not be undone is not sent. If openMHA goes away part-way, SLM
+     * restarts it with this manager, which replays the kept settings, so the partial write is gone too. */
     int result = EOK, nundo = 0, nkeep = 0;
     char **undo = calloc((size_t)nlines + 1, sizeof *undo);
     char **keep = calloc((size_t)nlines + 1, sizeof *keep);
@@ -481,12 +488,31 @@ static int io_write(resmgr_context_t *ctp, io_write_t *msg, RESMGR_OCB_T *ocb)
             result = EPERM; /* cannot happen: pass 1 checked the same text */
             break;
         }
-        char before[POLICY_LINE_MAX];
-        int have_before = undo_line(canon, before, sizeof before) == 0;
+        size_t nl = strcspn(canon, "=?");
+        char *before = NULL, *kc = NULL;
+        if (canon[nl] == '=' && nlines > 1) {
+            char b[POLICY_LINE_MAX];
+            if (undo_line(canon, b, sizeof b) != 0 || !(before = strdup(b))) {
+                ++n_errors;
+                ocb->len += (size_t)snprintf(ocb->reply + ocb->len, sizeof ocb->reply - ocb->len,
+                                             "cannot read the current value of %.*s, so it could not be put back: "
+                                             "not sent\n", (int)nl, canon);
+                result = EIO;
+                break;
+            }
+        }
+        if (r >= 0 && state_path && !(kc = strdup(canon))) {
+            free(before);
+            result = ENOMEM;
+            break;
+        }
         int ok = mha_command(canon, ocb->reply, &ocb->len, sizeof ocb->reply);
-        if (ok == 1 && have_before && nundo < nlines)
-            undo[nundo++] = strdup(before);
+        if (ok == 1 && before)
+            undo[nundo++] = before;
+        else
+            free(before);
         if (ok < 0) {
+            free(kc);
             ++n_errors;
             ocb->len += (size_t)snprintf(ocb->reply + ocb->len, sizeof ocb->reply - ocb->len,
                                          "openMHA not reachable at %s:%d\n", mha_host, mha_port);
@@ -495,17 +521,18 @@ static int io_write(resmgr_context_t *ctp, io_write_t *msg, RESMGR_OCB_T *ocb)
         }
         ++n_sent;
         if (!ok) {
+            free(kc);
             ++n_errors;
             result = EINVAL;
             break;
         }
-        if (r >= 0 && state_path && nkeep < nlines) {
+        if (kc) {
             keep_rule[nkeep] = r;
-            keep[nkeep++] = strdup(canon);
+            keep[nkeep++] = kc;
         }
     }
-    if (result == EINVAL && nundo) {
-        /* The failed line was not applied; undo the ones before it, newest first. */
+    if (result != EOK && result != EHOSTUNREACH && nundo) {
+        /* The failed line was not applied (or not sent); undo the ones before it, newest first. */
         char scratch[LINE_MAX_LEN * 2];
         int restored = 0;
         for (int i = nundo - 1; i >= 0; --i) {
