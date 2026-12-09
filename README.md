@@ -142,6 +142,20 @@ no QNX needed ([`mha-resmgr/tests`](mha-resmgr/tests)):
 
 All run in [CI](.github/workflows/ci.yml).
 
+## Codelab: sound on QNX 8.0 in QEMU
+
+[`codelab/qnx-audio-qemu.md`](codelab/qnx-audio-qemu.md) is a one-hour hands-on lab in the format of
+[QNX's codelabs](https://qnx.github.io/codelabs/), and needs no openMHA build. It goes from a silent
+VM to a supervised real-time audio app:
+- give QEMU a virtio sound card and start io-snd;
+- play a tone, then loop the microphone back, with QNX's libasound;
+- keep audio running under CPU load with SCHED_FIFO;
+- supervise it with SLM;
+- guard one setting with a small resource manager.
+
+Every step has been run on QNX 8.0, and the outputs shown are from that run. Under two CPU hogs, the
+loopback processed 310 of 1875 blocks at default priority and 1870 of 1875 at SCHED_FIFO 50.
+
 ## What is in this repository
 
 | Path | What it is |

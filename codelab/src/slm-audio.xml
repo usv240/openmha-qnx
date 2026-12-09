@@ -1,0 +1,29 @@
+<?xml version="1.0"?>
+<!-- QNX System Launch and Monitor (SLM) configuration for codelab step 6.
+     Start:  slm -V -v -R 10/min /data/slm-audio.xml &
+     Order:  io-snd (through the io-snd-run.sh wrapper, because io-snd daemonizes) -> loopback.
+     Repair: a component that dies is restarted at once (backoff 0). loopback depends on io-snd with
+             state="session": when io-snd is restarted, loopback is stopped and restarted with it,
+             because its PCM handles died with the old io-snd.
+     Same structure as target/slm-hearing.xml, which runs the full openMHA chain. -->
+<SLM:system>
+
+  <SLM:component name="io-snd">
+    <SLM:command>/bin/sh</SLM:command>
+    <SLM:args>/data/io-snd-run.sh</SLM:args>
+    <SLM:stdout iomode="a">/tmp/io-snd.log</SLM:stdout>
+    <SLM:stderr iomode="a">/tmp/io-snd.log</SLM:stderr>
+    <SLM:waitfor wait="pathname" polltime="100:10000">/dev/snd/pcmC0D1c</SLM:waitfor>
+    <SLM:repair backoff="0">restart</SLM:repair>
+  </SLM:component>
+
+  <SLM:component name="loopback">
+    <SLM:command>/bin/sh</SLM:command>
+    <SLM:args>/data/loopback-run.sh</SLM:args>
+    <SLM:depend state="session">io-snd</SLM:depend>
+    <SLM:stdout iomode="a">/tmp/loopback.log</SLM:stdout>
+    <SLM:stderr iomode="a">/tmp/loopback.log</SLM:stderr>
+    <SLM:repair backoff="0">restart</SLM:repair>
+  </SLM:component>
+
+</SLM:system>
