@@ -4,3 +4,11 @@ __pycache__/
 *.pyc
 guest-out.wav
 console.log
+host/image/
+host/qemu.pid
+host/qemu-stderr.log
+host/measure.cfg
+mha-resmgr/tests/test_policy
+mha-resmgr/tests/fuzz_policy
+mha-resmgr/tests/corpus/
+*.exe

@@ -10,20 +10,33 @@ step "configure --platform=QNX"
 grep -E 'PLATFORM|ALSA' "$WORK/openmha-configure.log" || true
 
 step "make (log: $WORK/openmha-build.log)"
-make -j"$(nproc)" > "$WORK/openmha-build.log" 2>&1 || { grep -E 'error' "$WORK/openmha-build.log" | head -20; exit 1; }
+make -j"$JOBS" > "$WORK/openmha-build.log" 2>&1 || { grep -E 'error:|\*\*\*|undefined reference' "$WORK/openmha-build.log" | head -20; exit 1; }
 test -x mha/frameworks/$BUILD_DIR/mha
 test -f mha/plugins/io/$BUILD_DIR/MHAIOalsa.so
-echo "plugins: $(find mha/plugins -path "*/$BUILD_DIR/*.so" | wc -l)"
+{ echo "openMHA $(cat version 2>/dev/null) at $(git log -1 --format='%h %s') ($(git rev-list --count "$OPENMHA_COMMIT"..HEAD) patches)"
+  echo "compiler: $($TRIPLE-gcc --version | head -1)"
+  echo "plugins built: $(find mha/plugins -path "*/$BUILD_DIR/*.so" | wc -l)"
+  echo "mha: $(file -b mha/frameworks/$BUILD_DIR/mha | cut -d, -f1-2)"; } | tee "$OUT/build-summary.txt"
 
 step "unit-test runners"
+# Every openMHA directory with *_unit_tests.cpp, except plugins that are not built for QNX and tests
+# that upstream keeps disabled; the list and the reasons are recorded in $OUT/unit-test-dirs.txt.
 # compiler_id_unit_tests.cpp needs Boost.Predef, which is not part of this cross build.
-ut_dirs="mha/libmha mha/frameworks mha/plugins/io mha/plugins/ac_mul mha/plugins/acrec mha/plugins/altconfig
-  mha/plugins/dc mha/plugins/dc_simple mha/plugins/delay mha/plugins/example7 mha/plugins/fshift
-  mha/plugins/overlapadd mha/plugins/wave2spec mha/plugins/windnoise"
+ut_dirs=""; skipped=""
+for d in $(find mha -name '*_unit_tests.cpp' -printf '%h\n' | sed 's#/src$##' | sort -u); do
+    case $d in
+    */disabled) skipped="$skipped $d (disabled upstream);"; continue ;;
+    mha/plugins/*) ls $d/$BUILD_DIR/*.so >/dev/null 2>&1 || { skipped="$skipped $d (plugin not built for QNX);"; continue; } ;;
+    esac
+    ut_dirs="$ut_dirs $d"
+done
+{ echo "unit-test directories built: $(echo $ut_dirs | wc -w)"; for d in $ut_dirs; do echo "  $d"; done
+  echo "skipped:${skipped:- none}"; } | tee "$OUT/unit-test-dirs.txt"
 for d in $ut_dirs; do
     extra=()
     [ $d = mha/libmha ] && extra=("unit_tests_test_files=$(cd mha/libmha && ls src/*_unit_tests.cpp | grep -v compiler_id | tr '\n' ' ')")
-    make -C $d $BUILD_DIR/unit-test-runner "${extra[@]}" >> "$WORK/openmha-unittests.log" 2>&1
+    make -C $d $BUILD_DIR/unit-test-runner "${extra[@]}" >> "$WORK/openmha-unittests.log" 2>&1 \
+        || { echo "unit-test runner for $d failed:"; tail -20 "$WORK/openmha-unittests.log"; exit 1; }
     echo "built $d"
 done
 

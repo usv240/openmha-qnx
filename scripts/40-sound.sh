@@ -29,6 +29,9 @@ tar -C $S -cf "$OUT/slm-pkg.tar" .; rm -rf $S
 step "hog (CPU load generator for target/hog.sh)"
 qcc -Vgcc_nto$ARCH -O2 -Wall -Wextra -Werror -o "$OUT/hog" "$REPO/target/src/hog.c"
 
+step "mhatalk (minimal openMHA control client for the tests)"
+qcc -Vgcc_nto$ARCH -std=gnu11 -O2 -Wall -Wextra -Werror -o "$OUT/mhatalk" "$REPO/target/src/mhatalk.c" -lsocket
+
 step "mha-resmgr (/dev/mha)"
-qcc -Vgcc_nto$ARCH -std=gnu11 -O2 -Wall -Wextra -Werror -o "$OUT/mha-resmgr" "$REPO/mha-resmgr/mha-resmgr.c" -lsocket
+qcc -Vgcc_nto$ARCH -std=gnu11 -O2 -Wall -Wextra -Werror -o "$OUT/mha-resmgr" "$REPO/mha-resmgr/mha-resmgr.c" "$REPO/mha-resmgr/policy.c" -lsocket
 ls -la "$OUT"

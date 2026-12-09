@@ -1,6 +1,10 @@
-# Boots the QNX 8.0 x86_64 image in QEMU on Windows (headless).
-#   Serial console -> console.log ; SSH -> localhost:2222 (root, key ~/.ssh/qnx_vm)
-#   Stop with: Stop-Process -Id (Get-Content qemu.pid)
+# Boots the QNX 8.0 x86_64 image in QEMU on Windows (headless). Needs QEMU 8.2 or later (virtio-sound-pci).
+#   .\host\run-qemu.ps1 -Image <dir with ifs.bin and disk-qemu> -Audio dsound
+#   The build writes the image to $WORK/image/output in WSL, e.g. \\wsl$\Ubuntu-22.04\home\<you>\openmha-qnx-work\image\output
+#   (QEMU writes to disk-qemu, so -Image copies both files into host\image\ first unless -InPlace is given).
+#   Serial console -> host\console.log ; SSH -> localhost:2222 as root with the key whose .pub was given to
+#   scripts/build-all.sh (e.g. ssh -i ~/.ssh/qnx_vm -p 2222 root@127.0.0.1)
+#   Stop with: Stop-Process -Id (Get-Content host\qemu.pid)
 # WHPX can't run QNX 8.0 on this laptop (LAPIC timer / "Unexpected VP exit code 4"), so TCG emulation is used.
 # tb-size caps TCG's translation cache (default 1 GB); Windows on this laptop is short of commit memory.
 # Audio card (-Card):
@@ -14,15 +18,27 @@
 #   speakers and microphone.
 # -AudioOpts adds audiodev properties, e.g. "timer-period=5000,out.buffer-length=60000" (microseconds).
 param([string]$Accel = "tcg,thread=multi,tb-size=256", [ValidateSet("wav","dsound","silent","none")][string]$Audio = "none",
-      [ValidateSet("virtio","usb","hda")][string]$Card = "virtio", [string]$AudioOpts = "")
+      [ValidateSet("virtio","usb","hda")][string]$Card = "virtio", [string]$AudioOpts = "",
+      [string]$Image = "", [switch]$InPlace, [string]$Qemu = "C:\Program Files\qemu\qemu-system-x86_64.exe")
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $here
-$qemu = "C:\Program Files\qemu\qemu-system-x86_64.exe"
+$dir = $here
+if ($Image) {
+  if ($InPlace) { $dir = (Resolve-Path $Image).Path }
+  else {
+    $dir = Join-Path $here "image"
+    New-Item -ItemType Directory -Force $dir | Out-Null
+    Copy-Item (Join-Path $Image "ifs.bin"), (Join-Path $Image "disk-qemu") $dir -Force
+  }
+} elseif (Test-Path (Join-Path $here "image\ifs.bin")) { $dir = Join-Path $here "image" }
+foreach ($f in "ifs.bin", "disk-qemu") {
+  if (-not (Test-Path (Join-Path $dir $f))) { throw "no $f in ${dir}: pass -Image <dir> (see the comment at the top)" }
+}
 $qargs = @(
   "-accel", $Accel,
   "-machine", "pc", "-cpu", "max", "-smp", "2", "-m", "512M",
-  "-kernel", "ifs.bin",
-  "-drive", "file=disk-qemu,format=raw,if=ide,id=drv0",
+  "-kernel", (Join-Path $dir "ifs.bin"),
+  "-drive", "file=$(Join-Path $dir 'disk-qemu'),format=raw,if=ide,id=drv0",
   "-netdev", "user,id=net0,hostfwd=tcp:127.0.0.1:2222-:22,hostfwd=tcp:127.0.0.1:33337-:33337",
   "-device", "virtio-net-pci,netdev=net0",
   "-device", "virtio-rng-pci",
@@ -37,6 +53,8 @@ if ($Audio -ne "none") {
   elseif ($Card -eq "usb") { $qargs += @("-device", "piix3-usb-uhci,id=uhci", "-device", "usb-audio,audiodev=snd0,bus=uhci.0") }
   else                 { $qargs += @("-device", "ich9-intel-hda,msi=off", "-device", "hda-duplex,audiodev=snd0") }
 }
-$p = Start-Process -FilePath $qemu -ArgumentList $qargs -PassThru -WindowStyle Hidden -RedirectStandardError qemu-stderr.log
+# Windows PowerShell's Start-Process joins arguments with spaces without quoting them: quote paths with spaces.
+$qargs = $qargs | ForEach-Object { if ($_ -match ' ') { '"' + $_ + '"' } else { $_ } }
+$p = Start-Process -FilePath $Qemu -ArgumentList $qargs -PassThru -WindowStyle Hidden -RedirectStandardError qemu-stderr.log
 $p.Id | Set-Content qemu.pid
 "QEMU started, pid $($p.Id)"
