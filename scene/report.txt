@@ -1,0 +1,16 @@
+scene classifier: 12 features -> 16 tanh -> 4 classes (quiet, everyday, noisy, music)
+voices: trained on david, hazel; tested on zira, held out
+training: 7040 decisions from 640 clips of 6 s
+training accuracy: 97.0 %
+held-out accuracy, per 1 s decision: 93.7 % of 2200
+held-out accuracy, per 6 s clip (majority of its decisions): 99.5 % of 200
+
+held-out confusion (rows: true scene, columns: decided):
+             quiet everyday    noisy    music
+quiet          543        7        0        0
+everyday         8      491       41       10
+noisy            0       43      498        9
+music            1       11        9      529
+
+synthetic scenes only (text-to-speech, generated noise and music): this shows the architecture, it
+is not a validated classifier.

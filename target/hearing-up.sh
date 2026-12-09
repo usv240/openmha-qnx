@@ -29,14 +29,20 @@ sed -i 's/\r$//' /data/hearing-live.cfg /data/slm-hearing.xml /data/io-snd-run.s
 R=/data/var/run/hearing
 # openMHA runs as its own user, 1500 (openmha-run.sh), so the token belongs to that user: root and
 # openMHA can read it, no one else.
-mkdir -p $R && chmod 700 $R
+# openMHA's user owned the directory last time, so it starts afresh: root never writes through a symbolic
+# link that user may have left in it (rm -rf does not follow links).
+rm -rf $R && mkdir -p $R && chmod 700 $R
 (umask 077; openssl rand -hex 16 2>/dev/null > $R/control.token || od -An -tx1 -N16 /dev/urandom | tr -d ' \n' > $R/control.token)
 chown 1500:1500 $R $R/control.token && chmod 400 $R/control.token
 rm -f /tmp/hear-in-* /tmp/hear-out-*   # recordings of an earlier run may belong to another user
+rm -f /dev/shmem/hearing-input        # made by the guard (its user) at its start; no one else may own it
 # The wearer's kept settings belong to mha-resmgr's user, 1502 (it drops root once /dev/mha exists).
+# That user may have left symbolic links in it: they are removed, and chown -h never follows one, so root
+# cannot be made to give that user a file outside the directory.
 mkdir -p /data/var/hearing
+find /data/var/hearing -type l -exec rm -f {} \;
 [ -f /data/hearing-user.state ] && [ ! -f /data/var/hearing/user.state ] && mv /data/hearing-user.state /data/var/hearing/user.state
-chown -R 1502:1502 /data/var/hearing && chmod 755 /data/var/hearing
+chown -Rh 1502:1502 /data/var/hearing && chmod 755 /data/var/hearing
 
 # SLM itself and the two libraries it needs that the image lacks. -R 10/min: up to 10 restarts
 # per component per minute (default 2/min) before SLM gives up on a crash-looping component.

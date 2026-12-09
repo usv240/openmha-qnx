@@ -17,7 +17,10 @@ secpol_opts=(--secpol=$SECPOL)
 H="$I/data-stage"; mkdir -p "$I/local/snippets"; rm -rf "$H"; mkdir -p "$H"
 
 step "stage /data"
-for f in openmha-qnx.tar mha-unit-tests.tar qnx-snd.tar slm-pkg.tar mha-resmgr mhatalk hog hearing-guard guard-probe priv-probe; do cp "$OUT/$f" "$H/"; done
+for f in openmha-qnx.tar mha-unit-tests.tar qnx-snd.tar slm-pkg.tar mha-resmgr mhatalk hog hearing-guard guard-probe priv-probe hearing-scene; do cp "$OUT/$f" "$H/"; done
+# Inputs for listen-demo.sh (speech) and scene-demo.sh (a minute through five places), as the guard plays them.
+python3 "$REPO/tools/wav2raw.py" "$REPO/target/media/speech.wav" "$H/speech.raw"
+python3 "$REPO/tools/wav2raw.py" "$REPO/target/media/day.wav" "$H/day.raw"
 cp "$REPO"/target/*.sh "$REPO"/target/*.cfg "$REPO"/target/*.xml "$REPO"/target/*.args "$REPO"/target/hearing "$H/"
 python3 "$REPO/tools/make_levels.py" "$H/levels-in.wav" "$H/probe-in.wav"
 sed -i 's/\r$//' "$H"/*.sh "$H"/*.cfg "$H"/*.xml "$H"/*.args "$H"/hearing
@@ -25,7 +28,7 @@ sed -i 's/\r$//' "$H"/*.sh "$H"/*.cfg "$H"/*.xml "$H"/*.args "$H"/hearing
 {
   echo "# data_files.custom - openmha-qnx hearing-aid chain"
   for f in "$H"/*; do
-      b=$(basename "$f"); case $b in *.sh|mha-resmgr|mhatalk|hog|hearing|hearing-guard|guard-probe|priv-probe) p=755 ;; *) p=644 ;; esac
+      b=$(basename "$f"); case $b in *.sh|mha-resmgr|mhatalk|hog|hearing|hearing-guard|guard-probe|priv-probe|hearing-scene) p=755 ;; *) p=644 ;; esac
       echo "[uid=0 gid=0 perms=$p] $b = $f"
   done
 } > "$I/local/snippets/data_files.custom"

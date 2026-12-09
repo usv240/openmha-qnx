@@ -10,10 +10,16 @@
 # -U 1501: the guard drops root at once and runs as its own user, keeping only two locked abilities:
 # reading openMHA's thread state from /proc and sending it SIGKILL (no other signal). Its files must be
 # that user's, also when an earlier guard (or a test) left them behind as root.
+# /tmp is writable by every user, and this script runs as root: the test file is read only if root wrote
+# it and no one else may change it (a regular file, owned by root, not writable by group or others), and
+# chown -h changes a symbolic link someone left in place of a guard file, never the file it points to.
 export LD_LIBRARY_PATH=/data/snd/lib:/data/snd/dll:$LD_LIBRARY_PATH
-[ -f /tmp/guard-test.env ] && . /tmp/guard-test.env
+E=/tmp/guard-test.env
+if [ -f $E ] && [ ! -L $E ] && [ "$(ls -ln $E | awk '{print $3 substr($1, 6, 1) substr($1, 9, 1)}')" = "0--" ]; then
+    . $E
+fi
 for f in /tmp/hearing-guard.status /tmp/hearing-guard.status.tmp /tmp/hearing-guard.log /tmp/guard-levels.txt /tmp/guard-out.bin; do
-    [ -e $f ] && chown 1501:1501 $f
+    [ -e $f ] || [ -L $f ] && chown -h 1501:1501 $f
 done
 exec /data/hearing-guard -c 0.2 -g 0 -k -20:3 -d 14 -w 500 -u 1500 -U 1501 -p 53 \
     -s /tmp/hearing-guard.status -l /tmp/hearing-guard.log $GUARD_TEST

@@ -42,6 +42,9 @@
  *      block, what was played, input and output level.
  *   -o PATH records every block played, as it was sent to io-snd (time, block, source, samples; see
  *      host/listen.py), so what the wearer heard can be listened to afterwards.
+ * Every input block is also copied, as mono, into the shared memory object /hearing-input (mode 0644,
+ * ../scene/scene_ring.h), which hearing-scene maps read-only to classify the acoustic scene. The guard
+ * never waits for a reader; the cost is one 3 KB copy per block.
  * Defaults: hearing-guard, 0.2, 0 dB, 12 ms, 500 ms, 0, SCHED_FIFO 53, none, none, "default", none, none,
  *           stay as started.
  * Build: qcc -Vgcc_ntox86_64 -Wall -Wextra -I../codelab/src -o hearing-guard hearing-guard.c -lasound -lm
@@ -53,6 +56,7 @@
 #include "guard_msg.h"
 #include "guard_watch.h"
 #include "guard_priv.h"
+#include "../scene/scene_ring.h"
 
 #include <devctl.h>
 #include <fcntl.h>
@@ -66,6 +70,8 @@
 #include <string.h>
 #include <sys/dispatch.h>
 #include <sys/iomsg.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
 #include <sys/neutrino.h>
 #include <sys/procfs.h>
 #include <sys/procmgr.h>
@@ -88,6 +94,50 @@ static struct guard_comp comp; /* -k: the fallback's compressor */
 static float comp_thr_db = -20.0f, comp_ratio = 1.0f;
 
 static int chid;
+static struct scene_ring *ring; /* /hearing-input, for hearing-scene; NULL if it could not be made */
+
+/* Created after root is dropped, so it belongs to the guard's user: others may only map it read-only. */
+static void ring_open(void)
+{
+    int fd = shm_open(SCENE_RING_NAME, O_RDWR | O_CREAT, 0644);
+    struct stat sb;
+    if (fd != -1 && (fstat(fd, &sb) != 0 || sb.st_uid != geteuid())) {
+        /* Another user made it first: it could write what hearing-scene reads. Not used. */
+        fprintf(stderr, "hearing-guard: %s belongs to uid %d, not this guard: not used\n", SCENE_RING_NAME,
+                (int)sb.st_uid);
+        close(fd);
+        return;
+    }
+    if (fd == -1 || fchmod(fd, 0644) != 0 || ftruncate(fd, sizeof *ring) != 0) {
+        fprintf(stderr, "hearing-guard: no %s for hearing-scene: %s\n", SCENE_RING_NAME, strerror(errno));
+        if (fd != -1)
+            close(fd);
+        return;
+    }
+    void *p = mmap(NULL, sizeof *ring, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    close(fd);
+    if (p == MAP_FAILED) {
+        fprintf(stderr, "hearing-guard: cannot map %s: %s\n", SCENE_RING_NAME, strerror(errno));
+        return;
+    }
+    ring = p;
+    /* An object kept from a guard that crashed is reused: seq carries on, so a reader just continues. */
+    ring->frames = SCENE_RING_FRAMES;
+    ring->slots = SCENE_RING_SLOTS;
+    ring->rate = LAB_RATE;
+    ring->magic = SCENE_RING_MAGIC;
+}
+
+static void ring_put(const float *x)
+{
+    if (!ring)
+        return;
+    uint64_t k = atomic_load_explicit(&ring->seq, memory_order_relaxed);
+    float *b = ring->block[k % SCENE_RING_SLOTS];
+    for (int i = 0; i < LAB_PERIOD; ++i)
+        b[i] = 0.5f * (x[i * LAB_CHANNELS] + x[i * LAB_CHANNELS + LAB_CHANNELS - 1]);
+    atomic_store_explicit(&ring->seq, k + 1, memory_order_release);
+}
 /* A new client's first output blocks are mostly silence (its filterbank fills; openMHA's delay is 21 ms at
  * 16 ms blocks), so the guard does not play them. */
 #define WARMUP_BLOCKS 2
@@ -861,6 +911,8 @@ int main(int argc, char **argv)
             return 1;
     }
 
+    ring_open();
+
     /* The writer thread first, at normal priority, before this thread raises its own. */
     pthread_t wt;
     pthread_attr_t wa;
@@ -924,6 +976,7 @@ int main(int argc, char **argv)
                 memcpy(in_f, file_in + file_pos, sizeof in_f);
                 file_pos = (file_pos + N) % file_len;
             }
+            ring_put(in_f);
             receive(0); /* connects, pulses, hellos and late answers that are already queued */
             for (int i = 0; i < MAXC; ++i)
                 cl[i].got = 0;

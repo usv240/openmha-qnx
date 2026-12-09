@@ -5,6 +5,7 @@
 #   hearing                     status: levels, volume, program, output ceiling, audio health
 #   hearing volume              show volume;   hearing volume -12 | up | down | mute
 #   hearing program             list programs; hearing program quiet | everyday | noisy | music
+#   hearing auto [on | off]     the scene classifier (hearing-scene) choosing the program by itself
 #   hearing watch [seconds]     live level meter (Ctrl-C to stop)
 #   hearing log                 what the supervisor (SLM) restarted and what the guard did
 #
@@ -34,13 +35,15 @@ describe() {
 
 [ -e $DEV ] || { echo "hearing: $DEV is not available (is the chain running? see /tmp/hearing-boot.log)"; exit 1; }
 
+# ask <line>: one line to /dev/mha and the reply, on one open. (A second open would show the manager's
+# last reply to anyone, which another client, such as hearing-scene, may have changed in between.)
+ask() { { echo "$1" >&3 2>/dev/null; r=$?; cat <&3; return $r; } 3<>$DEV; }
 # get <var>: value of an openMHA variable
-get() { echo "$1?val" > $DEV 2>/dev/null && cat $DEV | grep -v -E '^\(MHA|^$' | tail -1; }
-# set <line>: send an assignment; prints the manager's refusal if any
+get() { ask "$1?val" | grep -v -E '^\(MHA|^$' | tail -1; }
+# put <line>: send an assignment; prints the manager's refusal if any
 put() {
-    if echo "$1" > $DEV 2>/dev/null; then return 0; fi
-    # A new open of /dev/mha shows the manager's status; the refusal is the line after "last reply:".
-    echo "hearing: refused: $(cat $DEV | sed -n '/^last reply:/{n;p;}' | sed 's/^refused: //')"; return 1
+    out=$(ask "$1") && return 0
+    echo "hearing: refused: $(echo "$out" | head -1 | sed 's/^refused: //')"; return 1
 }
 first() { echo "$1" | tr -d '[]' | awk '{print $1}'; }
 num() { printf '%.1f' "$(first "$1")" 2>/dev/null || first "$1"; }
@@ -54,6 +57,18 @@ current_program() {
 }
 GS=/tmp/hearing-guard.status
 gs() { sed -n "s/^$1 //p" $GS 2>/dev/null; }
+SS=/tmp/hearing-scene.status SOFF=/tmp/hearing-scene.off
+ss() { sed -n "s/^$1 //p" $SS 2>/dev/null; }
+scene_line() {
+    if [ -z "$(pid_of hearing-scene)" ] || [ ! -r $SS ]; then echo "not running"; return; fi
+    case $(ss state) in
+    auto)   how="chooses the program" ;;
+    off)    how="off (hearing auto on): the program stays as set" ;;
+    paused) how="paused: the wearer chose a program by hand" ;;
+    *)      how="$(ss state)" ;;
+    esac
+    echo "sounds like $(ss scene) ($(ss confidence)); $how; $(ss changes) changes, $(ss refused) refused by /dev/mha"
+}
 pid_of() { pidin -p "$1" -F '%a' 2>/dev/null | tail -n +2 | head -1 | tr -d ' '; }
 
 status() {
@@ -68,6 +83,7 @@ status() {
     echo "  volume    $vol dB  (allowed -40 ... 0 dB)"
     echo "  levels    in $in dB, out $out dB  (nominal SPL: input calibrated to 100 dB at full scale)"
     echo "  ceiling   $ceil full scale (locked), limiting ${clip:-0} of the time"
+    echo "  scene     $(scene_line)"
     if [ -r $GS ]; then
         echo "  audio     $(gs blocks) blocks of 16 ms played: $(gs processed) by openMHA, $(gs fallback) by the guard's fallback"
         a=$(gs client_pid); b=$(gs standby_pid)
@@ -83,7 +99,7 @@ status() {
     else
         echo "  guard     not running (no $GS)"
     fi
-    echo "  processes io-snd $(pid_of io-snd), guard $(pid_of hearing-guard), openMHA A $(pid_of mha), B $(pid_of mha-b), /dev/mha $(pid_of mha-resmgr), supervisor slm $(pid_of slm)"
+    echo "  processes io-snd $(pid_of io-snd), guard $(pid_of hearing-guard), openMHA A $(pid_of mha), B $(pid_of mha-b), /dev/mha $(pid_of mha-resmgr), scene $(pid_of hearing-scene), supervisor slm $(pid_of slm)"
 }
 
 case ${1:-status} in
@@ -109,7 +125,17 @@ program)
     fi
     case " $PROGRAMS " in *" $2 "*) ;; *) echo "hearing: no program '$2' (try: $PROGRAMS)"; exit 1 ;; esac
     eval t=\$prog_$2
-    put "$G=$t" && echo "program $2 - $(describe $2)" ;;
+    put "$G=$t" && echo "program $2 - $(describe $2)" || exit 1
+    [ -n "$(pid_of hearing-scene)" ] && [ ! -e $SOFF ] \
+        && echo "(the scene classifier leaves a program chosen by hand alone for 5 minutes; hearing auto off stops it)"
+    exit 0 ;;
+auto)
+    case ${2:-} in
+    on)  rm -f $SOFF; echo "scene classifier on: it chooses the program from what it hears" ;;
+    off) : > $SOFF; echo "scene classifier off: the program stays as set" ;;
+    "")  echo "scene     $(scene_line)"; [ -r $SS ] && echo "          $(ss probabilities)" ;;
+    *)   echo "hearing: auto on | off"; exit 1 ;;
+    esac ;;
 watch)
     end=$(( $(date +%s) + ${2:-30} ))
     while [ "$(date +%s)" -lt $end ]; do

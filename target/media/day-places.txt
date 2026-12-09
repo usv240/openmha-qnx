@@ -1,0 +1,5 @@
+0.0 quiet a quiet room
+10.0 everyday a conversation
+22.0 noisy a cafeteria
+34.0 music music
+46.0 everyday a conversation
