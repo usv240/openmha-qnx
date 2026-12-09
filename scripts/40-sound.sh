@@ -35,8 +35,9 @@ qcc -Vgcc_nto$ARCH -std=gnu11 -O2 -Wall -Wextra -Werror -o "$OUT/mhatalk" "$REPO
 step "mha-resmgr (/dev/mha)"
 qcc -Vgcc_nto$ARCH -std=gnu11 -O2 -Wall -Wextra -Werror -o "$OUT/mha-resmgr" "$REPO/mha-resmgr/mha-resmgr.c" "$REPO/mha-resmgr/policy.c" -lsocket
 
-step "hearing-guard (owns the sound device; openMHA reaches it by message passing) and guard-probe"
+step "hearing-guard (owns the sound device; openMHA reaches it by message passing), guard-probe and priv-probe"
 qcc -Vgcc_nto$ARCH -std=gnu11 -O2 -Wall -Wextra -Werror -I"$REPO/codelab/src" \
     -o "$OUT/hearing-guard" "$REPO/guard/hearing-guard.c" -lasound -lm
 qcc -Vgcc_nto$ARCH -std=gnu11 -O2 -Wall -Wextra -Werror -o "$OUT/guard-probe" "$REPO/guard/guard-probe.c"
+qcc -Vgcc_nto$ARCH -std=gnu11 -O2 -Wall -Wextra -Werror -o "$OUT/priv-probe" "$REPO/guard/priv-probe.c"
 ls -la "$OUT"

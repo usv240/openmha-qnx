@@ -46,6 +46,45 @@ static inline void guard_fallback(const float *in, float *out, long n, float gai
         out[i] = in[i] * gain;
 }
 
+/* The fallback's compressor: one broadband gain for all channels, from a peak envelope with a 5 ms
+ * attack and a 100 ms release. Above the threshold the level rises 1/ratio dB per dB; below it nothing
+ * changes. Not a fitting (openMHA's two bands are that): it keeps the loud sounds of a fault down while
+ * the guard plays the microphone itself, so a fault costs the wearer quality, not protection.
+ * ratio <= 1 turns it off. Non-finite input leaves the envelope unchanged (the limiter zeroes it). */
+struct guard_comp {
+    float env, thr, ratio, att, rel;
+};
+
+static inline void guard_comp_init(struct guard_comp *c, float thr_db, float ratio, double rate)
+{
+    c->env = 0.0f;
+    c->thr = powf(10.0f, thr_db / 20.0f);
+    c->ratio = ratio;
+    c->att = 1.0f - (float)exp(-1.0 / (0.005 * rate));
+    c->rel = 1.0f - (float)exp(-1.0 / (0.100 * rate));
+}
+
+static inline void guard_compress(struct guard_comp *c, float *b, long frames, int channels)
+{
+    if (!(c->ratio > 1.0f))
+        return;
+    const float slope = 1.0f / c->ratio - 1.0f;
+    for (long f = 0; f < frames; ++f) {
+        float *x = b + f * channels, peak = 0.0f;
+        for (int k = 0; k < channels; ++k) {
+            float a = fabsf(x[k]);
+            if (a > peak && a <= 1e6f) /* NaN and infinities fail the test and are skipped */
+                peak = a;
+        }
+        c->env += (peak > c->env ? c->att : c->rel) * (peak - c->env);
+        if (c->env > c->thr) {
+            float g = powf(c->env / c->thr, slope);
+            for (int k = 0; k < channels; ++k)
+                x[k] *= g;
+        }
+    }
+}
+
 static inline void guard_from_s16(const int16_t *s, float *f, long n)
 {
     for (long i = 0; i < n; ++i)

@@ -241,10 +241,11 @@ starts. So:
 | Fault | Detected by | What the wearer hears | Recovery |
 |---|---|---|---|
 | openMHA crashes | the guard (disconnect pulse, or the deadline) | the fallback in that same block; no gap | SLM restarts openMHA (back-off 0) with the kept settings; mha-resmgr restarts with it |
-| openMHA hangs or is starved of CPU | the guard (deadline, then 500 ms watchdog) | the fallback; no gap | the guard kills it, SLM restarts it (once it can run) |
+| openMHA hangs | the guard (deadline, then 500 ms watchdog, which asks the kernel for its thread state) | the fallback; no gap | the guard kills it, SLM restarts it |
+| openMHA is starved of CPU | the guard (deadline; the watchdog sees a ready thread that gets no CPU) | the fallback; no gap | nothing: openMHA answers again when the load ends |
 | openMHA sends a late or broken block | the guard (deadline; NaN, size) | that block from the fallback; every sample limited | none needed |
 | the guard crashes | SLM | a short gap (0.17-0.26 s measured) | SLM restarts the guard; openMHA reconnects by itself |
-| io-snd crashes | `io-snd-run.sh` sees `/dev/snd/pcmC0D1c` disappear and exits | a gap until io-snd is back (about 1.5 s measured) | SLM restarts io-snd, then the guard (session); openMHA reconnects by itself |
+| io-snd crashes | `io-snd-run.sh` sees `/dev/snd/pcmC0D1c` disappear and exits | a gap until io-snd is back (see the [results](results/)) | SLM restarts io-snd, then the guard (session); openMHA reconnects by itself |
 | mha-resmgr crashes | SLM | nothing | restart; audio is unaffected |
 | A component keeps crashing | SLM | — | restarted up to 10 times a minute (`slm -R 10/min`), then left stopped |
 

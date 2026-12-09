@@ -50,8 +50,8 @@ with the wall clock. With no fault it reads 0.03-0.09 s over 6 s, so less than a
 **How this got here.** The first version gave openMHA the sound device, so an openMHA crash meant
 silence: 2.2-4.2 s at first, and 2.1-2.5 s after profiling removed SLM's growing back-off, a fixed 3 s
 wait, and a restart at default volume ([engineering log](docs/engineering-log.md#recovery-profiled-and-cut-2026-12-09)).
-To get below that, openMHA had to stop owning the device. [`hearing-guard`](guard/hearing-guard.c), 400
-lines of C, now does:
+To get below that, openMHA had to stop owning the device. [`hearing-guard`](guard/hearing-guard.c),
+about 760 lines of C, now does:
 - every 16 ms it hands openMHA the input block by **QNX message passing** (`MsgReply`) and waits for the
   processed block, with a deadline (`TimerTimeout`, 14 ms);
 - if the block is late or openMHA is gone (a `_PULSE_CODE_DISCONNECT` pulse), it plays the input itself
@@ -185,7 +185,7 @@ VM to a supervised real-time audio app:
 - guard one setting with a small resource manager;
 - keep sound playing while the processing crashes, with a small guard process over message passing:
   `MsgSend`/`MsgReply` per block and a deadline on `MsgReceive` (the design of `hearing-guard`, in
-  under 170 lines).
+  under 190 lines).
 
 Every step has been run on QNX 8.0, and the outputs shown are from that run. Under two CPU hogs, the
 loopback processed 310 of 1875 blocks at default priority and 1870 of 1875 at SCHED_FIFO 50.
@@ -195,7 +195,7 @@ loopback processed 310 of 1875 blocks at default priority and 1870 of 1875 at SC
 | Path | What it is |
 |---|---|
 | [`guard/`](guard) | `hearing-guard`: owns the sound device, fallback, ceiling, watchdog; its message protocol; host tests |
-| [`patches/openmha/`](patches/openmha) | 8 patches to openMHA: QNX build support, the ALSA plugin on QNX's libasound, a robust audio loop, the control token, sound IO by message passing ([details](docs/porting.md)) |
+| [`patches/openmha/`](patches/openmha) | 9 patches to openMHA: QNX build support, the ALSA plugin on QNX's libasound, a robust audio loop, the control token, sound IO by message passing ([details](docs/porting.md)) |
 | [`patches/qnx-virtio-snd/`](patches/qnx-virtio-snd) | 2 fixes to the virtio sound driver: QEMU 11 period completion, driver thread priorities |
 | [`mha-resmgr/`](mha-resmgr) | `/dev/mha`: the resource manager, its rules ([`policy.c`](mha-resmgr/policy.c)) and their host tests |
 | [`target/hearing`](target/hearing) | The wearer's command: status, volume, programs, live level meter, restart log |

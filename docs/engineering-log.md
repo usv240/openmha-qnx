@@ -338,3 +338,22 @@ after the input has gone to openMHA, so the question is never between the microp
 On real hardware there is no virtual CPU to lose; under QEMU, the measurements that depend on timing
 (steady state, load and recovery) are taken with as little other work on the host as possible.
 
+
+## Three services, three users (2026-12-09)
+
+The guard, openMHA and `mha-resmgr` ran as root. A probe on the target (start as root, keep chosen
+`procmgr_ability()` abilities, become uid 1501, try each thing the guard does) gave the list of what the
+guard needs from root:
+
+| as uid 1501 | with no abilities | with XPROCESS_QUERY and SIGNAL |
+|---|---|---|
+| SCHED_FIFO 53, `ChannelCreate`, `name_attach`, open the PCM devices | allowed | allowed |
+| open `/proc/<openMHA>/ctl` (the watchdog's thread state) | refused | allowed |
+| `kill()` openMHA (uid 1500) | refused | allowed |
+
+`PROCMGR_AID_SIGNAL` takes a subrange of signal numbers. With SIGKILL..SIGKILL, SIGTERM and SIGSTOP to
+openMHA are refused and SIGKILL is sent; with `PROCMGR_AID_SETUID` denied and locked, `setuid(0)` is
+refused. The guard now keeps exactly those, locked, and runs as 1501 (`-U`). `mha-resmgr` needs root only
+to register `/dev/mha`; it then runs as 1502 with nothing kept, and its kept-settings file moved to a
+directory that user owns (a non-root process cannot rename files in `/data`). `test-hearing.sh` checks
+the three users and that openMHA's user cannot stop the guard.
