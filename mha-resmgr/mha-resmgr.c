@@ -576,7 +576,7 @@ static int drop_root(uid_t uid)
         fprintf(stderr, "mha-resmgr: procmgr_ability: %s\n", strerror(err));
         return -1;
     }
-    if (setgid((gid_t)uid) != 0 || setuid(uid) != 0) {
+    if (setgroups(0, NULL) != 0 || setgid((gid_t)uid) != 0 || setuid(uid) != 0) {
         fprintf(stderr, "mha-resmgr: cannot become uid %d: %s\n", (int)uid, strerror(errno));
         return -1;
     }

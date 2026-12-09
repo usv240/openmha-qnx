@@ -105,8 +105,10 @@ int main(int argc, char **argv)
             client = 0;
             waiting = 1;
         }
-        for (;;) {
+        for (int polled = 0;;) {
             double left = waiting && !got ? end - now() : 0; /* 0: only what is already queued */
+            if (left <= 0 && polled++ >= 16)
+                break; /* a sender that keeps the queue full must not hold up the next block */
             uint64_t ns = left > 0 ? (uint64_t)(left * 1e9) : 0;
             TimerTimeout(CLOCK_MONOTONIC, _NTO_TIMEOUT_RECEIVE, NULL, &ns, NULL);
             struct _msg_info info;

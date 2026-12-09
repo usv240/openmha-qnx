@@ -139,13 +139,19 @@ processing && [ "$(gs client_pid)" = "$(pids mha)" ] \
 [ "$(pidin -p mha -F '%U' 2>/dev/null | tail -1 | tr -d ' ')" = 1500 ] \
     && ok "openMHA runs as its own user (1500), not root" || bad "openMHA uid $(pidin -p mha -F '%U' | tail -1)"
 $U /data/guard-probe 2>&1 | grep -q "Operation not permitted" \
-    && ok "qnxuser cannot connect to the guard (only openMHA's user may feed the speaker)" || bad "qnxuser: $($U /data/guard-probe 2>&1)"
+    && ok "qnxuser cannot even connect to the guard (only openMHA's user may)" || bad "qnxuser: $($U /data/guard-probe 2>&1)"
 /data/guard-probe 2>&1 | grep -q "Operation not permitted" \
     && ok "root cannot connect to the guard either" || bad "root: $(/data/guard-probe 2>&1)"
 on -u 1500:1500 /data/guard-probe 2>&1 | grep -q "busy" && ok "a second client of openMHA's user is refused while openMHA is connected" \
     || bad "second client: $(on -u 1500:1500 /data/guard-probe 2>&1)"
 [ "$(pidin -p mha-resmgr -F '%U' 2>/dev/null | tail -1 | tr -d ' ')" = 1502 ] \
     && ok "mha-resmgr runs as its own user (1502) once /dev/mha is registered" || bad "mha-resmgr uid $(pidin -p mha-resmgr -F '%U' | tail -1)"
+b0=$(gs blocks); a=$(played)
+for i in 1 2 3 4 5 6 7 8 9 10; do on -u 1500:1500 /data/guard-probe -f 5 >/dev/null 2>&1 & done; wait
+n=$(( $(gs blocks) - b0 )); b=$(played)
+[ "$n" -ge 250 ] && [ "$b" -gt "$a" ] \
+    && ok "20 threads flooding the guard with refused messages for 5 s did not stop the sound ($n blocks played)" \
+    || bad "flood: $n blocks in 5 s, bytes $a -> $b"
 gpid=$(pids hearing-guard)
 [ "$(pidin -p hearing-guard -F '%U' 2>/dev/null | tail -1 | tr -d ' ')" = 1501 ] \
     && ok "the guard runs as its own user (1501), not root and not openMHA's" || bad "guard uid $(pidin -p hearing-guard -F '%U' | tail -1)"
