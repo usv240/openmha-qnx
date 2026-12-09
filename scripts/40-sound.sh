@@ -40,4 +40,7 @@ qcc -Vgcc_nto$ARCH -std=gnu11 -O2 -Wall -Wextra -Werror -I"$REPO/codelab/src" \
     -o "$OUT/hearing-guard" "$REPO/guard/hearing-guard.c" -lasound -lm
 qcc -Vgcc_nto$ARCH -std=gnu11 -O2 -Wall -Wextra -Werror -o "$OUT/guard-probe" "$REPO/guard/guard-probe.c"
 qcc -Vgcc_nto$ARCH -std=gnu11 -O2 -Wall -Wextra -Werror -o "$OUT/priv-probe" "$REPO/guard/priv-probe.c"
+
+step "hearing-scene (scene classifier: reads the guard's input from shared memory, writes programs to /dev/mha)"
+qcc -Vgcc_nto$ARCH -std=gnu11 -O2 -Wall -Wextra -Werror -o "$OUT/hearing-scene" "$REPO/scene/hearing-scene.c" -lm
 ls -la "$OUT"

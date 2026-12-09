@@ -6,12 +6,16 @@
 #   refused; openMHA's TCP port refuses other users' connections (control token), /dev/mha serves them.
 # Part 2, recovery: kill mha-resmgr, then openMHA A, B and both (hot standby), then io-snd; check that SLM restores each one, that
 #   audio flows again and that the wearer's settings come back (mha-resmgr -s state file).
-# Part 3, the state file cannot carry an out-of-range value; the hearing command works through the rules. Prints PASS/FAIL lines and a summary.
+# Part 3, the state file cannot carry an out-of-range value; the hearing command works through the rules.
+# Part 4, hearing-scene (the scene classifier) changes the program only through /dev/mha, within its rules,
+#   leaves a program set by hand alone, and its crash costs the sound nothing. Prints PASS/FAIL lines and a summary.
 pass=0; fail=0
 ok()  { echo "PASS $*"; pass=$((pass+1)); }
 bad() { echo "FAIL $*"; fail=$((fail+1)); }
 send()  { echo "$1" > /dev/mha 2>/dev/null; }                 # write()'s status
-value() { echo "$1?val" > /dev/mha 2>/dev/null; cat /dev/mha 2>/dev/null | grep -v -E '^\(MHA|^$' | tail -1; }
+# The query and its reply on one open: hearing-scene uses /dev/mha too, and a second open would show
+# whichever reply the manager gave last.
+value() { { echo "$1?val" >&3; cat <&3; } 3<>/dev/mha 2>/dev/null | grep -v -E '^\(MHA|^$' | tail -1; }
 blocks() { value io.processed_blocks; }
 gs() { sed -n "s/^$1 //p" /tmp/hearing-guard.status 2>/dev/null; }
 # openMHA's output is playing: the guard's count of blocks it played from openMHA grows (its status is written
@@ -32,6 +36,9 @@ C=mha.calib_out.softclip.hardlimit
 
 [ -e /dev/mha ] || { echo "no /dev/mha: run hearing-up.sh first"; exit 1; }
 flowing && ok "audio flowing at start ($(blocks) blocks)" || bad "audio not flowing at start"
+# The scene classifier would change the program while the checks below expect exact tables: it is off
+# until its own section, then put back as it was.
+SOFF=/tmp/hearing-scene.off; [ -e $SOFF ] && auto_was=off || auto_was=on; : > $SOFF
 
 echo "-- rules"
 send "$V=[-20 -20]" && ok "volume -20 dB accepted" || bad "volume -20 dB"
@@ -270,5 +277,50 @@ $H volume 5 2>&1 | grep -q "outside the allowed range \[-40, 0\]" && [ "$(value 
 $H program noisy >/dev/null && $H program | grep -q '\* noisy' && ok "hearing program noisy, and it reads back as current" || bad "hearing program noisy"
 $H | grep -q "program   noisy" && ok "hearing status shows the program" || bad "hearing status"
 $H program everyday >/dev/null; $H volume -10 >/dev/null
+
+echo "-- hearing-scene: the scene classifier proposes, /dev/mha decides"
+ss() { sed -n "s/^$1 //p" /tmp/hearing-scene.status 2>/dev/null; }
+table() { case $1 in quiet) echo "[[20 14 4];[30 20 8];[20 14 4];[30 20 8]]" ;; everyday) echo "[[15 10 0];[25 15 5];[15 10 0];[25 15 5]]" ;;
+          noisy) echo "[[5 0 -6];[20 10 0];[5 0 -6];[20 10 0]]" ;; music) echo "[[10 8 4];[12 10 6];[10 8 4];[12 10 6]]" ;; esac; }
+gtd() { value $G | tr -s ' '; }
+[ "$(pidin -p hearing-scene -F '%U' 2>/dev/null | tail -1 | tr -d ' ')" = 1503 ] \
+    && ok "hearing-scene runs as its own user (1503)" || bad "hearing-scene uid $(pidin -p hearing-scene -F '%U' | tail -1)"
+pr=$(pidin -p hearing-scene -F '%p' 2>/dev/null | tail -1 | tr -d ' ')
+[ "${pr%[a-z]}" = 8 ] && ok "hearing-scene runs at priority 8, below everything in the audio path" || bad "hearing-scene priority $pr"
+[ "$(ls -ln /dev/shmem/hearing-input 2>/dev/null | awk '{print substr($1, 2), $3}')" = "rw-r--r-- 1501" ] \
+    && ok "the guard shares its input read-only: /dev/shmem/hearing-input belongs to the guard's user, mode 0644" \
+    || bad "shared input: $(ls -ln /dev/shmem/hearing-input 2>&1)"
+on -u 1503:1503 sh -c 'echo x > /dev/shmem/hearing-input' 2>/dev/null \
+    && bad "hearing-scene's user could write the guard's input" || ok "hearing-scene's user cannot write the guard's input"
+d0=$(ss decisions); sleep 1.6; d1=$(ss decisions)
+[ "${d1:-0}" -gt "${d0:-0}" ] && ok "it classifies the input every 0.5 s ($d0 -> $d1 decisions)" || bad "no new decisions ($d0 -> $d1)"
+rm -f $SOFF; slay -s KILL hearing-scene >/dev/null; rm -f /tmp/hearing-scene.status   # a fresh one, automatic changes on
+i=0; while [ $i -lt 30 ] && { [ -z "$(ss scene)" ] || [ "$(ss program)" != "$(ss scene)" ]; }; do sleep 0.5; i=$((i+1)); done
+s=$(ss scene)
+[ -n "$s" ] && [ "$(gtd)" = "$(table $s)" ] \
+    && ok "on its own it moved openMHA to the program for what it hears ($s), through /dev/mha" \
+    || bad "automatic program: scene $s, program $(ss program), table $(gtd)"
+[ $s = music ] && hand=quiet || hand=music
+$H program $hand >/dev/null; sleep 2.5
+[ "$(ss state)" = paused ] && [ "$(gtd)" = "$(table $hand)" ] \
+    && ok "a program the wearer chose by hand is left alone (state paused, still $hand)" || bad "hand-set program: state $(ss state), table $(gtd)"
+before=$(gtd)
+on -u 1503:1503 /data/hearing-scene -1 noisy -P "noisy=[[40 40 40];[40 40 40];[40 40 40];[40 40 40]]" > /tmp/scene-refused.txt 2>&1
+rc=$?
+[ $rc = 2 ] && grep -q "outside the allowed range" /tmp/scene-refused.txt && [ "$(gtd)" = "$before" ] \
+    && ok "a 40 dB table from the classifier is refused by /dev/mha (EPERM), openMHA's program unchanged" \
+    || bad "out-of-range table: status $rc, $(cat /tmp/scene-refused.txt), table $(gtd)"
+on -u 1503:1503 /data/mhatalk -P 33337 "$G=[[40 40 40];[40 40 40];[40 40 40];[40 40 40]]" >/dev/null 2>&1
+[ "$(gtd)" = "$before" ] && ok "hearing-scene's user cannot go around /dev/mha to openMHA's port" || bad "direct port write as 1503 changed $G"
+f0=$(gs fallback); z0=$(gs silent_blocks); sp=$(pids hearing-scene)
+slay -s KILL hearing-scene >/dev/null; sleep 3
+[ "$(gs silent_blocks)" = "$z0" ] && [ $(( $(gs fallback) - f0 )) -le 3 ] && processing && [ -n "$(pids hearing-scene)" ] && [ "$(pids hearing-scene)" != "$sp" ] \
+    && ok "a crash of hearing-scene costs the sound nothing ($(( $(gs fallback) - f0 )) fallback blocks in 3 s), SLM restarted it" \
+    || bad "hearing-scene crash: fallback $f0 -> $(gs fallback), silent $z0 -> $(gs silent_blocks), pid $sp -> $(pids hearing-scene)"
+$H auto off >/dev/null; sleep 1.2
+[ "$(ss state)" = off ] && ok "hearing auto off: it stops changing the program" || bad "hearing auto off: state $(ss state)"
+$H | grep -q "scene     sounds like" && ok "hearing status shows what the classifier hears" || bad "hearing status scene line"
+$H program everyday >/dev/null
+[ $auto_was = on ] && rm -f $SOFF || : > $SOFF
 
 echo "summary: $pass passed, $fail failed"

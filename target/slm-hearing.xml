@@ -85,4 +85,17 @@
     <SLM:repair backoff="0">restart</SLM:repair>
   </SLM:component>
 
+  <SLM:component name="hearing-scene">
+    <!-- The acoustic-scene classifier (scene/hearing-scene.c): reads the guard's input blocks from
+         read-only shared memory and asks /dev/mha for the program that suits the place. Its own user
+         (1503), priority 8, no dependency: it waits for the shared memory and /dev/mha by itself, and
+         nothing waits for it. If it crashes, the sound does not notice. -->
+    <SLM:command>/bin/sh</SLM:command>
+    <SLM:args>/data/hearing-scene-run.sh</SLM:args>
+    <SLM:type>scene_t</SLM:type>
+    <SLM:stdout iomode="a">/tmp/hearing-scene.log</SLM:stdout>
+    <SLM:stderr iomode="a">/tmp/hearing-scene.log</SLM:stderr>
+    <SLM:repair backoff="0">restart</SLM:repair>
+  </SLM:component>
+
 </SLM:system>
