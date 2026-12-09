@@ -1,0 +1,34 @@
+# Checks that run without the QNX SDP (which needs a licence and cannot be downloaded in CI).
+# The QNX build itself is scripts/build-all.sh; its results are recorded in docs/results/.
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  policy:
+    name: /dev/mha policy (unit, property and fuzz tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Table and property tests (gcc, AddressSanitizer + UBSan)
+        run: make -C mha-resmgr/tests test CC=gcc ITERATIONS=2000000
+      - name: Fuzz (clang libFuzzer, 120 s)
+        run: make -C mha-resmgr/tests fuzz FUZZ_SECONDS=120
+
+  scripts:
+    name: Shell and Python syntax
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: sh -n on every shell script
+        run: |
+          set -e
+          for f in $(git ls-files '*.sh') target/hearing; do sh -n "$f"; echo "ok $f"; done
+      - name: Python byte-compile
+        run: python3 -m py_compile $(git ls-files '*.py')
+      - name: Executable bits on scripts
+        run: |
+          bad=$(git ls-files -s '*.sh' '*.py' target/hearing | awk '$1 != "100755" {print $4}')
+          if [ -n "$bad" ]; then echo "not executable: $bad"; exit 1; fi

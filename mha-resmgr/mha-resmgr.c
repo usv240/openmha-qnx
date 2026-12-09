@@ -5,27 +5,36 @@
  *   echo "mha.sine.lev?"   > /dev/mha     ask for a value; the reply is read back:
  *   cat /dev/mha                          last reply for this open, or the manager's status
  *
- * Every line written is checked against limit rules before it reaches openMHA. A rule caps every number in
- * a variable's value (scalar, vector or matrix), so an output gain above the fitted maximum is refused at the
- * OS interface, whoever the writer is. Lines starting with a denied prefix are refused too. Queries
- * ("name?", "name?val") always pass, so a locked setting stays readable; "?read" and "?save" never pass,
- * because ?read would load a whole configuration past the rules. If any line of a write is refused, none
- * of it is sent, and write() fails with EPERM.
+ * Every line written is checked (policy.c) before it reaches openMHA, in the canonical form openMHA's parser
+ * will see, and that canonical form is what is sent. A limit rule caps every number in a variable's value
+ * (scalar, vector or matrix), so an output gain above the fitted maximum is refused at the OS interface,
+ * whoever the writer is. With -a, every setting not covered by a limit rule or an allow prefix is
+ * read-only; -x prefixes are refused in any case. Read-only queries ("name?", "name?val", ...) pass, so a
+ * locked setting stays readable; every other parser command (?read, ?save, ?addsubst, ...) is refused, and
+ * so is '$', which openMHA would expand after the check. If any line of a write is refused, none of it
+ * is sent, and write() fails with EPERM.
  *
- * The manager talks to openMHA over openMHA's own TCP control port. It is a separate process: killing or
- * restarting it never touches the audio path.
+ * The manager talks to openMHA over openMHA's own TCP control port, authenticated with a control token
+ * that only root can read (-t). It is a separate process: killing or restarting it never touches the audio.
  *
- * Usage: mha-resmgr [-p path] [-H host] [-P port] [-l var:min:max]... [-x prefix]... [-m mode] [-d]
+ * Usage: mha-resmgr [-p path] [-H host] [-P port] [-t tokenfile] [-l var:min:max]... [-a prefix]...
+ *                   [-x prefix]... [-m mode] [-s statefile] [-d]
  *   -p  pathname to register (default /dev/mha)
  *   -H  openMHA host (default 127.0.0.1), -P port (default 33337)
+ *   -t  file holding openMHA's control token (openMHA --token-file, patch 0007)
  *   -l  limit rule, e.g. -l mha.gain.gains:-20:20 (repeatable, up to 32)
- *   -x  denied line prefix, e.g. -x cmd=quit (repeatable, up to 32)
+ *   -a  allowed prefix; once any is given, settings without a limit rule or allow prefix are read-only
+ *   -x  denied prefix, e.g. -x cmd=quit (repeatable, up to 32)
  *   -m  permission bits of the path in octal (default 0660)
+ *   -C  check only: print the lines of a kept-settings file that the rules accept, then exit
+ *   -s  keep settings: save the last accepted value of every limit-rule variable in statefile and replay
+ *       them (through the rules) at start-up, so a restarted openMHA comes back with the wearer's settings
  *   -d  stay in the foreground (default: also foreground; kept for scripts)
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later (same licence as openMHA)
  */
 #include <errno.h>
+#include <limits.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -37,6 +46,8 @@
 #include <sys/socket.h>
 #include <sys/time.h>
 
+#include "policy.h"
+
 struct mha_ocb;
 #define IOFUNC_OCB_T struct mha_ocb
 #include <sys/iofunc.h>
@@ -44,7 +55,7 @@ struct mha_ocb;
 
 #define REPLY_MAX 16384
 #define LINE_MAX_LEN 4096
-#define MAX_RULES 32
+#define MAX_RULES POLICY_MAX
 
 struct mha_ocb {
     iofunc_ocb_t hdr;
@@ -52,18 +63,26 @@ struct mha_ocb {
     size_t len;
 };
 
-struct rule { char var[256]; double min, max; };
-
-static struct rule rules[MAX_RULES];
-static int nrules;
-static const char *deny[MAX_RULES];
-static int ndeny;
+static struct policy pol;
 static const char *mha_host = "127.0.0.1";
 static int mha_port = 33337;
 static int mha_fd = -1;
+/* Control token (-t tokenfile): openMHA started with --token-file answers only connections whose first
+ * line is this token (patch 0007). The file is readable by root only, so other users' processes cannot
+ * use openMHA's TCP port and have to come through /dev/mha. */
+static const char *token_path;
+static char token[256];
 static unsigned long n_sent, n_refused, n_errors, n_reconnects;
 static char last_reply[REPLY_MAX];
 static size_t last_len;
+
+/* Kept settings (-s statefile): the last accepted value of every variable that has a limit rule,
+ * i.e. the settings a wearer may change (volume, program). They are saved after each accepted write
+ * and replayed into openMHA when the manager starts, through the same rule checks. SLM restarts the
+ * manager whenever openMHA restarts, so a crash does not lose the wearer's settings. */
+static const char *state_path;
+static char kept[MAX_RULES][LINE_MAX_LEN];
+static unsigned long n_replayed, n_replay_refused;
 
 /* ---------- openMHA TCP client ---------- */
 
@@ -91,6 +110,27 @@ static int mha_connect(void)
     if (connect(fd, (struct sockaddr *)&sa, sizeof sa) != 0) {
         close(fd);
         return -1;
+    }
+    if (token[0]) {
+        /* First line: the token; openMHA answers "(MHA:success)" or closes the connection. */
+        char reply[256];
+        size_t n = strlen(token), got = 0;
+        if (write(fd, token, n) != (ssize_t)n || write(fd, "\n", 1) != 1) {
+            close(fd);
+            return -1;
+        }
+        while (got < sizeof reply - 1) {
+            ssize_t r = read(fd, reply + got, 1);
+            if (r <= 0 || reply[got] == '\n')
+                break;
+            ++got;
+        }
+        reply[got] = '\0';
+        if (strncmp(reply, "(MHA:success)", 13) != 0) {
+            fprintf(stderr, "mha-resmgr: openMHA refused the control token (%s)\n", reply);
+            close(fd);
+            return -1;
+        }
     }
     mha_fd = fd;
     ++n_reconnects;
@@ -142,7 +182,7 @@ static int mha_command(const char *line, char *out, size_t *len, size_t cap)
     return -1;
 }
 
-/* ---------- policy ---------- */
+/* ---------- policy (policy.c) ---------- */
 
 static void trim(char *s)
 {
@@ -154,72 +194,109 @@ static void trim(char *s)
         memmove(s, s + i, strlen(s + i) + 1);
 }
 
-/* Returns NULL if the line may be sent, else a static message saying why not. */
-static const char *check_line(const char *line)
+/* Returns NULL if the line may be sent (canon then holds the form to send, *rule the governing limit
+ * rule or -1), else a static message saying why not. */
+static const char *check_line(const char *line, char *canon, int *rule)
 {
     static char why[512];
-    /* "name?cmd" is a parser command. Queries (name?, name?val, ?type, ...)
-     * only read, so they pass even under a denied prefix: a locked setting
-     * stays readable. ?read loads a configuration file into any parser node
-     * and so would bypass every rule below; ?save writes files on the
-     * device. Both are refused. */
-    const char *qm = strchr(line, '?');
-    const char *eq0 = strchr(line, '=');
-    if (qm && (!eq0 || qm < eq0)) {
-        if (strncmp(qm + 1, "read", 4) == 0 || strncmp(qm + 1, "save", 4) == 0) {
-            snprintf(why, sizeof why, "refused: ?read and ?save are not allowed here");
-            return why;
-        }
-        return NULL;
+    return policy_check(&pol, line, canon, rule, why, sizeof why);
+}
+
+/* ---------- kept settings ---------- */
+
+/* Writes the kept settings to a temporary file and renames it over the state file, so a crash or power
+ * loss leaves either the old or the new file, never a partial one. */
+static void save_state(void)
+{
+    if (!state_path)
+        return;
+    char tmp[PATH_MAX];
+    snprintf(tmp, sizeof tmp, "%s.tmp", state_path);
+    FILE *f = fopen(tmp, "w");
+    if (!f) {
+        perror("mha-resmgr: state file");
+        return;
     }
-    for (int i = 0; i < ndeny; ++i)
-        if (strncmp(line, deny[i], strlen(deny[i])) == 0) {
-            snprintf(why, sizeof why, "refused: lines starting with \"%s\" are not allowed here", deny[i]);
-            return why;
-        }
-    const char *eq = strchr(line, '=');
-    if (!eq)
-        return NULL; /* queries ("name?") and other commands carry no value */
-    char var[256];
-    size_t vn = (size_t)(eq - line);
-    if (vn >= sizeof var)
-        vn = sizeof var - 1;
-    memcpy(var, line, vn);
-    var[vn] = '\0';
-    trim(var);
-    for (int i = 0; i < nrules; ++i) {
-        if (strcmp(var, rules[i].var) != 0)
+    fprintf(f, "# mha-resmgr kept settings: replayed through the rules at start-up\n");
+    for (int i = 0; i < pol.nrules; ++i)
+        if (kept[i][0])
+            fprintf(f, "%s\n", kept[i]);
+    fflush(f);
+    fsync(fileno(f));
+    fclose(f);
+    rename(tmp, state_path);
+}
+
+/* Replays the state file into openMHA. Each line passes check_line() first, so an edited state file
+ * cannot carry a value the rules refuse. Waits up to 15 s for openMHA's control port. */
+static void replay_state(void)
+{
+    /* Wait for openMHA's control port even without a state file, so /dev/mha appears only once openMHA
+     * answers (SLM starts the manager right after openMHA). 0.1 s steps, up to 15 s. */
+    for (int t = 0; t < 150 && mha_connect() != 0; ++t)
+        usleep(100000);
+    if (!state_path)
+        return;
+    FILE *f = fopen(state_path, "r");
+    if (!f)
+        return;
+    char line[LINE_MAX_LEN];
+    while (fgets(line, sizeof line, f)) {
+        line[strcspn(line, "\n")] = '\0';
+        trim(line);
+        if (!*line || *line == '#')
             continue;
-        const char *p = eq + 1;
-        int numbers = 0;
-        while (*p) {
-            if (strchr("0123456789+-.", *p)) {
-                char *end;
-                double v = strtod(p, &end);
-                if (end == p) {
-                    ++p;
-                    continue;
-                }
-                ++numbers;
-                if (!(v >= rules[i].min && v <= rules[i].max)) {
-                    snprintf(why, sizeof why, "refused: %s = %g is outside the allowed range [%g, %g]",
-                             var, v, rules[i].min, rules[i].max);
-                    return why;
-                }
-                p = end;
-            } else if (strchr(" \t[];,", *p)) {
-                ++p;
-            } else {
-                snprintf(why, sizeof why, "refused: %s takes numbers only (limit rule)", var);
-                return why;
-            }
+        int r;
+        char canon[POLICY_LINE_MAX];
+        const char *why = check_line(line, canon, &r);
+        if (why || r < 0) {
+            ++n_replay_refused;
+            fprintf(stderr, "mha-resmgr: not replayed: %s (%s)\n", line, why ? why : "no limit rule");
+            continue;
         }
-        if (!numbers) {
-            snprintf(why, sizeof why, "refused: %s needs a value (limit rule)", var);
-            return why;
+        char out[1024];
+        size_t len = 0;
+        if (mha_command(canon, out, &len, sizeof out) == 1) {
+            snprintf(kept[r], sizeof kept[r], "%s", canon);
+            ++n_replayed;
+        } else {
+            ++n_replay_refused;
+            fprintf(stderr, "mha-resmgr: openMHA did not accept: %s\n", line);
         }
     }
-    return NULL;
+    fclose(f);
+    fprintf(stderr, "mha-resmgr: replayed %lu kept setting(s), %lu refused\n", n_replayed, n_replay_refused);
+}
+
+/* -C: prints the lines of a kept-settings file that the rules accept, in canonical form, and nothing
+ * else. openmha-run.sh loads the result before cmd=start, so a restarted openMHA starts with the wearer's
+ * settings instead of playing at the configuration's defaults until the manager is back. */
+static int check_file(const char *path)
+{
+    FILE *f = fopen(path, "r");
+    if (!f)
+        return 0; /* no kept settings yet */
+    char line[LINE_MAX_LEN];
+    int ok = 0, refused = 0;
+    while (fgets(line, sizeof line, f)) {
+        line[strcspn(line, "\n")] = '\0';
+        trim(line);
+        if (!*line || *line == '#')
+            continue;
+        int r;
+        char canon[POLICY_LINE_MAX];
+        const char *why = check_line(line, canon, &r);
+        if (why || r < 0) {
+            ++refused;
+            fprintf(stderr, "mha-resmgr -C: not loaded: %s (%s)\n", line, why ? why : "no limit rule");
+            continue;
+        }
+        printf("%s\n", canon);
+        ++ok;
+    }
+    fclose(f);
+    fprintf(stderr, "mha-resmgr -C: %d kept setting(s) passed the rules, %d refused\n", ok, refused);
+    return 0;
 }
 
 static void status_text(struct mha_ocb *ocb)
@@ -229,11 +306,22 @@ static void status_text(struct mha_ocb *ocb)
                      "lines sent %lu, refused %lu, openMHA errors %lu, connections %lu\n",
                      mha_host, mha_port, mha_fd >= 0 ? "connected" : "not connected",
                      n_sent, n_refused, n_errors, n_reconnects);
-    for (int i = 0; i < nrules && n < (int)sizeof ocb->reply; ++i)
+    for (int i = 0; i < pol.nrules && n < (int)sizeof ocb->reply; ++i)
         n += snprintf(ocb->reply + n, sizeof ocb->reply - n, "limit %s [%g, %g]\n",
-                      rules[i].var, rules[i].min, rules[i].max);
-    for (int i = 0; i < ndeny && n < (int)sizeof ocb->reply; ++i)
-        n += snprintf(ocb->reply + n, sizeof ocb->reply - n, "deny %s*\n", deny[i]);
+                      pol.rules[i].var, pol.rules[i].min, pol.rules[i].max);
+    for (int i = 0; i < pol.nallow && n < (int)sizeof ocb->reply; ++i)
+        n += snprintf(ocb->reply + n, sizeof ocb->reply - n, "allow %s*\n", pol.allow[i]);
+    if (pol.nallow && n < (int)sizeof ocb->reply)
+        n += snprintf(ocb->reply + n, sizeof ocb->reply - n, "every other setting is read-only here\n");
+    for (int i = 0; i < pol.ndeny && n < (int)sizeof ocb->reply; ++i)
+        n += snprintf(ocb->reply + n, sizeof ocb->reply - n, "deny %s*\n", pol.deny[i]);
+    if (state_path && n < (int)sizeof ocb->reply)
+        n += snprintf(ocb->reply + n, sizeof ocb->reply - n,
+                      "kept settings in %s (replayed at start %lu, refused %lu):\n",
+                      state_path, n_replayed, n_replay_refused);
+    for (int i = 0; state_path && i < pol.nrules && n < (int)sizeof ocb->reply; ++i)
+        if (kept[i][0])
+            n += snprintf(ocb->reply + n, sizeof ocb->reply - n, "  %s\n", kept[i]);
     if (last_len && n < (int)sizeof ocb->reply)
         n += snprintf(ocb->reply + n, sizeof ocb->reply - n, "last reply:\n%s", last_reply);
     ocb->len = (size_t)n < sizeof ocb->reply ? (size_t)n : sizeof ocb->reply - 1;
@@ -316,7 +404,9 @@ static int io_write(resmgr_context_t *ctp, io_write_t *msg, RESMGR_OCB_T *ocb)
         trim(line);
         if (!*line || *line == '#')
             continue;
-        const char *why = check_line(line);
+        int r;
+        char canon[POLICY_LINE_MAX];
+        const char *why = check_line(line, canon, &r);
         if (why) {
             ++n_refused;
             ocb->len = (size_t)snprintf(ocb->reply, sizeof ocb->reply, "%s\n(line: %s)\n", why, line);
@@ -330,13 +420,20 @@ static int io_write(resmgr_context_t *ctp, io_write_t *msg, RESMGR_OCB_T *ocb)
     free(copy);
 
     /* Pass 2: send, collecting openMHA's replies for the next read() on this open. */
-    int result = EOK;
+    int result = EOK, changed = 0;
     save = NULL;
     for (char *line = strtok_r(text, "\n", &save); line; line = strtok_r(NULL, "\n", &save)) {
         trim(line);
         if (!*line || *line == '#')
             continue;
-        int ok = mha_command(line, ocb->reply, &ocb->len, sizeof ocb->reply);
+        /* Send the canonical form that was checked, not the raw text. */
+        int r;
+        char canon[POLICY_LINE_MAX];
+        if (check_line(line, canon, &r)) {
+            result = EPERM; /* cannot happen: pass 1 checked the same text */
+            break;
+        }
+        int ok = mha_command(canon, ocb->reply, &ocb->len, sizeof ocb->reply);
         if (ok < 0) {
             ++n_errors;
             ocb->len += (size_t)snprintf(ocb->reply + ocb->len, sizeof ocb->reply - ocb->len,
@@ -350,7 +447,13 @@ static int io_write(resmgr_context_t *ctp, io_write_t *msg, RESMGR_OCB_T *ocb)
             result = EINVAL;
             break;
         }
+        if (r >= 0 && state_path) {
+            snprintf(kept[r], sizeof kept[r], "%s", canon);
+            ++changed;
+        }
     }
+    if (changed)
+        save_state();
     free(text);
     ocb->hdr.offset = 0;
     remember(ocb);
@@ -367,36 +470,62 @@ int main(int argc, char **argv)
     const char *path = "/dev/mha";
     mode_t mode = 0660;
     int c;
-    while ((c = getopt(argc, argv, "p:H:P:l:x:m:d")) != -1) {
+    const char *check_path = NULL;
+    while ((c = getopt(argc, argv, "p:H:P:l:x:a:m:s:t:C:d")) != -1) {
         switch (c) {
         case 'p': path = optarg; break;
         case 'H': mha_host = optarg; break;
         case 'P': mha_port = atoi(optarg); break;
         case 'm': mode = (mode_t)strtol(optarg, NULL, 8); break;
+        case 's': state_path = optarg; break;
         case 'd': break;
+        case 't': token_path = optarg; break;
+        case 'C': check_path = optarg; break;
         case 'x':
-            if (ndeny < MAX_RULES)
-                deny[ndeny++] = optarg;
-            break;
-        case 'l': {
-            char *a = strchr(optarg, ':'), *b = a ? strchr(a + 1, ':') : NULL;
-            if (!a || !b || nrules >= MAX_RULES || (size_t)(a - optarg) >= sizeof rules[0].var) {
-                fprintf(stderr, "mha-resmgr: bad rule \"%s\" (want var:min:max)\n", optarg);
+            if (pol.ndeny >= MAX_RULES) {
+                fprintf(stderr, "mha-resmgr: too many -x prefixes\n");
                 return 1;
             }
-            memcpy(rules[nrules].var, optarg, (size_t)(a - optarg));
-            rules[nrules].var[a - optarg] = '\0';
-            rules[nrules].min = strtod(a + 1, NULL);
-            rules[nrules].max = strtod(b + 1, NULL);
-            ++nrules;
+            pol.deny[pol.ndeny++] = optarg;
             break;
-        }
+        case 'a':
+            if (pol.nallow >= MAX_RULES) {
+                fprintf(stderr, "mha-resmgr: too many -a prefixes\n");
+                return 1;
+            }
+            pol.allow[pol.nallow++] = optarg;
+            break;
+        case 'l':
+            if (policy_add_rule(&pol, optarg) != 0) {
+                fprintf(stderr, "mha-resmgr: bad rule \"%s\" (want var:min:max, min <= max)\n", optarg);
+                return 1;
+            }
+            break;
         default:
-            fprintf(stderr, "usage: %s [-p path] [-H host] [-P port] [-l var:min:max]... [-x prefix]... [-m mode]\n",
+            fprintf(stderr,
+                    "usage: %s [-p path] [-H host] [-P port] [-t tokenfile] [-l var:min:max]... [-a prefix]... "
+                    "[-x prefix]... [-m mode] [-s statefile]\n",
                     argv[0]);
             return 1;
         }
     }
+
+    if (check_path)
+        return check_file(check_path);
+
+    if (token_path) {
+        FILE *f = fopen(token_path, "r");
+        if (!f || !fgets(token, sizeof token, f)) {
+            fprintf(stderr, "mha-resmgr: cannot read the control token from %s\n", token_path);
+            return 1;
+        }
+        fclose(f);
+        token[strcspn(token, "\r\n")] = '\0';
+    }
+
+    /* Restore the wearer's settings before /dev/mha appears: whoever waits for the path (SLM) then
+     * knows openMHA is back in its kept state. */
+    replay_state();
 
     dispatch_t *dpp = dispatch_create();
     if (!dpp) {
@@ -414,8 +543,8 @@ int main(int argc, char **argv)
         perror("resmgr_attach");
         return 1;
     }
-    fprintf(stderr, "mha-resmgr: %s -> openMHA %s:%d, %d limit rule(s), %d denied prefix(es)\n", path, mha_host,
-            mha_port, nrules, ndeny);
+    fprintf(stderr, "mha-resmgr: %s -> openMHA %s:%d, %d limit rule(s), %d allowed and %d denied prefix(es)%s\n",
+            path, mha_host, mha_port, pol.nrules, pol.nallow, pol.ndeny, token[0] ? ", control token" : "");
 
     dispatch_context_t *ctp = dispatch_context_alloc(dpp);
     for (;;) {

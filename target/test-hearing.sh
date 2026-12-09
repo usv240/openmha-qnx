@@ -1,9 +1,12 @@
 #!/bin/sh
 # Tests the hearing-aid chain as started by hearing-up.sh (QNX SLM + slm-hearing.xml).
-# Part 1, /dev/mha rules: volume capped at 0 dB, compression gains within [-10, 30] dB, output ceiling and
-#   input calibration locked, io and plugin structure locked, quit refused; ?read and ?save refused.
-# Part 2, recovery: kill mha-resmgr, then openMHA, then io-snd, and check that SLM restores each one and
-#   that audio flows again. Prints PASS/FAIL lines and a summary.
+# Part 1, /dev/mha rules: volume capped at 0 dB, compression gains within [-10, 30] dB, everything else
+#   read-only (output ceiling, calibration, io, plugin structure, record paths), quit refused; ?read, ?save,
+#   ?addsubst, $-expansion and other spellings that openMHA's parser would turn into a locked setting are
+#   refused; openMHA's TCP port refuses other users' connections (control token), /dev/mha serves them.
+# Part 2, recovery: kill mha-resmgr, then openMHA, then io-snd; check that SLM restores each one, that
+#   audio flows again and that the wearer's settings come back (mha-resmgr -s state file).
+# Part 3, the state file cannot carry an out-of-range value; the hearing command works through the rules. Prints PASS/FAIL lines and a summary.
 pass=0; fail=0
 ok()  { echo "PASS $*"; pass=$((pass+1)); }
 bad() { echo "FAIL $*"; fail=$((fail+1)); }
@@ -42,6 +45,36 @@ send "?save:/tmp/x.cfg" && bad "?save accepted" || ok "?save refused"
 send "io.priority=0" && bad "io priority change accepted" || ok "io priority change refused"
 send "mha.mhachain.algos=[identity]" && bad "chain change accepted" || ok "processing chain change refused"
 send "cmd=quit" && bad "quit accepted" || ok "quit refused"
+send "mha.mhachain.rec_in.prefix=/data/x-" && bad "record path change accepted" \
+    || ok "record file path refused (default deny: only volume, program and recording on/off may change)"
+
+echo "-- spellings openMHA's parser accepts cannot get around the rules"
+send "mha?addsubst:C calib_out" && bad "?addsubst accepted" || ok "?addsubst refused"
+send 'mha.$[C].softclip.hardlimit=0.9' && bad '$[..] substitution accepted' || ok '$[..] substitution refused'
+send 'mha.${HOME}.x=1' && bad '${..} expansion accepted' || ok '${..} environment expansion refused'
+send "mha . mhachain.volume . gains=[6 6]" && bad "+6 dB with spaces around '.' accepted" \
+    || ok "+6 dB spelled with spaces around '.' refused"
+send "mha . mhachain . volume.gains = [-15 -15]" && [ "$(value $V)" = "[-15 -15]" ] \
+    && ok "in-range value with spaces around '.' accepted and applied" || bad "spaced volume ($(value $V))"
+printf '%s\r%s\n' "$V=[0 0]" "mha.calib_out.do_clipping=no" > /dev/mha 2>/dev/null && bad "line with an embedded CR accepted" \
+    || ok "line with an embedded CR refused"
+send "?saveshort:/tmp/x.cfg" && bad "?saveshort accepted" || ok "?saveshort refused"
+[ "$(value $C)" = "$lim" ] && ok "output ceiling still $lim after all of the above" || bad "ceiling now $(value $C)"
+send "$V=[-20 -20]"
+
+echo "-- openMHA's control port: other users have to come through /dev/mha"
+TOK=/data/var/run/hearing/control.token
+U="on -u qnxuser"
+$U cat $TOK >/dev/null 2>&1 && bad "qnxuser can read the control token" || ok "control token readable by root only"
+$U /data/mhatalk "$C=0.9" >/dev/null 2>&1; rc=$?
+[ $rc -ne 0 ] && [ "$(value $C)" = "$lim" ] && ok "qnxuser's direct TCP connection to openMHA refused (no token), ceiling unchanged" \
+    || bad "qnxuser reached openMHA over TCP (rc $rc, ceiling $(value $C))"
+$U sh -c "echo '$V=[-18 -18]' > /dev/mha" && [ "$(value $V)" = "[-18 -18]" ] \
+    && ok "qnxuser can change the volume through /dev/mha" || bad "qnxuser volume via /dev/mha ($(value $V))"
+$U sh -c "echo '$V=[6 6]' > /dev/mha" 2>/dev/null && bad "qnxuser +6 dB accepted" || ok "qnxuser +6 dB refused by the same rules"
+/data/mhatalk "$(cat $TOK)" "$V?val" >/dev/null 2>&1 && ok "root with the token is answered (mha-resmgr's path)" \
+    || bad "token holder refused"
+send "$V=[-20 -20]"
 
 echo "-- recovery (SLM)"
 r0=$(pids mha-resmgr); slay -s KILL mha-resmgr
@@ -53,17 +86,48 @@ waitfor /dev/mha 10 2>/dev/null; r1=$(pids mha-resmgr)
 send "$V=[6 6]" && bad "restarted manager accepted +6 dB" || ok "restarted manager enforces the same rules"
 [ "$(value $V)" = "[-20 -20]" ] && ok "openMHA kept the volume across the manager restart" || bad "volume $(value $V)"
 
-m0=$(pids mha); slay -s KILL mha; sleep 8
-m1=$(pids mha)
+m0=$(pids mha); r0=$(pids mha-resmgr); slay -s KILL mha
+# Ask the new openMHA directly (root, with the token) as soon as it answers: it must already have the
+# wearer's volume, before mha-resmgr is back (openmha-run.sh loads the kept settings before cmd=start).
+first=""; i=0
+while [ -z "$first" ] && [ $i -lt 100 ]; do
+    first=$(/data/mhatalk "$(cat $TOK)" "$V?val" 2>/dev/null | grep -v '^(MHA' | grep -v '^mhatalk' | head -1)
+    i=$((i+1)); [ -z "$first" ] && sleep 0.1
+done
+[ "$first" = "[-20 -20]" ] && ok "restarted openMHA's first answer is already the wearer's volume ($first), not the default" \
+    || bad "restarted openMHA first answered volume '$first'"
+waitfor /dev/mha 15 >/dev/null 2>&1; sleep 1
+m1=$(pids mha); r1=$(pids mha-resmgr)
 [ -n "$m1" ] && [ "$m1" != "$m0" ] && ok "SLM restarted openMHA (pid $m0 -> $m1)" || bad "openMHA not restarted ($m0 -> $m1)"
+[ -n "$r1" ] && [ "$r1" != "$r0" ] && ok "SLM restarted mha-resmgr with it (session dependency)" || bad "mha-resmgr not restarted ($r0 -> $r1)"
 flowing && ok "audio flowing after the openMHA restart" || bad "no audio after the openMHA restart"
-[ "$(value $V)" = "[-10 -10]" ] && ok "restarted openMHA came back at the configured volume (-10 dB)" || bad "volume $(value $V)"
+[ "$(value $V)" = "[-20 -20]" ] && ok "wearer's volume (-20 dB) restored after the openMHA crash, not the default -10" || bad "volume after crash $(value $V)"
+[ "$(value $G | tr -s ' ')" = "[[20 10 0];[25 15 5];[20 10 0];[25 15 5]]" ] && ok "wearer's compression table restored too" || bad "gtdata after crash $(value $G)"
 
-i0=$(pids io-snd); m0=$(pids mha); slay -s ABRT io-snd; sleep 12
+i0=$(pids io-snd); m0=$(pids mha); slay -s ABRT io-snd; sleep 12; waitfor /dev/mha 15 >/dev/null 2>&1
 i1=$(pids io-snd); m1=$(pids mha)
 [ -n "$i1" ] && [ "$i1" != "$i0" ] && ok "SLM restarted io-snd after SIGABRT (pid $i0 -> $i1)" || bad "io-snd not restarted ($i0 -> $i1)"
 [ -n "$m1" ] && [ "$m1" != "$m0" ] && ok "SLM restarted openMHA with it (session dependency)" || bad "openMHA not restarted ($m0 -> $m1)"
 flowing && ok "audio flowing after the io-snd restart" || bad "no audio after the io-snd restart"
+[ "$(value $V)" = "[-20 -20]" ] && ok "wearer's volume restored after the io-snd crash" || bad "volume after io-snd crash $(value $V)"
 send "$V=[6 6]" && bad "+6 dB accepted after recovery" || ok "rules still enforced after recovery"
+
+echo "-- kept settings cannot smuggle a value past the rules"
+cp /data/hearing-user.state /tmp/state.bak
+printf '%s\n' "$V=[6 6]" > /data/hearing-user.state            # edited on disk, out of range
+slay -s KILL mha-resmgr; sleep 2; waitfor /dev/mha 15 >/dev/null 2>&1
+[ "$(value $V)" = "[-20 -20]" ] && ok "out-of-range value in the state file was not replayed" || bad "state file replayed: $(value $V)"
+cat /dev/mha | grep -q "refused 1" && ok "the manager reports the refused replay" || bad "no refused replay in status"
+cp /tmp/state.bak /data/hearing-user.state; send "$V=[-20 -20]" >/dev/null
+
+echo "-- the hearing command"
+H=/data/hearing
+$H volume -12 >/dev/null && [ "$(value $V)" = "[-12 -12]" ] && ok "hearing volume -12" || bad "hearing volume -12 ($(value $V))"
+$H volume up >/dev/null && [ "$(value $V)" = "[-9 -9]" ] && ok "hearing volume up (+3 dB)" || bad "hearing volume up ($(value $V))"
+$H volume 5 2>&1 | grep -q "outside the allowed range \[-40, 0\]" && [ "$(value $V)" = "[-9 -9]" ] \
+    && ok "hearing volume 5 refused with the reason, volume unchanged" || bad "hearing volume 5 ($($H volume 5 2>&1))"
+$H program noisy >/dev/null && $H program | grep -q '\* noisy' && ok "hearing program noisy, and it reads back as current" || bad "hearing program noisy"
+$H | grep -q "program   noisy" && ok "hearing status shows the program" || bad "hearing status"
+$H program everyday >/dev/null; $H volume -10 >/dev/null
 
 echo "summary: $pass passed, $fail failed"
