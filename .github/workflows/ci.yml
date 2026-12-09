@@ -25,7 +25,9 @@ jobs:
       - name: sh -n on every shell script
         run: |
           set -e
-          for f in $(git ls-files '*.sh') target/hearing; do sh -n "$f"; echo "ok $f"; done
+          for f in $(git ls-files '*.sh') target/hearing; do
+            if head -1 "$f" | grep -q bash; then bash -n "$f"; else sh -n "$f"; fi; echo "ok $f"
+          done
       - name: Python byte-compile
         run: python3 -m py_compile $(git ls-files '*.py')
       - name: Executable bits on scripts

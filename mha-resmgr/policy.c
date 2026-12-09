@@ -95,6 +95,20 @@ static const char *check_numbers(const struct policy_rule *r, const char *v, cha
     return NULL;
 }
 
+/* out = a + sep + b, NUL-terminated; returns -1 (out empty) if it would not fit in cap bytes. */
+static int join(char *out, size_t cap, const char *a, size_t al, char sep, const char *b, size_t bl)
+{
+    if (al + 1 + bl >= cap) {
+        out[0] = '\0';
+        return -1;
+    }
+    memcpy(out, a, al);
+    out[al] = sep;
+    memcpy(out + al + 1, b, bl);
+    out[al + 1 + bl] = '\0';
+    return 0;
+}
+
 const char *policy_check(const struct policy *p, const char *line, char *canon, int *rule, char *why,
                          size_t whylen)
 {
@@ -147,7 +161,8 @@ const char *policy_check(const struct policy *p, const char *line, char *canon, 
             --cl;
         for (size_t i = 0; i < sizeof read_only_queries / sizeof *read_only_queries; ++i)
             if (strlen(read_only_queries[i]) == cl && strncmp(rest, read_only_queries[i], cl) == 0) {
-                snprintf(canon, POLICY_LINE_MAX, "%s?%s", name, rest);
+                if (join(canon, POLICY_LINE_MAX, name, nl, '?', rest, strlen(rest)))
+                    return refuse(why, whylen, "refused: line too long");
                 return NULL;
             }
         return refuse(why, whylen, "refused: query \"?%.*s\" is not allowed here (read-only queries only)",
@@ -162,11 +177,9 @@ const char *policy_check(const struct policy *p, const char *line, char *canon, 
     size_t rl = strlen(rest);
     while (rl && isspace((unsigned char)rest[rl - 1]))
         --rl;
-    int n = snprintf(canon, POLICY_LINE_MAX, "%s=%.*s", name, (int)rl, rest);
-    if (n < 0 || n >= POLICY_LINE_MAX)
-        return refuse(why, whylen, "refused: line too long");
     char dotted[POLICY_LINE_MAX];
-    snprintf(dotted, sizeof dotted, "%s.", name);
+    if (join(canon, POLICY_LINE_MAX, name, nl, '=', rest, rl) || join(dotted, sizeof dotted, name, nl, '.', "", 0))
+        return refuse(why, whylen, "refused: line too long");
     for (int i = 0; i < p->ndeny; ++i)
         if (starts_with(canon, p->deny[i]) || starts_with(dotted, p->deny[i]))
             return refuse(why, whylen, "refused: \"%s\" is locked (deny rule \"%s\")", name, p->deny[i]);
