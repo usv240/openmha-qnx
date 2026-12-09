@@ -40,7 +40,9 @@ chown -R 1502:1502 /data/var/hearing && chmod 755 /data/var/hearing
 # per component per minute (default 2/min) before SLM gives up on a crash-looping component.
 mkdir -p /data/slm && cd /data/slm && tar xf /data/slm-pkg.tar
 export LD_LIBRARY_PATH=/data/slm/lib:$LD_LIBRARY_PATH
-/data/slm/slm -V -v -R 10/min /data/slm-hearing.xml </dev/null >/tmp/slm.log 2>&1 &
+# With a security policy in the image, SLM itself runs as slm_t (and starts each service as its own type).
+T=; { [ -e /proc/boot/secpol.bin ] || [ -e /dev/secpolgenerate ]; } && T="-T slm_t"
+on $T /data/slm/slm -V -v -R 10/min /data/slm-hearing.xml </dev/null >/tmp/slm.log 2>&1 &
 if waitfor /dev/mha 40 2>/dev/null; then
     echo "hearing chain up: $(ls /dev/snd | tr '\n' ' ')/dev/mha"
 else

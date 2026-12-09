@@ -19,12 +19,16 @@
      other setting is read-only. openMHA's TCP control port listens on 127.0.0.1 only and answers
      only connections that send the root-only control token (openMHA patch 0007), so other users'
      processes cannot go around /dev/mha. -->
+<!-- SLM:type: with a QNX security policy in the image (scripts/50-image.sh SECPOL=develop or secure),
+     SLM starts each service under its own type, and target/secpol/hearing.policy says what each type
+     may do. Without a policy SLM ignores the types. -->
 <SLM:system>
 
   <SLM:component name="io-snd">
     <!-- io-snd daemonizes, so SLM runs it through a foreground wrapper (io-snd-run.sh). -->
     <SLM:command>/bin/sh</SLM:command>
     <SLM:args>/data/io-snd-run.sh</SLM:args>
+    <SLM:type>io_snd_t</SLM:type>
     <SLM:stdout iomode="a">/tmp/io-snd.log</SLM:stdout>
     <SLM:stderr iomode="a">/tmp/io-snd.log</SLM:stderr>
     <SLM:waitfor wait="pathname" polltime="100:10000">/dev/snd/pcmC0D1c</SLM:waitfor>
@@ -35,6 +39,7 @@
     <!-- guard-run.sh sets the library path and exec's hearing-guard (same pid). -->
     <SLM:command>/bin/sh</SLM:command>
     <SLM:args>/data/guard-run.sh</SLM:args>
+    <SLM:type>hearing_guard_t</SLM:type>
     <SLM:depend state="session">io-snd</SLM:depend>
     <SLM:stdout iomode="a">/tmp/hearing-guard.out</SLM:stdout>
     <SLM:stderr iomode="a">/tmp/hearing-guard.out</SLM:stderr>
@@ -46,6 +51,7 @@
     <!-- openmha-run.sh sets the environment and exec's mha (same pid). -->
     <SLM:command>/bin/sh</SLM:command>
     <SLM:args>/data/openmha-run.sh</SLM:args>
+    <SLM:type>mha_t</SLM:type>
     <!-- No dependency on hearing-guard: a dependency makes SLM restart openMHA with the guard, and
          openMHA does not need it. Its IO library connects to the guard by name and keeps trying. -->
     <SLM:stdout iomode="a">/tmp/mha.log</SLM:stdout>
@@ -57,6 +63,7 @@
     <!-- mha-resmgr waits for openMHA's control port itself (0.1 s steps), then registers /dev/mha. -->
     <SLM:command>/bin/sh</SLM:command>
     <SLM:args>/data/mha-resmgr-run.sh</SLM:args>
+    <SLM:type>mha_resmgr_t</SLM:type>
     <SLM:depend state="session">openmha</SLM:depend>
     <SLM:stdout iomode="a">/tmp/mha-resmgr.log</SLM:stdout>
     <SLM:stderr iomode="a">/tmp/mha-resmgr.log</SLM:stderr>

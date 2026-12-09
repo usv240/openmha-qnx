@@ -3,12 +3,18 @@
 #   /data holds openMHA, the sound stack, SLM, mha-resmgr and the target/ scripts, and the image's
 #   post_startup.sh runs /data/hearing-up.sh at boot (io-snd -> openMHA -> /dev/mha, all under SLM).
 # Usage: scripts/50-image.sh [ssh public key, default ~/.ssh/id_ed25519.pub]
+#   SECPOL=develop  record a security policy while the system runs (secpolgenerate), image in $WORK/image-develop
+#   SECPOL=secure   enforce target/secpol/hearing.policy, image in $WORK/image-secure
 # Output: $WORK/image/output/{ifs.bin,disk-qemu}; boot them with host/run-qemu.sh or host/run-qemu.ps1.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 KEY=${1:-$HOME/.ssh/id_ed25519.pub}
 [ -f "$KEY" ] || { echo "need an ssh public key for root login: $KEY (ssh-keygen -t ed25519)"; exit 1; }
-I="$WORK/image"; H="$I/data-stage"; mkdir -p "$I/local/snippets"; rm -rf "$H"; mkdir -p "$H"
+SECPOL=${SECPOL:-no}; POLICY=${POLICY:-$REPO/target/secpol/hearing.policy}
+case $SECPOL in no) I="$WORK/image" ;; develop|secure) I="$WORK/image-$SECPOL" ;; *) echo "SECPOL must be no, develop or secure"; exit 1 ;; esac
+secpol_opts=(--secpol=$SECPOL)
+[ $SECPOL = secure ] && secpol_opts+=(--policy="$POLICY")
+H="$I/data-stage"; mkdir -p "$I/local/snippets"; rm -rf "$H"; mkdir -p "$H"
 
 step "stage /data"
 for f in openmha-qnx.tar mha-unit-tests.tar qnx-snd.tar slm-pkg.tar mha-resmgr mhatalk hog hearing-guard guard-probe priv-probe; do cp "$OUT/$f" "$H/"; done
@@ -31,7 +37,7 @@ EOS
 step "mkqnximage"
 cd "$I"
 mkqnximage --type=qemu --arch=$ARCH --noprompt --ssh-ident="$KEY" --hostname=qnxmha \
-  --ram=512M --cpu=2 --ip=dhcp --graphics=no --data-size=1024 --force --clean > mkqnximage.log 2>&1 \
+  --ram=512M --cpu=2 --ip=dhcp --graphics=no --data-size=1024 "${secpol_opts[@]}" --force --clean > mkqnximage.log 2>&1 \
   || { tail -20 mkqnximage.log; exit 1; }
 grep -q hearing-up output/build/post_startup.sh
 ls -la output/ifs.bin output/disk-qemu

@@ -203,15 +203,63 @@ cannot read it, so it reaches openMHA only through `/dev/mha`, where the rules a
 
 ### What it does not protect against
 
-Root can do anything: read the token, kill processes, write to the sound device. SLM and io-snd still
-run as root. The three hearing-aid processes run as three users: openMHA as 1500, the guard as 1501
-(with the two abilities above), and `mha-resmgr` as 1502 once `/dev/mha` is registered, with setuid
-locked off. So openMHA, which parses configuration text, cannot signal the guard or the manager, and a
-bug in the manager cannot do more than an ordinary user can (`test-hearing.sh` checks the users and
-that openMHA's user cannot stop the guard). The level is limited twice: by openMHA's `calib_out` stage,
-which the rules keep anyone without root from changing, and by the guard, which no control path
-reaches. Not done yet: a `secpol` policy for the whole image, which would also take root from SLM and
-io-snd.
+On the default image, root can do anything: read the token, kill processes, write to the sound device,
+and SLM and io-snd run as root. The three hearing-aid processes run as three users: openMHA as 1500, the
+guard as 1501 (with the two abilities above), and `mha-resmgr` as 1502 once `/dev/mha` is registered,
+with setuid locked off. So openMHA, which parses configuration text, cannot signal the guard or the
+manager, and a bug in the manager cannot do more than an ordinary user can (`test-hearing.sh` checks the
+users and that openMHA's user cannot stop the guard). The level is limited twice: by openMHA's `calib_out`
+stage, which the rules keep anyone without root from changing, and by the guard, which no control path
+reaches.
+
+The image built with `SECPOL=secure` closes the rest with a QNX security policy (next section): there,
+even uid 0 is limited to what its type allows.
+
+### Security policy (`SECPOL=secure`)
+
+[`target/secpol/hearing.policy`](../target/secpol/hearing.policy) is a QNX security policy for the whole
+image. `scripts/50-image.sh` builds it in with `mkqnximage --secpol=secure --policy=...`. procnto then
+refuses any ability, path attach or channel connection that the process's type is not given, whatever
+its uid. Root's SSH shell is a type too (`user_root_t`), and it cannot load another policy (`secpolpush`
+is refused).
+
+SLM starts each service under its own type (`<SLM:type>` in
+[`slm-hearing.xml`](../target/slm-hearing.xml); without a policy SLM ignores it):
+
+| type | runs | may | may not |
+|---|---|---|---|
+| `slm_t` | SLM (uid 0) | start processes as the four types below, send SIGTERM | anything else: no other type, no other signal |
+| `io_snd_t` | io-snd (uid 0) | map DMA memory, use its interrupt, register `/dev/snd` | send signals, start other types |
+| `hearing_guard_t` | the guard (1501) | connect to io-snd, register `/dev/name/local/hearing-guard`, read thread state of uid 1500, send SIGKILL | send any other signal, setuid to anything but 1501, connect to anything else |
+| `mha_t` | openMHA (1500) | connect to the guard, pipes and the TCP stack | **open the sound card** (no connection to `io_snd_t`), send any signal, register any path |
+| `mha_resmgr_t` | `mha-resmgr` (1502) | register `/dev/mha`, connect to the TCP stack | register anything else, send signals |
+
+With this policy, openMHA cannot reach the sound card itself, even as uid 0: only the guard can. So the
+guard's limit on every sample cannot be bypassed from openMHA.
+
+How it was made. An image built with `SECPOL=develop` runs `secpolgenerate`, which records every ability
+each type uses. With `option unrestricted` in `/data/var/secpol/config` (one `sed` and a reboot), nothing
+is refused while it records. The chain was then run through every test: `test-hearing.sh`,
+`recovery-time.sh`, `chaos.sh`, `load-test.sh`, `delay-test.sh` and `run-gain.sh`. The recorded policy
+(`/dev/secpolgenerate/policy`) is the file, with two changes, both marked in it:
+- io-snd's physical-memory ranges are widened. secpolgenerate recorded the addresses of one run and
+  warned about them: io-snd's DMA pool is in system RAM, at a different address on every boot, so the
+  first secure boot failed with "Failed to map shared dma memory pool".
+- One rule lets root's shell switch to `mha_t`, so the tests can act as openMHA. `secpolcompile` accepts
+  a type switch only if it gives up abilities. It refused the same rule for `hearing_guard_t`, which can
+  do things `user_root_t` cannot.
+
+Under a policy, a process's abilities come from its type, not from its uid or its `procmgr_ability()`
+calls. On the secure image, `test-hearing.sh` therefore runs its "as openMHA" checks with `on -T mha_t`.
+It reads the guard's limits from the loaded policy (`secpol -t hearing_guard_t -f capability`) instead
+of running `priv-probe`. It adds three checks: each service's type, `mha_t` refused the sound card and
+any signal to the guard even as uid 0, and the guard untouched afterwards. Result: 81 of 81
+([`test-hearing-secure-qnx.txt`](results/test-hearing-secure-qnx.txt), with the evidence in
+[`secpol-qnx.txt`](results/secpol-qnx.txt)).
+
+Not covered: the policy is specific to this QEMU image (its drivers and services), and it was generated
+from the behaviour the tests exercise. Something the tests never do is refused in secure mode until it
+is added.
 
 ### Tests
 
