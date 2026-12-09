@@ -5,27 +5,39 @@ monitor counters over TCP, optionally starts self-terminating CPU hogs at a chos
 measurement window, waits until they have ended, and reads the counters again. Counters are read only while no
 hog runs, because a hog above openMHA's control thread would starve the TCP reply.
 
-Usage: python measure.py <seconds> <case> [<case> ...]
+Runs on Linux, macOS or Windows (OpenSSH client in PATH). The VM must be reachable as in host/run-qemu.*:
+ssh on 127.0.0.1:2222 with key ~/.ssh/qnx_vm (override with QNX_SSH_KEY / QNX_SSH_PORT), and openMHA's
+port 33337 forwarded. mha-bg.sh first stops the SLM-supervised hearing chain (sh /data/hearing-up.sh to
+bring it back): these measurements drive their own openMHA without the control token.
+
+Usage: python host/measure.py <seconds> <case> [<case> ...]
   case = frag:prio:hogs:hogprio      e.g. 768:50:2:20
          frag     openMHA block size in frames (48 kHz)
          prio     SCHED_FIFO priority of openMHA's audio thread, -1 = default scheduling (priority 10)
          hogs     number of CPU hogs (the VM has 2 CPUs), 0 = idle system
          hogprio  QNX priority of the hogs (round robin)
-Appends one JSON line per case to measurements.jsonl.
+Appends one JSON line per case to docs/results/measurements.jsonl.
 """
-import subprocess, time, sys, re, json, datetime
+import datetime, json, os, re, subprocess, sys, time
 from mhactl import mha
 
-Q = ["powershell", "-NoProfile", "-File", "qssh.ps1"]
+HERE = os.path.dirname(os.path.abspath(__file__))
+TARGET = os.path.join(HERE, "..", "target")
+RESULTS = os.path.join(HERE, "..", "docs", "results", "measurements.jsonl")
+KEY = os.environ.get("QNX_SSH_KEY", os.path.expanduser("~/.ssh/qnx_vm"))
+PORT = os.environ.get("QNX_SSH_PORT", "2222")
+OPTS = ["-i", KEY, "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=" + os.devnull,
+        "-o", "BatchMode=yes", "-o", "ConnectTimeout=30", "-o", "LogLevel=ERROR"]
 KEYS = ("alsa_start_counter", "in_xruns", "out_xruns", "processed_blocks", "device_errors")
 
 
 def run(cmd):
-    return subprocess.run(Q + ["run", cmd], capture_output=True, text=True, timeout=120).stdout
+    return subprocess.run(["ssh", *OPTS, "-p", PORT, "root@127.0.0.1", cmd], capture_output=True, text=True,
+                          timeout=120).stdout
 
 
 def put(a, b):
-    subprocess.run(Q + ["put", a, b], capture_output=True, timeout=120)
+    subprocess.run(["scp", *OPTS, "-P", PORT, "-O", a, "root@127.0.0.1:" + b], capture_output=True, timeout=120)
 
 
 def val(v, tries=20):
@@ -43,16 +55,17 @@ def counters():
 
 
 secs = float(sys.argv[1])
-base = open("live-sine.cfg").read()
-put("hog.sh", "/data/hog.sh")
+base = open(os.path.join(TARGET, "live-sine.cfg")).read()
+put(os.path.join(TARGET, "hog.sh"), "/data/hog.sh")
 mixer = "off" if "disable_sw_mixer=1" in run("cat /data/snd/vsnd/run.conf") else "on"
 for case in sys.argv[2:]:
     frag, prio, hogs, hogprio = [int(x) for x in case.split(":")]
     cfg = re.sub(r"fragsize = \d+", f"fragsize = {frag}", base)
     cfg = re.sub(r"io.priority = -?\d+", f"io.priority = {prio}", cfg)
     cfg = cfg.replace("mha.wavrec.record = yes", "mha.wavrec.record = no")
-    open("measure.cfg", "w", newline="\n").write(cfg)
-    put("measure.cfg", "/data/measure.cfg")
+    local_cfg = os.path.join(HERE, "measure.cfg")
+    open(local_cfg, "w", newline="\n").write(cfg)
+    put(local_cfg, "/data/measure.cfg")
     run("sh /data/mha-bg.sh /data/measure.cfg")
     time.sleep(3)
     s0 = counters()
@@ -77,5 +90,5 @@ for case in sys.argv[2:]:
                device_errors=d["device_errors"], io_snd_mixer=mixer,
                when=datetime.datetime.now().isoformat(timespec="seconds"))
     print(json.dumps(row), flush=True)
-    with open("measurements.jsonl", "a") as f:
+    with open(RESULTS, "a") as f:
         f.write(json.dumps(row) + "\n")

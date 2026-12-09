@@ -1,0 +1,32 @@
+From e0f985b3244323b2e1a1eec528b82bd5abf41b36 Mon Sep 17 00:00:00 2001
+From: usv240 <ujwalsureshv@gmail.com>
+Date: Wed, 9 Dec 2026 01:04:02 -0500
+Subject: [PATCH 6/7] Build testalsadevice on QNX
+
+With WITH_ALSA on for QNX, the frameworks build also compiles testalsadevice.c, which includes
+QNX's alsa/asoundlib.h and needs -D_QNX_SOURCE like MHAIOalsa (shm_handle_t). Found by a clean
+build; an incremental build had built the frameworks before ALSA was enabled.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ mha/frameworks/Makefile | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/mha/frameworks/Makefile b/mha/frameworks/Makefile
+index 57341d1..6ee04ca 100644
+--- a/mha/frameworks/Makefile
++++ b/mha/frameworks/Makefile
+@@ -92,6 +92,10 @@ $(BUILD_DIR)/generatemhaplugindoc: $(BUILD_DIR)/mhafw_lib.o $(BUILD_DIR)/framewo
+ $(BUILD_DIR)/mha: $(OBJECTS:%.o=$(BUILD_DIR)/%.o) $(BUILD_DIR)/frameworks_mha_git_commit_hash.o
+ 
+ $(BUILD_DIR)/testalsadevice: LDLIBS += -lasound
++ifeq "$(PLATFORM)" "QNX"
++# QNX's alsa/asound_qnx.h uses shm_handle_t, which <sys/types.h> only declares under _QNX_SOURCE.
++$(BUILD_DIR)/testalsadevice.o: CFLAGS += -D_QNX_SOURCE
++endif
+ $(BUILD_DIR)/testalsadevice: $(BUILD_DIR)/testalsadevice.o  $(BUILD_DIR)/frameworks_mha_git_commit_hash.o
+ $(BUILD_DIR)/browsemhaplugins: $(BUILD_DIR)/browsemhaplugins.o  $(BUILD_DIR)/frameworks_mha_git_commit_hash.o
+ 
+-- 
+2.47.0.windows.2
+

@@ -25,11 +25,13 @@ GTEST_VER=1.14.0
 GTEST_URL=https://github.com/google/googletest/archive/refs/tags/v$GTEST_VER.tar.gz
 GTEST_SHA256=8ad598c73ad796e0d8280b082cebd82a630d73e73cd3c70057938a6501bba5d7
 
+# Parallel jobs: openMHA needs about 1 GB per compiler job at -O3; raise JOBS if you have the memory.
+JOBS=${JOBS:-4}
 mkdir -p "$WORK/download" "$WORK/src" "$OUT"
 step() { printf '\n==> %s\n' "$*"; }
 fetch() { # fetch <url> <sha256>: download once into $WORK/download and verify
     local f="$WORK/download/$(basename "$1")"
-    [ -f "$f" ] || curl -fsSL -o "$f" "$1"
-    echo "$2  $f" | sha256sum -c --quiet - || { echo "checksum mismatch: $f"; exit 1; }
+    [ -f "$f" ] || { curl -fsSL -o "$f.part" "$1" && mv "$f.part" "$f"; }   # no partial file on failure
+    echo "$2  $f" | sha256sum -c --quiet - || { echo "checksum mismatch: $f (removed)"; rm -f "$f"; exit 1; }
     echo "$f"
 }

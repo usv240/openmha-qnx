@@ -1,7 +1,7 @@
 From 5b2e325b685acf98d1a4472b5bc5b2677246d665 Mon Sep 17 00:00:00 2001
 From: usv240 <ujwalsureshv@gmail.com>
 Date: Tue, 8 Dec 2026 15:25:02 -0500
-Subject: [PATCH 1/5] Add QNX Neutrino 8.0 cross-compile support
+Subject: [PATCH 1/7] Add QNX Neutrino 8.0 cross-compile support
 
 Build openMHA for QNX 8.0 with the QNX SDP 8.0 toolchain (x86_64 tested;
 --arch=aarch64le is wired up but not yet built):

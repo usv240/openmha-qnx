@@ -5,7 +5,11 @@ Five 2 s steps at -60, -40, -20, -6 and 0 dB RMS re full scale, stereo, 48 kHz, 
 Each step is two partials (f and 2.7 f) so both compressor bands (split at 2 kHz) see energy.
 The 0 dB step is clipped to a 0.99 peak: the output ceiling must hold even for a clipped input.
 
-Usage: make_levels.py out.wav
+Optional second file: the delay probe used by target/file-tests.sh: four single-sample impulses
+(amplitude 0.25) at 0.5, 1.0, 1.5 and 2.0 s in 2.5 s of silence. The chain's output peak after each
+impulse gives its processing delay.
+
+Usage: make_levels.py levels.wav [probe.wav]
 """
 import math
 import struct
@@ -33,7 +37,20 @@ def write_float_wav(path, mono, channels=2):
         f.write(b"data" + struct.pack("<I", len(data)) + data)
 
 
+PROBE_AT = (0.5, 1.0, 1.5, 2.0)  # seconds
+
+
+def probe(seconds=2.5, amplitude=0.25):
+    x = [0.0] * int(SR * seconds)
+    for t in PROBE_AT:
+        x[int(SR * t)] = amplitude
+    return x
+
+
 if __name__ == "__main__":
     signal = [x for db in STEPS_DB for x in step(db)]
     write_float_wav(sys.argv[1], signal)
     print(f"{sys.argv[1]}: {len(signal) / SR:.1f} s, steps {STEPS_DB} dB RMS")
+    if len(sys.argv) > 2:
+        write_float_wav(sys.argv[2], probe())
+        print(f"{sys.argv[2]}: impulses at {PROBE_AT} s")

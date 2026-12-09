@@ -8,6 +8,7 @@ checkout() { # checkout <url> <commit> <dir> <patch dir>
     if [ ! -d "$dir/.git" ]; then
         git clone --quiet "$url" "$dir"
     fi
+    git -C "$dir" am --abort >/dev/null 2>&1 || true   # left over from an earlier run whose patches failed
     git -C "$dir" fetch --quiet origin
     git -C "$dir" checkout --quiet --force "$commit"
     git -C "$dir" clean --quiet -fdx -e external_libs/

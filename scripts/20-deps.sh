@@ -15,7 +15,7 @@ rm -rf "$WORK/src/libsndfile-$SNDFILE_VER"; tar -xJf "$t" -C "$WORK/src"
   ./configure --host=$TRIPLE --build=x86_64-pc-linux-gnu --prefix="$X" \
     --enable-static --disable-shared --disable-external-libs --disable-mpeg --disable-sqlite --disable-alsa \
     --disable-full-suite --disable-octave --disable-werror > configure.log 2>&1 || { tail -30 configure.log; exit 1; }
-  make -j"$(nproc)" src/libsndfile.la > make.log 2>&1 || { grep error make.log | head; exit 1; }
+  make -j"$JOBS" src/libsndfile.la > make.log 2>&1 || { grep -E 'error:|undefined reference' make.log | head; exit 1; }
   cp src/.libs/libsndfile.a "$X/lib/"; cp include/sndfile.h include/sndfile.hh "$X/include/"
 )
 $TRIPLE-objdump -f "$X/lib/libsndfile.a" > "$WORK/libsndfile-objdump.txt"
