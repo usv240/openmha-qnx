@@ -1,7 +1,7 @@
 From 68b2f5f987dca2b9d1d185790204a663631f54a9 Mon Sep 17 00:00:00 2001
 From: usv240 <ujwalsureshv@gmail.com>
 Date: Wed, 9 Dec 2026 01:25:06 -0500
-Subject: [PATCH 7/7] mha: optional control token for TCP connections
+Subject: [PATCH 7/8] mha: optional control token for TCP connections
  (--token-file)
 
 openMHA's TCP control port accepts any local connection, so any process

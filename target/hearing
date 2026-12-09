@@ -6,7 +6,7 @@
 #   hearing volume              show volume;   hearing volume -12 | up | down | mute
 #   hearing program             list programs; hearing program quiet | everyday | noisy | music
 #   hearing watch [seconds]     live level meter (Ctrl-C to stop)
-#   hearing log                 what the supervisor (SLM) has restarted
+#   hearing log                 what the supervisor (SLM) restarted and what the guard did
 #
 # Volume and program are kept by mha-resmgr and survive a crash of any component.
 
@@ -52,6 +52,8 @@ current_program() {
     done
     echo custom
 }
+GS=/tmp/hearing-guard.status
+gs() { sed -n "s/^$1 //p" $GS 2>/dev/null; }
 pid_of() { pidin -p "$1" -F '%a' 2>/dev/null | tail -n +2 | head -1 | tr -d ' '; }
 
 status() {
@@ -61,15 +63,19 @@ status() {
     out=$(num "$(get mha.mhachain.out.level_db)")
     ceil=$(get mha.calib_out.softclip.hardlimit)
     clip=$(get mha.calib_out.softclip.clipped)
-    blocks=$(get io.processed_blocks); restarts=$(get io.alsa_start_counter)
-    xin=$(get io.in_xruns); xout=$(get io.out_xruns)
     echo "openMHA hearing chain on QNX $(uname -r)"
     echo "  program   $prog - $(describe $prog)"
     echo "  volume    $vol dB  (allowed -40 ... 0 dB)"
     echo "  levels    in $in dB, out $out dB  (nominal SPL: input calibrated to 100 dB at full scale)"
     echo "  ceiling   $ceil full scale (locked), limiting ${clip:-0} of the time"
-    echo "  audio     $blocks blocks of 16 ms processed; $restarts device starts ($xin capture, $xout playback xruns)"
-    echo "  processes io-snd $(pid_of io-snd), openMHA $(pid_of mha), /dev/mha $(pid_of mha-resmgr), supervisor slm $(pid_of slm)"
+    if [ -r $GS ]; then
+        echo "  audio     $(gs blocks) blocks of 16 ms played: $(gs processed) by openMHA, $(gs fallback) by the guard's fallback"
+        echo "  guard     now $(gs mode); output limited to $(gs ceiling) here too; longest fallback $(gs longest_fallback_ms) ms;"
+        echo "            $(gs watchdog_kills) hung openMHA stopped by the watchdog; $(gs clamped_samples) samples limited"
+    else
+        echo "  guard     not running (no $GS)"
+    fi
+    echo "  processes io-snd $(pid_of io-snd), guard $(pid_of hearing-guard), openMHA $(pid_of mha), /dev/mha $(pid_of mha-resmgr), supervisor slm $(pid_of slm)"
 }
 
 case ${1:-status} in
@@ -107,6 +113,7 @@ watch)
         sleep 1
     done ;;
 log)
-    grep -h -E "slm:|io-snd-run:|replayed|not replayed" /tmp/slm.log /tmp/io-snd.log /tmp/mha-resmgr.log 2>/dev/null | tail -20 ;;
+    grep -h -E "slm:|io-snd-run:|replayed|not replayed" /tmp/slm.log /tmp/io-snd.log /tmp/mha-resmgr.log 2>/dev/null | tail -12
+    tail -12 /tmp/hearing-guard.log 2>/dev/null ;;
 *)  sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//' ; exit 1 ;;
 esac

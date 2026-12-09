@@ -13,6 +13,7 @@ step "make (log: $WORK/openmha-build.log)"
 make -j"$JOBS" > "$WORK/openmha-build.log" 2>&1 || { grep -E 'error:|\*\*\*|undefined reference' "$WORK/openmha-build.log" | head -20; exit 1; }
 test -x mha/frameworks/$BUILD_DIR/mha
 test -f mha/plugins/io/$BUILD_DIR/MHAIOalsa.so
+test -f mha/plugins/io/$BUILD_DIR/MHAIOqnxmsg.so
 { echo "openMHA $(cat version 2>/dev/null) at $(git log -1 --format='%h %s') ($(git rev-list --count "$OPENMHA_COMMIT"..HEAD) patches)"
   echo "compiler: $($TRIPLE-gcc --version | head -1)"
   echo "plugins built: $(find mha/plugins -path "*/$BUILD_DIR/*.so" | wc -l)"
