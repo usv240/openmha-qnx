@@ -1,0 +1,60 @@
+From 7dbe74196ea0935ded94b5f28f1ad4f183338d2f Mon Sep 17 00:00:00 2001
+From: usv240 <ujwalsureshv@gmail.com>
+Date: Tue, 8 Dec 2026 21:56:46 -0500
+Subject: [PATCH 4/5] MHAIOalsa: wait for the device when a transfer moves no
+ frames
+
+The partial-transfer loop retried at once when snd_pcm_readi/writei
+returned 0 or -EAGAIN. The processing thread usually runs SCHED_FIFO,
+so on QNX that loop starved every lower-priority thread, including
+sshd. Wait with snd_pcm_wait (1 s) instead, and treat no progress as
+a dropout.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ mha/plugins/io/src/MHAIOalsa.cpp | 22 ++++++++++++++++++++--
+ 1 file changed, 20 insertions(+), 2 deletions(-)
+
+diff --git a/mha/plugins/io/src/MHAIOalsa.cpp b/mha/plugins/io/src/MHAIOalsa.cpp
+index e0ba103..8c8fb87 100644
+--- a/mha/plugins/io/src/MHAIOalsa.cpp
++++ b/mha/plugins/io/src/MHAIOalsa.cpp
+@@ -149,7 +149,16 @@ bool alsa_t<T>::read(mha_wave_t** s)
+         cnt = snd_pcm_readi(pcm, buffer + channels * done, fragsize - done);
+         if (cnt == -EPIPE)
+             return false;
+-        if (cnt == -EAGAIN or cnt == -EINTR or cnt == 0)
++        if (cnt == -EAGAIN or cnt == 0) {
++            // Nothing transferred: wait for the device instead of
++            // retrying at once. This thread may run SCHED_FIFO, so a
++            // tight retry loop would starve every lower priority.
++            // No progress within 1 s counts as a dropout.
++            if (snd_pcm_wait(pcm, 1000) <= 0)
++                return false;
++            continue;
++        }
++        if (cnt == -EINTR)
+             continue;
+         if( cnt < 0 )
+             throw MHA_Error(__FILE__,__LINE__,
+@@ -185,7 +194,16 @@ bool alsa_t<T>::write(mha_wave_t* s)
+         cnt = snd_pcm_writei(pcm, buffer + channels * done, fragsize - done);
+         if (cnt == -EPIPE)
+             return false;
+-        if (cnt == -EAGAIN or cnt == -EINTR or cnt == 0)
++        if (cnt == -EAGAIN or cnt == 0) {
++            // Nothing transferred: wait for the device instead of
++            // retrying at once. This thread may run SCHED_FIFO, so a
++            // tight retry loop would starve every lower priority.
++            // No progress within 1 s counts as a dropout.
++            if (snd_pcm_wait(pcm, 1000) <= 0)
++                return false;
++            continue;
++        }
++        if (cnt == -EINTR)
+             continue;
+         if (cnt < 0)
+             throw MHA_Error(__FILE__,__LINE__,
+-- 
+2.47.0.windows.2
+

@@ -1,0 +1,49 @@
+From 367ebe1bc0cd4ccdde3bc501b4cca281d04c08b1 Mon Sep 17 00:00:00 2001
+From: usv240 <ujwalsureshv@gmail.com>
+Date: Tue, 8 Dec 2026 20:07:49 -0500
+Subject: [PATCH 2/5] Build the ALSA io plugin on QNX
+
+QNX 8.0 ships an ALSA-compatible libasound (alsa/asoundlib.h) on top of
+io-snd, so MHAIOalsa builds unchanged apart from one flag: QNX's
+alsa/asound_qnx.h uses shm_handle_t, which <sys/types.h> declares only
+under _QNX_SOURCE. Define it for MHAIOalsa.o alone (the rest of the
+build keeps _XOPEN_SOURCE=700 to avoid the delay() clash) and turn
+WITH_ALSA on by default for --platform=QNX.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ configure               | 2 +-
+ mha/plugins/io/Makefile | 4 ++++
+ 2 files changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/configure b/configure
+index 9903968..f77a062 100755
+--- a/configure
++++ b/configure
+@@ -170,7 +170,7 @@ done
+             for lib in JACK LSL OSC EIGEN TORCH; do
+                 eval "test -z \"\$WITH_$lib\"" && eval "WITH_$lib=no"
+             done
+-            WITH_ALSA=${WITH_ALSA:-no}
++            WITH_ALSA=${WITH_ALSA:-yes}  # QNX 8 ships an ALSA-compatible libasound (io-snd)
+             ;;
+         *Linux*)
+             PLATFORM=linux
+diff --git a/mha/plugins/io/Makefile b/mha/plugins/io/Makefile
+index d872d8e..c3e4eaf 100644
+--- a/mha/plugins/io/Makefile
++++ b/mha/plugins/io/Makefile
+@@ -53,6 +53,10 @@ $(BUILD_DIR)/MHAIOPortAudio$(PLUGIN_EXT): LDLIBS += -lportaudio
+ 
+ $(BUILD_DIR)/MHAIOalsa$(PLUGIN_EXT): $(BUILD_DIR)/mha_io_utils.o
+ $(BUILD_DIR)/MHAIOalsa$(PLUGIN_EXT): LDLIBS += -lasound
++ifeq "$(PLATFORM)" "QNX"
++# QNX's alsa/asound_qnx.h uses shm_handle_t, which <sys/types.h> only declares under _QNX_SOURCE.
++$(BUILD_DIR)/MHAIOalsa.o: CXXFLAGS += -D_QNX_SOURCE
++endif
+ 
+ $(BUILD_DIR)/MHAIOTCP$(PLUGIN_EXT) $(BUILD_DIR)/MHAIOAsterisk$(PLUGIN_EXT): $(BUILD_DIR)/mha_tcp.o
+ ifeq ($(PLATFORM),MinGW)
+-- 
+2.47.0.windows.2
+

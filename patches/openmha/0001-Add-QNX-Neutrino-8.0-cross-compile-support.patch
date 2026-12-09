@@ -1,0 +1,241 @@
+From 5b2e325b685acf98d1a4472b5bc5b2677246d665 Mon Sep 17 00:00:00 2001
+From: usv240 <ujwalsureshv@gmail.com>
+Date: Tue, 8 Dec 2026 15:25:02 -0500
+Subject: [PATCH 1/5] Add QNX Neutrino 8.0 cross-compile support
+
+Build openMHA for QNX 8.0 with the QNX SDP 8.0 toolchain (x86_64 tested;
+--arch=aarch64le is wired up but not yet built):
+
+- configure: new --platform=QNX option (cross builds from Linux).
+  Uses the x86_64-pc-nto-qnx8.0.0 compiler prefix, builds into
+  <arch>-QNX-gcc, links -lsocket, and defines _XOPEN_SOURCE=700
+  (_QNX_SOURCE would expose delay() from unistd.h, which clashes with
+  the delay plugin namespace). ASIO_HAS_UNISTD_H is set so asio picks
+  its POSIX backend. QNX has pthreads in libc, so an empty libpthread.a
+  stub satisfies the existing -lpthread. JACK, ALSA, LSL, OSC, Eigen
+  and Torch default to off.
+- external_libs/Makefile: pass --host for QNX cross builds.
+- libmha, frameworks: QNX link branches (no Windows socket libs) and
+  rpath as on Linux.
+- io plugins: skip MHAIOPortAudio on QNX.
+- mha_profiling: pass NULL to gettimeofday instead of an obsolete
+  struct timezone, which POSIX leaves undefined in strict mode.
+
+Tested: the 00-gain example runs on QNX 8.0 (QEMU x86_64) and gives
+exactly -10 dB / +10 dB on the two channels.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ configure                      | 57 +++++++++++++++++++++++++++++++++-
+ external_libs/Makefile         |  5 ++-
+ mha/frameworks/Makefile        |  2 ++
+ mha/libmha/Makefile            |  6 +++-
+ mha/libmha/src/mha_profiling.c |  4 +--
+ mha/libmha/src/mha_profiling.h |  1 -
+ mha/plugins/io/Makefile        |  7 ++++-
+ 7 files changed, 75 insertions(+), 7 deletions(-)
+
+diff --git a/configure b/configure
+index 05d5f28..9903968 100755
+--- a/configure
++++ b/configure
+@@ -59,6 +59,10 @@ for arg in "$@"; do
+         --arch=*)
+             ARCH=`echo $arg | sed 's/--arch=//'`
+             ;;
++        --platform=*)
++            # Cross-compile for another operating system. Supported: QNX
++            TARGET_PLATFORM=`echo $arg | sed 's/--platform=//'`
++            ;;
+         --with-lsl)
+             WITH_LSL=yes
+             ;;
+@@ -91,6 +95,8 @@ for arg in "$@"; do
+             echo '  --debug=<debugger> : include debug symbols for <debugger>'
+             echo '  --nodebug : do not include debug symbols'
+             echo '  --arch=<arch>: the target arch'
++            echo '  --platform=QNX: cross-compile for QNX 8 (source qnxsdp-env.sh first;'
++            echo '                  --arch=x86_64 or --arch=aarch64le, default x86_64)'
+             echo '  --with-alsa=[yes|no]: override auto detection of ALSA'
+             echo '  --with-eigen: override auto detection of Eigen'
+             echo '  --with-lsl=[yes|no]: override auto detection of LSL'
+@@ -101,6 +107,9 @@ for arg in "$@"; do
+     esac
+ done
+ (
++    if [ "x$TARGET_PLATFORM" = "xQNX" ] && [ "x$ARCH" = "x" ]; then
++        ARCH=x86_64
++    fi
+     if [ "x$ARCH" = "x" ]; then
+         ARCH=`uname -m`
+     fi
+@@ -118,7 +127,51 @@ done
+     INSTDIR_LIB_OPENMHA=/lib/openmha
+ 
+     # Add operating-system specific settings
+-    case `uname -s` in
++    case ${TARGET_PLATFORM:-`uname -s`} in
++        QNX)
++            # Cross-compilation for QNX 8 with the QNX SDP's GCC toolchain.
++            # Requires QNX_HOST and QNX_TARGET from qnxsdp-env.sh.
++            if [ -z "$QNX_HOST" ] || [ -z "$QNX_TARGET" ]; then
++                echo "Error: source qnxsdp-env.sh before configuring for QNX" 1>&2
++                exit 1
++            fi
++            PLATFORM=QNX
++            echo PLATFORM=QNX
++            echo DYNAMIC_LIB_EXT=".so"
++            case $ARCH in
++                x86_64) QNX_TRIPLE=x86_64-pc-nto-qnx8.0.0 ;;
++                aarch64le) QNX_TRIPLE=aarch64-unknown-nto-qnx8.0.0 ;;
++                *) echo "Error: unsupported QNX arch $ARCH" 1>&2; exit 1 ;;
++            esac
++            echo QNX_TRIPLE=$QNX_TRIPLE
++            echo COMPILERPREFIX=$QNX_TRIPLE-
++            echo BUILD_DIR=${ARCH}-QNX-gcc
++            # Sockets live in libsocket on QNX; dlopen is in libc.
++            echo "LDLIBS += -lsocket"
++            # GCC 12 with QNX's libc++ reports false positives for
++            # std::vector copy-assignment at -O3.
++            echo "CXXFLAGS += -Wno-alloc-size-larger-than"
++            # QNX headers hide POSIX functions (setenv, scandir, usleep, ...)
++            # under strict -std=c++17. _XOPEN_SOURCE=700 exposes them without
++            # QNX extensions such as delay(), which clashes with the delay plugin.
++            echo "CXXFLAGS += -D_XOPEN_SOURCE=700"
++            echo "CFLAGS += -D_XOPEN_SOURCE=700"
++            # pthreads are in libc on QNX and there is no libpthread. Several
++            # Makefiles link -lpthread, so provide an empty stub archive.
++            mkdir -p qnx-compat/$ARCH
++            rm -f qnx-compat/$ARCH/libpthread.a
++            $QNX_TRIPLE-ar rc qnx-compat/$ARCH/libpthread.a
++            echo "LDFLAGS += -L$PWD/qnx-compat/$ARCH"
++            # asio detects POSIX via the 'unix' macro, which QNX's GCC does
++            # not define in strict -std=c++17 mode.
++            echo "CXXFLAGS += -DASIO_HAS_UNISTD_H=1"
++            # The host's dependency checks below test the host compiler, so
++            # optional dependencies are off unless explicitly requested.
++            for lib in JACK LSL OSC EIGEN TORCH; do
++                eval "test -z \"\$WITH_$lib\"" && eval "WITH_$lib=no"
++            done
++            WITH_ALSA=${WITH_ALSA:-no}
++            ;;
+         *Linux*)
+             PLATFORM=linux
+             echo PLATFORM=linux
+@@ -328,6 +381,8 @@ done
+ ) | tee config.mk
+ 
+ RET=0
++# When cross-compiling for QNX, optional libraries are disabled explicitly.
++if grep -q PLATFORM=QNX config.mk; then exit 0; fi
+ for lib in EIGEN JACK LSL OSC
+ do if grep -q WITH_$lib=yes config.mk
+    then true # Library found, all is well
+diff --git a/external_libs/Makefile b/external_libs/Makefile
+index 62b39ec..a9e5b12 100644
+--- a/external_libs/Makefile
++++ b/external_libs/Makefile
+@@ -68,7 +68,10 @@ export CXX
+ endif
+ 
+ ifeq "$(ARCH)" "armhf"
+-CROSS_COMPILE=--build=`./config.guess` --host=arm-linux-gnueabi 
++CROSS_COMPILE=--build=`./config.guess` --host=arm-linux-gnueabi
++endif
++ifeq "$(PLATFORM)" "QNX"
++CROSS_COMPILE=--build=`./config.guess` --host=$(QNX_TRIPLE)
+ endif
+ 
+ ifneq "$(USE_SYSTEM_FFTW2)" "yes"
+diff --git a/mha/frameworks/Makefile b/mha/frameworks/Makefile
+index 2cd848f..57341d1 100644
+--- a/mha/frameworks/Makefile
++++ b/mha/frameworks/Makefile
+@@ -67,6 +67,8 @@ LDFLAGS += -L../libmha/$(BUILD_DIR)
+ 
+ ifeq "linux" "$(PLATFORM)"
+ LDLIBS += -ldl -lpthread
++else ifeq "QNX" "$(PLATFORM)"
++# dlopen and pthreads are in libc on QNX; -lsocket comes from config.mk.
+ else
+ ifeq "Darwin" "$(PLATFORM)"
+ LDLIBS += -ldl -lpthread
+diff --git a/mha/libmha/Makefile b/mha/libmha/Makefile
+index 8c8d846..e742162 100644
+--- a/mha/libmha/Makefile
++++ b/mha/libmha/Makefile
+@@ -59,6 +59,10 @@ LDFLAGS += -L../../external_libs/$(PLATFORM_CC)/lib
+ ifeq "$(PLATFORM)" "linux"
+ LDLIBS += -ldl -lpthread -lsndfile
+ 
++else ifeq "$(PLATFORM)" "QNX"
++# dlopen and pthreads are in libc on QNX; -lsocket comes from config.mk.
++LDLIBS += -lsndfile
++
+ else # not linux
+ ifeq "$(PLATFORM)" "Darwin" # Mac
+ LDLIBS += -lsndfile
+@@ -103,7 +107,7 @@ $(MHA_RFFTW_OBJECTS:%.o=$(BUILD_DIR)/%.o): $(RFFTW_LIB) $(BUILD_DIR)/.directory
+ 	ar x $< $(notdir $@) && mv $(notdir $@) $@
+ endif
+ 
+-ifeq "$(PLATFORM)" "linux"
++ifneq "$(filter linux QNX,$(PLATFORM))" ""
+ FIND_LIBOPENMHA_RPATH = -Wl,-rpath=./$(BUILD_DIR)
+ endif
+ # Different rule than normal to build unit-test-runner in this
+diff --git a/mha/libmha/src/mha_profiling.c b/mha/libmha/src/mha_profiling.c
+index 38e21a0..4e4740d 100644
+--- a/mha/libmha/src/mha_profiling.c
++++ b/mha/libmha/src/mha_profiling.c
+@@ -20,7 +20,7 @@ void mha_tic(mha_tictoc_t* t)
+ {
+     memset(t,0,sizeof(mha_tictoc_t));
+ #ifndef _WIN32
+-    gettimeofday(&(t->tv1),&(t->tz));
++    gettimeofday(&(t->tv1),NULL);
+ #else
+       
+ #endif
+@@ -38,7 +38,7 @@ void mha_platform_tic(mha_platform_tictoc_t * t) {
+ float mha_toc(mha_tictoc_t* t)
+ {
+ #ifndef _WIN32
+-    gettimeofday(&(t->tv2),&(t->tz));
++    gettimeofday(&(t->tv2),NULL);
+     t->tv2.tv_sec -= t->tv1.tv_sec;
+     if( t->tv2.tv_usec >= t->tv1.tv_usec )
+         t->tv2.tv_usec -= t->tv1.tv_usec;
+diff --git a/mha/libmha/src/mha_profiling.h b/mha/libmha/src/mha_profiling.h
+index cb7cbe8..178845d 100644
+--- a/mha/libmha/src/mha_profiling.h
++++ b/mha/libmha/src/mha_profiling.h
+@@ -22,7 +22,6 @@
+ typedef struct {
+     struct timeval tv1;
+     struct timeval tv2;
+-    struct timezone tz;
+     float t;
+ } mha_tictoc_t;
+ 
+diff --git a/mha/plugins/io/Makefile b/mha/plugins/io/Makefile
+index 7c80249..d872d8e 100644
+--- a/mha/plugins/io/Makefile
++++ b/mha/plugins/io/Makefile
+@@ -17,7 +17,12 @@
+ include ../../../config.mk
+ include ../../../magic.mk
+ 
+-PLUGINS = MHAIODummy MHAIOFile MHAIOParser MHAIOPortAudio MHAIOTCP MHAIOAsterisk
++PLUGINS = MHAIODummy MHAIOFile MHAIOParser MHAIOTCP MHAIOAsterisk
++
++# PortAudio is not available on QNX; QNX audio uses io-snd instead.
++ifneq "$(PLATFORM)" "QNX"
++PLUGINS += MHAIOPortAudio
++endif
+ 
+ ifeq "$(WITH_JACK)" "yes"
+ PLUGINS += MHAIOJack MHAIOJackdb
+-- 
+2.47.0.windows.2
+

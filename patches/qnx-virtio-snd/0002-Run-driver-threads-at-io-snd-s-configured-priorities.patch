@@ -1,0 +1,170 @@
+From 27e181ac7bafce51994441381b9e5a18983a23b3 Mon Sep 17 00:00:00 2001
+From: usv240 <ujwalsureshv@gmail.com>
+Date: Tue, 8 Dec 2026 22:08:52 -0500
+Subject: [PATCH 2/2] Run driver threads at io-snd's configured priorities
+
+The stream wake, playback worker, capture pump and interrupt threads
+were created with default attributes, so they inherited priority 10
+from the io-snd thread that loads the card. Any load above priority 10
+then stopped playback and capture, however high the client's own audio
+thread ran: with two priority-20 CPU hogs on a 2-CPU QEMU guest, an
+openMHA client at SCHED_FIFO 50 processed 283 of 1527 expected 16 ms
+blocks in 24 s.
+
+Create the stream threads at io-snd's data_thread_prio (default 25) and
+the interrupt thread at intr_thread_prio (default 50) with
+ado_thread_create, and deliver the interrupt pulse at intr_thread_prio
+instead of SIGEV_PULSE_PRIO_INHERIT. Both are set in io-snd's [global]
+section. Same test after the change: 1511 of 1510 blocks, 0 lost.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/qnx/card.c          |  3 ++-
+ src/qnx/pcm_cap.c       |  3 ++-
+ src/qnx/pcm_play.c      |  3 ++-
+ src/qnx/transport_hyp.c |  7 +++++--
+ src/qnx/vsnd_thread.h   | 37 +++++++++++++++++++++++++++++++++++++
+ 5 files changed, 48 insertions(+), 5 deletions(-)
+ create mode 100644 src/qnx/vsnd_thread.h
+
+diff --git a/src/qnx/card.c b/src/qnx/card.c
+index 01ba560..13370aa 100644
+--- a/src/qnx/card.c
++++ b/src/qnx/card.c
+@@ -9,6 +9,7 @@
+ #ifndef VSND_CARD_HOST_TEST
+ #include <snd/audio_driver.h>
+ #endif
++#include "vsnd_thread.h"
+ 
+ struct vsnd_capture;
+ int vsnd_capture_register(ado_card_t *card, struct vsnd_transport *transport,
+@@ -512,7 +513,7 @@ int32_t card_dll_init(HW_CONTEXT_T **hwc, ado_card_t *card)
+     }
+     if (!error) {
+         stage = "stream wake";
+-        error = pthread_create(&hw->stream_thread, NULL, wake_streams, hw);
++        error = vsnd_thread_create(&hw->stream_thread, VSND_THREAD_DATA, wake_streams, hw);
+         hw->stream_thread_started = !error;
+     }
+     if (error) {
+diff --git a/src/qnx/pcm_cap.c b/src/qnx/pcm_cap.c
+index c5edf6e..670b85a 100644
+--- a/src/qnx/pcm_cap.c
++++ b/src/qnx/pcm_cap.c
+@@ -61,6 +61,7 @@ static int capture_reap(struct capture_queue *rx)
+ #ifndef VSND_CARD_HOST_TEST
+ #include <snd/audio_driver.h>
+ #endif
++#include "vsnd_thread.h"
+ #include <stdlib.h>
+ #include <sys/mman.h>
+ #include <time.h>
+@@ -486,7 +487,7 @@ int vsnd_capture_register(struct ado_card *card, struct vsnd_transport *transpor
+         goto free_records;
+     }
+     cap->registered_caps = ado_pcm_caps(cap->pcm, ADO_PCM_CHANNEL_CAPTURE);
+-    error = pthread_create(&cap->pump, NULL, cap_pump, cap);
++    error = vsnd_thread_create(&cap->pump, VSND_THREAD_DATA, cap_pump, cap);
+     if (error)
+         goto free_pcm;
+     pthread_mutex_lock(&capture_list_lock);
+diff --git a/src/qnx/pcm_play.c b/src/qnx/pcm_play.c
+index 8ced3a2..ca59e1f 100644
+--- a/src/qnx/pcm_play.c
++++ b/src/qnx/pcm_play.c
+@@ -133,6 +133,7 @@ static int play_request_stop(struct vsnd_stream *stream, uint64_t *deadline,
+ #include <time.h>
+ #include <unistd.h>
+ #include <snd/audio_driver.h>
++#include "vsnd_thread.h"
+ 
+ int vsnd_card_request(HW_CONTEXT_T *hw, const void *request, uint32_t size,
+                       void *reply, uint32_t capacity, uint32_t *written);
+@@ -726,7 +727,7 @@ int vsnd_play_register(HW_CONTEXT_T *hw, ado_card_t *card, struct vsnd_transport
+     play->pcm = ado_pcm_create(card, "Virtio playback", 0, "virtio", &play->config, NULL);
+     if (play->pcm) {
+         open_counters(play);
+-        error = pthread_create(&play->worker, NULL, play_worker, play);
++        error = vsnd_thread_create(&play->worker, VSND_THREAD_DATA, play_worker, play);
+         if (!error)
+             return 0;
+         ado_pcm_destroy(play->pcm);
+diff --git a/src/qnx/transport_hyp.c b/src/qnx/transport_hyp.c
+index eb5a71d..60075db 100644
+--- a/src/qnx/transport_hyp.c
++++ b/src/qnx/transport_hyp.c
+@@ -9,6 +9,8 @@
+ #include <stdatomic.h>
+ #include <sys/neutrino.h>
+ #include <virtio_drvr.h>
++#include <snd/audio_driver.h>
++#include "vsnd_thread.h"
+ #endif
+ 
+ enum { QUEUE_COUNT = VSND_RXQ + 1 };
+@@ -395,7 +397,8 @@ int vsnd_irq_attach(struct vsnd_transport *t, vsnd_irq_fn fn, void *ctx)
+     if (connection == -1)
+         goto end_channel;
+     struct sigevent event;
+-    SIGEV_PULSE_INIT(&event, connection, SIGEV_PULSE_PRIO_INHERIT, IRQ_PULSE, 0);
++    /* Deliver the interrupt pulse at io-snd's interrupt priority, like the thread that receives it. */
++    SIGEV_PULSE_INIT(&event, connection, vsnd_thread_priority(VSND_THREAD_IRQ), IRQ_PULSE, 0);
+     int id = InterruptAttachEvent(intr->vector, &event, _NTO_INTR_FLAGS_NO_UNMASK);
+     error = errno;
+     if (id == -1)
+@@ -407,7 +410,7 @@ int vsnd_irq_attach(struct vsnd_transport *t, vsnd_irq_fn fn, void *ctx)
+     t->irq_id = id;
+     t->irq_fn = fn;
+     t->irq_ctx = ctx;
+-    error = pthread_create(&t->irq_thread, NULL, irq_main, &start);
++    error = vsnd_thread_create(&t->irq_thread, VSND_THREAD_IRQ, irq_main, &start);
+     if (error) {
+         InterruptDetach(id);
+         t->irq_id = -1;
+diff --git a/src/qnx/vsnd_thread.h b/src/qnx/vsnd_thread.h
+new file mode 100644
+index 0000000..7e9c419
+--- /dev/null
++++ b/src/qnx/vsnd_thread.h
+@@ -0,0 +1,37 @@
++#ifndef VSND_THREAD_H
++#define VSND_THREAD_H
++
++#include <errno.h>
++#include <pthread.h>
++
++/* The driver's threads run at the priorities io-snd is configured with (intr_thread_prio for the interrupt
++ * thread, data_thread_prio for the stream threads; io-snd defaults 50 and 25, settable in [global]), not at
++ * the priority of whichever io-snd thread creates them (10 by default). With inherited priority 10, any load
++ * above priority 10 stopped playback and capture, however high the application's own audio thread ran. */
++enum vsnd_thread_role { VSND_THREAD_DATA, VSND_THREAD_IRQ };
++
++#if defined(__QNXNTO__) && defined(ADO_MAJOR_VERSION)
++static inline int vsnd_thread_priority(enum vsnd_thread_role role)
++{
++    return role == VSND_THREAD_IRQ ? (int)global_options.intr_thread_prio : (int)global_options.data_thread_prio;
++}
++#endif
++
++static inline int vsnd_thread_create(pthread_t *thread, enum vsnd_thread_role role, void *(*start)(void *),
++                                     void *arg)
++{
++#if defined(__QNXNTO__) && defined(ADO_MAJOR_VERSION)
++    int priority = vsnd_thread_priority(role);
++    if (priority > 0) {
++        int error = ado_thread_create(thread, priority, PTHREAD_CREATE_JOINABLE, start, arg);
++        if (error == -1)
++            return errno ? errno : EAGAIN;
++        return error;
++    }
++#else
++    (void)role;
++#endif
++    return pthread_create(thread, NULL, start, arg);
++}
++
++#endif
+-- 
+2.47.0.windows.2
+
