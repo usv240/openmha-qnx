@@ -18,6 +18,9 @@ gs() { sed -n "s/^$1 //p" /tmp/hearing-guard.status 2>/dev/null; }
 # every 500 ms). A single look at the mode is not enough: under QEMU a block in 25-50 comes late.
 processing() { p0=$(gs processed); sleep 1.2; [ "$(gs processed)" -gt "${p0:-0}" ]; }
 pids()  { pidin -p "$1" -F '%a' 2>/dev/null | tail -n +2 | head -1 | tr -d ' '; }
+# Under a QNX security policy (SECPOL=secure images) a process's abilities come from its type, not its user,
+# so a check that stands in for a service runs under that service's type: "on $(ST mha_t) ...".
+ST() { [ -e /proc/boot/secpol.bin ] && echo "-T $1"; }
 # flowing: the virtio driver's playback byte counter grows over 2 s. Read from the driver, so it does
 # not depend on /dev/mha or on openMHA answering.
 export LD_LIBRARY_PATH=/data/snd/lib:/data/snd/dll:$LD_LIBRARY_PATH
@@ -154,16 +157,45 @@ n=$(( $(gs blocks) - b0 )); b=$(played)
 [ "$n" -ge 250 ] && [ "$b" -gt "$a" ] \
     && ok "20 threads flooding the guard with refused messages for 5 s did not stop the sound ($n blocks played)" \
     || bad "flood: $n blocks in 5 s, bytes $a -> $b"
+if [ ! -e /proc/boot/secpol.bin ]; then
 on -u 1500:1500 sleep 30 & sleep 1; sp=$(pidin -F '%a %U %N' | awk '$2 == 1500 && $3 == "sleep" { print $1; exit }')
 /data/priv-probe 1501 "$sp" > /tmp/priv-probe.txt 2>&1 \
     && ok "the guard's privileges, applied by priv-probe: openMHA's thread state readable, SIGKILL allowed, SIGTERM, SIGSTOP and setuid(0) refused" \
     || bad "priv-probe: $(tr '\n' ';' < /tmp/priv-probe.txt)"
+else
+# Under a security policy the guard's abilities come from hearing_guard_t (procmgr_ability() cannot widen
+# them), and root's shell may not become that type (secpolcompile refuses it), so read them from the policy.
+c=$(secpol -t hearing_guard_t -f capability 2>/dev/null)
+one() { l=$(echo "$c" | grep "^ *$1 "); [ "$(echo "$l" | grep -c .)" = 1 ] && echo "$l" | grep -q "$2\$"; }
+one SIGNAL 'subrange 9-9' && one SETUID 'subrange 1501-1501' && one XPROCESS_QUERY 'subrange 1500-1500' \
+    && one CHANNEL_CONNECT '(io_snd_t)' \
+    && ok "the guard's type in the loaded policy: SIGKILL only, setuid to 1501 only, thread state of uid 1500 only, connects to io-snd only" \
+    || bad "hearing_guard_t in the policy: $(echo "$c" | grep -E '^ *(SIGNAL|SETUID|XPROCESS_QUERY|CHANNEL_CONNECT) ' | tr '\n' ';')"
+fi
 gpid=$(pids hearing-guard)
 [ "$(pidin -p hearing-guard -F '%U' 2>/dev/null | tail -1 | tr -d ' ')" = 1501 ] \
     && ok "the guard runs as its own user (1501), not root and not openMHA's" || bad "guard uid $(pidin -p hearing-guard -F '%U' | tail -1)"
-on -u 1500:1500 /bin/sh -c "kill -STOP $gpid" 2>/dev/null && { kill -CONT $gpid; bad "openMHA's user could stop the guard"; } \
+on $(ST mha_t) -u 1500:1500 /bin/sh -c "kill -STOP $gpid" 2>/dev/null && { kill -CONT $gpid; bad "openMHA's user could stop the guard"; } \
     || ok "openMHA's user cannot signal the guard"
 [ "$(pids hearing-guard)" = "$gpid" ] && ok "the guard was not touched by that attempt" || bad "guard pid $gpid -> $(pids hearing-guard)"
+# QNX security policy (images built with SECPOL=secure): each service runs as its own type, and the policy
+# (target/secpol/hearing.policy) refuses openMHA's type what openMHA does not need, whatever its user.
+if [ -e /proc/boot/secpol.bin ]; then
+    ty() { pidin -p "$1" -F '%_' 2>/dev/null | tail -1 | tr -d ' '; }
+    t="slm=$(ty slm) io-snd=$(ty io-snd) guard=$(ty hearing-guard) mha=$(ty mha) mha-resmgr=$(ty mha-resmgr)"
+    [ "$t" = "slm=slm_t io-snd=io_snd_t__run guard=hearing_guard_t mha=mha_t mha-resmgr=mha_resmgr_t" ] \
+        && ok "security policy: each service runs as its own type ($t)" || bad "security types: $t"
+    on -T mha_t /bin/sh -c 'exit 0' 2>/dev/null; e=$?
+    : < /dev/snd/pcmC0D0p 2>/dev/null; r=$?
+    on -T mha_t /bin/sh -c ': < /dev/snd/pcmC0D0p' 2>/dev/null; m=$?
+    [ $e = 0 ] && [ $r = 0 ] && [ $m != 0 ] \
+        && ok "openMHA's type cannot open the sound card, even as uid 0 (root's own type can)" \
+        || bad "sound card open: mha_t runs $e, root $r, mha_t $m"
+    on -T mha_t /bin/sh -c "kill -STOP $gpid" 2>/dev/null && { kill -CONT $gpid; bad "openMHA's type stopped the guard as uid 0"; } \
+        || ok "openMHA's type cannot signal the guard, even as uid 0"
+    [ "$(pids hearing-guard)" = "$gpid" ] && processing && ok "the guard was not touched, and the chain still processes" \
+        || bad "guard after the type checks: $(pids hearing-guard), was $gpid"
+fi
 m0=$(pids mha); k0=$(gs watchdog_kills); s0=$(gs starved_waits); sh /data/hog.sh 2 51 3 >/dev/null 2>&1; sleep 4
 [ "$(pids mha)" = "$m0" ] && [ "$(gs watchdog_kills)" = "$k0" ] && [ "$(gs starved_waits)" -gt "$s0" ] \
     && ok "openMHA starved by priority-51 load for 3 s: the guard saw it was starved, not hung, and left it running" \

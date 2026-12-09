@@ -1,11 +1,11 @@
-# openmha-qnx: a hearing aid on QNX 8.0 that keeps its wearer hearing when its software fails
+# openmha-qnx: a hearing-aid research chain on QNX 8.0 that keeps sound playing when its software fails
 
 When a hearing aid's software crashes, its wearer hears nothing until it restarts. They may then hear
 it at the wrong volume, or louder than they can stand.
 
 This repository ports [openMHA](https://github.com/HoerTech-gGmbH/openMHA), the open-source
 hearing-aid signal-processing platform used in hearing research, to **QNX 8.0**, and builds the rest of
-a hearing aid around it from QNX parts. **Kill the processing in mid-sentence, hang it, or starve it of
+a hearing-aid processing chain around it from QNX parts. **Kill the processing in mid-sentence, hang it, or starve it of
 CPU, and the wearer keeps hearing: a small guard process that owns the speaker plays the microphone
 through, limited, in the same 16 ms block, until the processing is back a second or two later, at the
 wearer's own settings.**
@@ -72,6 +72,7 @@ wearer's settings never leave it.
 | No silence when other software runs | **Priority scheduling**: sound service 55-60, guard 53, openMHA 50, set in each component's configuration. Two CPU hogs at priority 51 starve openMHA, not the sound |
 | A hung processing is stopped, a starved one is not | **`/proc` thread state** (`devctl(DCMD_PROC_TIDSTATUS)`): the guard's watchdog asks the kernel what openMHA's audio thread is doing: stopped, blocked or spinning gets SIGKILL, only starved of CPU gets waited for ([table](docs/architecture.md#hearing-guard)) |
 | One part cannot be turned against another | **Users and `procmgr` abilities**: openMHA, the guard and `/dev/mha` run as three users. The guard keeps two locked abilities: reading openMHA's thread state, and sending it SIGKILL, no other signal (`PROCMGR_AID_SIGNAL` with a subrange). openMHA's user cannot signal the guard |
+| openMHA cannot reach the sound card, even as root | A **security policy** (`secpol`, [`hearing.policy`](target/secpol/hearing.policy)) on the `SECPOL=secure` image: SLM starts each service under its own type, and openMHA's type has no connection to io-snd, no signals and no path to register, whatever its uid. Recorded with `secpolgenerate`, enforced by procnto, 81 of 81 checks pass under it ([details](docs/architecture.md#security-policy-secpolsecure)) |
 | A failed part comes back on its own | **System Launch and Monitor**: start order, session dependencies, restart with no back-off ([`slm-hearing.xml`](target/slm-hearing.xml)) |
 | Limits hold, whoever asks | A **resource manager** at `/dev/mha` that any user may open but whose rules decide every write, a control token only openMHA's user and root can read, and the guard's own ceiling that no control path reaches |
 | Starts at power-on with no one at a keyboard | A **`mkqnximage`** image that brings the chain up at boot ([`50-image.sh`](scripts/50-image.sh)) |
@@ -201,7 +202,9 @@ loopback processed 310 of 1875 blocks at default priority and 1870 of 1875 at SC
 | [`target/hearing`](target/hearing) | The wearer's command: status, volume, programs, live level meter, restart log |
 | [`target/slm-hearing.xml`](target/slm-hearing.xml) | QNX SLM configuration: start order, dependencies, restart policy |
 | [`target/hearing-live.cfg`](target/hearing-live.cfg) | The hearing-aid chain (openMHA configuration) |
+| [`target/secpol/hearing.policy`](target/secpol/hearing.policy) | QNX security policy for the `SECPOL=secure` image: a type per service |
 | [`target/`](target) | Everything else that runs on QNX: start-up, tests, measurements |
+| [`qnx-ports/`](qnx-ports) | openMHA as a [qnx-ports/build-files](https://github.com/qnx-ports/build-files) port (`make -C ports/openMHA install`) |
 | [`scripts/`](scripts) | Reproducible host build: fetch and patch, cross-compile, image |
 | [`host/`](host) | Boot QEMU, run every measurement and the kernel trace, rewrite `docs/results` |
 | [`docs/`](docs) | [Architecture](docs/architecture.md), [porting notes](docs/porting.md), [engineering log](docs/engineering-log.md), [results](docs/results) |
@@ -222,6 +225,13 @@ loopback processed 310 of 1875 blocks at default priority and 1870 of 1875 at SC
   `x86_64-pc-nto-qnx8.0.0-g++` ([patch 0001](patches/openmha/0001-Add-QNX-Neutrino-8.0-cross-compile-support.patch)).
 - **QNX system image.** [`scripts/50-image.sh`](scripts/50-image.sh) uses `mkqnximage` snippets to start
   the chain at boot.
+- **QNX security policies.** [`target/secpol/hearing.policy`](target/secpol/hearing.policy), recorded with
+  `secpolgenerate` on a `--secpol=develop` image and enforced with `mkqnximage --secpol=secure
+  --policy=`; `<SLM:type>` per service; checked with `secpol -f capability` and `on -T`
+  ([results](docs/results/secpol-qnx.txt)).
+- **QNX users and abilities.** [`guard_priv.h`](guard/guard_priv.h): `procmgr_ability()` with
+  `PROCMGR_AID_XPROCESS_QUERY`, a SIGKILL-only `PROCMGR_AID_SIGNAL` subrange and `PROCMGR_AID_SETUID`
+  denied, all locked before `setuid`; [`priv-probe.c`](guard/priv-probe.c) shows the result.
 - **QNX scheduling.** SCHED_FIFO audio threads; load tests with `on -p`, permission tests with
   `on -u qnxuser`.
 - **QNX instrumented kernel and tracing.** `tracelogger` on the target and `traceprinter` on the host
@@ -254,6 +264,14 @@ scripts/build-all.sh ~/.ssh/id_ed25519.pub      # 6-8 min with 4 jobs; output in
 5. `50-image.sh` builds the QNX 8.0 QEMU image with the hearing-aid chain on `/data`.
 
 `JOBS=8 scripts/build-all.sh …` builds faster. Each compiler job needs about 1 GB of memory.
+
+The image with the security policy enforced (needs the SDP's "Security Policy" package), after a build:
+
+```sh
+SECPOL=secure scripts/50-image.sh ~/.ssh/id_ed25519.pub    # ~/openmha-qnx-work/image-secure/output
+```
+
+`SECPOL=develop` builds an image that records a new policy instead ([how](docs/architecture.md#security-policy-secpolsecure)).
 
 ## Run
 
@@ -297,8 +315,9 @@ Windows. Use headphones: laptop speakers next to the laptop microphone can howl.
 - The live chain uses 16 ms blocks (see the delay results above).
 - The fallback is the microphone signal at a fixed gain, limited: audible, but without the wearer's
   compression. Under QEMU about 1 block in 1000-4000 misses its deadline and is played that way.
-- SLM and io-snd still run as root; the three hearing-aid services do not. A `secpol` policy for the
-  whole image is the next step.
+- The default image runs SLM and io-snd as root. The `SECPOL=secure` image confines them by type, but
+  its policy was recorded from what the tests do, for this QEMU image; anything else it refuses until
+  added.
 - The compression programs are demonstrations, not fittings.
 
 ## Credits

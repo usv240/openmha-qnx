@@ -357,3 +357,33 @@ refused. The guard now keeps exactly those, locked, and runs as 1501 (`-U`). `mh
 to register `/dev/mha`; it then runs as 1502 with nothing kept, and its kept-settings file moved to a
 directory that user owns (a non-root process cannot rename files in `/data`). `test-hearing.sh` checks
 the three users and that openMHA's user cannot stop the guard.
+
+## A security policy for the whole image (2026-12-09)
+
+Users left SLM and io-snd as root, and root can do anything. QNX security policies (`secpol`) give
+every process a type and refuse whatever its type is not given, even to uid 0. The steps, and what each
+one turned up:
+
+1. **Record.** `mkqnximage --secpol=develop` starts `secpolgenerate`. On the first boot SLM could not
+   register `/dev/slm` ("no rule"): in develop mode a path attach still needs a rule unless the config
+   says `option unrestricted`. With that set, SLM then refused every component: "No secpol type
+   specified". With a policy present, SLM requires a type per component. `<SLM:type>` gives one, and
+   SLM ignores it on an image without a policy, so the same XML serves both.
+2. **Exercise.** Every test was run under the recorder. The policy it wrote (`/dev/secpolgenerate/policy`)
+   already said what was wanted:
+   - `mha_t` connects to the guard, pipes and the TCP stack, and never to `io_snd_t`;
+   - the guard sends only signal 9 and connects only to io-snd;
+   - SLM sets only the four service types.
+   Running recovery, chaos, delay and load tests as well added nothing to it.
+3. **Enforce.** The first `--secpol=secure` boot brought openMHA and `mha-resmgr` up, but not io-snd:
+   "Failed to map shared dma memory pool". secpolgenerate had recorded the physical addresses of io-snd's
+   DMA pool from one run, with a warning that this is "hard to secure". The pool is in system RAM, at a
+   different address on each boot. io-snd's `mem_phys` is now unbounded; it is a driver. A new policy
+   could not be tried at run time, because `secpolpush` is refused even to root once a policy is
+   loaded, which is the point.
+4. **Test.** Under the policy, `procmgr_ability()` locks and uids no longer decide: types do. Two checks
+   that stood in for openMHA and the guard from root's shell failed, because `user_root_t` may send
+   SIGSTOP and `setuid(0)`. The stand-in for openMHA now runs as `mha_t`. The same switch to
+   `hearing_guard_t` was refused by `secpolcompile`, since a type switch may only give up abilities, so
+   the guard's limits are read from the loaded policy instead. New checks: each service's type, and
+   `mha_t` refused the sound card and any signal to the guard even as uid 0. Result: 81 of 81.
