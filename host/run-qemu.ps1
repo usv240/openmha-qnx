@@ -56,5 +56,8 @@ if ($Audio -ne "none") {
 # Windows PowerShell's Start-Process joins arguments with spaces without quoting them: quote paths with spaces.
 $qargs = $qargs | ForEach-Object { if ($_ -match ' ') { '"' + $_ + '"' } else { $_ } }
 $p = Start-Process -FilePath $Qemu -ArgumentList $qargs -PassThru -WindowStyle Hidden -RedirectStandardError qemu-stderr.log
+# TCG runs the guest's CPUs as host threads: when Windows runs other work first, a guest block takes longer
+# and the hearing-guard plays more fallback blocks (measured: 3.9% of blocks at Normal, 2.5% at High).
+try { $p.PriorityClass = 'High' } catch { "could not raise QEMU's priority: $_" }
 $p.Id | Set-Content qemu.pid
 "QEMU started, pid $($p.Id)"

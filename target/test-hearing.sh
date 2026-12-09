@@ -70,7 +70,7 @@ send "$V=[-20 -20]"
 echo "-- openMHA's control port: other users have to come through /dev/mha"
 TOK=/data/var/run/hearing/control.token
 U="on -u qnxuser"
-$U cat $TOK >/dev/null 2>&1 && bad "qnxuser can read the control token" || ok "control token readable by root only"
+$U cat $TOK >/dev/null 2>&1 && bad "qnxuser can read the control token" || ok "control token readable only by openMHA's user (and root)"
 $U /data/mhatalk "$C=0.9" >/dev/null 2>&1; rc=$?
 [ $rc -ne 0 ] && [ "$(value $C)" = "$lim" ] && ok "qnxuser's direct TCP connection to openMHA refused (no token), ceiling unchanged" \
     || bad "qnxuser reached openMHA over TCP (rc $rc, ceiling $(value $C))"
@@ -127,14 +127,26 @@ flowing && ok "audio flowing after the io-snd restart" || bad "no audio after th
 send "$V=[6 6]" && bad "+6 dB accepted after recovery" || ok "rules still enforced after recovery"
 
 echo "-- hearing-guard: owns the device, limits the output, covers for openMHA"
-[ "$(pidin -p hearing-guard -F '%p' 2>/dev/null | tail -1 | tr -d ' ')" = "53f" ] \
-    && ok "hearing-guard runs at SCHED_FIFO 53, above openMHA's audio thread (50)" || bad "guard priority $(pidin -p hearing-guard -F '%p' | tail -1)"
+gp=$(pidin -p hearing-guard -F '%b %p' 2>/dev/null | awk '$1 == 1 { print $2 }')
+wp=$(pidin -p hearing-guard -F '%b %p' 2>/dev/null | awk '$1 == 2 { print $2 }')
+[ "$gp" = "53f" ] && ok "hearing-guard's audio thread runs at SCHED_FIFO 53, above openMHA's audio thread (50)" || bad "guard priority $gp"
+[ "$wp" = "10r" ] && ok "its log and status writer runs at 10: no file I/O at the audio thread's priority" || bad "writer priority $wp"
 [ "$(gs ceiling)" = "0.2" ] && ok "the guard limits every block to 0.2 full scale itself, whatever openMHA sends" || bad "guard ceiling $(gs ceiling)"
 [ "$(gs mode)" = processing ] && [ "$(gs client_pid)" = "$(pids mha)" ] \
     && ok "openMHA (pid $(pids mha)) is the guard's client, and its output is playing" || bad "guard mode $(gs mode) client $(gs client_pid)"
+[ "$(pidin -p mha -F '%U' 2>/dev/null | tail -1 | tr -d ' ')" = 1500 ] \
+    && ok "openMHA runs as its own user (1500), not root" || bad "openMHA uid $(pidin -p mha -F '%U' | tail -1)"
 $U /data/guard-probe 2>&1 | grep -q "Operation not permitted" \
     && ok "qnxuser cannot connect to the guard (only openMHA's user may feed the speaker)" || bad "qnxuser: $($U /data/guard-probe 2>&1)"
-/data/guard-probe 2>&1 | grep -q "busy" && ok "a second client is refused while openMHA is connected" || bad "second client: $(/data/guard-probe 2>&1)"
+/data/guard-probe 2>&1 | grep -q "Operation not permitted" \
+    && ok "root cannot connect to the guard either" || bad "root: $(/data/guard-probe 2>&1)"
+on -u 1500:1500 /data/guard-probe 2>&1 | grep -q "busy" && ok "a second client of openMHA's user is refused while openMHA is connected" \
+    || bad "second client: $(on -u 1500:1500 /data/guard-probe 2>&1)"
+m0=$(pids mha); k0=$(gs watchdog_kills); s0=$(gs starved_waits); sh /data/hog.sh 2 51 3 >/dev/null 2>&1; sleep 4
+[ "$(pids mha)" = "$m0" ] && [ "$(gs watchdog_kills)" = "$k0" ] && [ "$(gs starved_waits)" -gt "$s0" ] \
+    && ok "openMHA starved by priority-51 load for 3 s: the guard saw it was starved, not hung, and left it running" \
+    || bad "starved: mha $m0 -> $(pids mha), kills $k0 -> $(gs watchdog_kills), starved $s0 -> $(gs starved_waits)"
+waitfor /dev/mha 15 >/dev/null 2>&1; sleep 1
 m0=$(pids mha); k0=$(gs watchdog_kills); a=$(played); slay -s STOP mha; sleep 1; b=$(played)
 i=0; while [ "$(pids mha)" = "$m0" ] && [ $i -lt 30 ]; do sleep 0.1; i=$((i+1)); done
 [ "$(gs watchdog_kills)" -gt "$k0" ] && [ "$(pids mha)" != "$m0" ] \

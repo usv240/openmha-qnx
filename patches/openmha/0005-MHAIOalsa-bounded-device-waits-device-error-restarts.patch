@@ -1,7 +1,7 @@
 From 8e18827f0f8a77a83d4a614152bf07b20a61a113 Mon Sep 17 00:00:00 2001
 From: usv240 <ujwalsureshv@gmail.com>
 Date: Tue, 8 Dec 2026 22:35:34 -0500
-Subject: [PATCH 5/8] MHAIOalsa: bounded device waits, device-error restarts,
+Subject: [PATCH 5/9] MHAIOalsa: bounded device waits, device-error restarts,
  block counter
 
 Open both PCMs non-blocking and wait for the device through

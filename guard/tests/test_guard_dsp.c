@@ -6,6 +6,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 #include "../guard_dsp.h"
+#include "../guard_watch.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -122,10 +123,61 @@ static void properties(long samples)
            "ceiling, in float and in S16\n", done);
 }
 
+/* The test signals, the level meter and the peak finder (guard_dsp.h), and the watchdog's decision
+ * (guard_watch.h). */
+static void signals_and_watchdog(void)
+{
+    enum { F = 768, C = 2 };
+    static float b[F * C];
+    struct guard_test t;
+    /* tone at -20 dB RMS: every block (after the first) measures -20 dB, never a gap */
+    guard_test_init(&t, GUARD_TEST_TONE, -20.0f, 48000);
+    float lo = 0, hi = -300;
+    for (long k = 1; k <= 200; ++k) {
+        int click = guard_test_block(&t, b, F, C, k);
+        float db = guard_rms_db(b, F * C);
+        lo = k == 1 || db < lo ? db : lo;
+        hi = db > hi ? db : hi;
+        CHECK(!click, "tone block %ld reported a click", k);
+    }
+    CHECK(lo > -20.5f && hi < -19.5f, "tone -20 dB RMS: blocks measure %.2f to %.2f dB", (double)lo, (double)hi);
+    /* click at -6 dB peak: one sample at the start of every 64th block, nothing else */
+    guard_test_init(&t, GUARD_TEST_CLICK, -6.0f, 48000);
+    for (long k = 1; k <= 130; ++k) {
+        int click = guard_test_block(&t, b, F, C, k);
+        float peak;
+        long at = guard_peak(b, F, C, &peak);
+        if (k % GUARD_CLICK_EVERY == 0)
+            CHECK(click && at == 0 && fabsf(peak - 0.5012f) < 1e-3f && b[1] == b[0],
+                  "click block %ld: click %d at %ld peak %g", k, click, at, (double)peak);
+        else
+            CHECK(!click && peak == 0, "quiet block %ld: click %d peak %g", k, click, (double)peak);
+    }
+    /* peak finder: largest magnitude in channel 0 only */
+    for (int i = 0; i < F * C; ++i)
+        b[i] = 0;
+    b[2 * 300] = -0.7f;
+    b[2 * 500 + 1] = 0.9f; /* channel 1: ignored */
+    float peak;
+    CHECK(guard_peak(b, F, C, &peak) == 300 && peak == 0.7f, "peak at 300 (0.7), got %g", (double)peak);
+    CHECK(guard_rms_db(b, 0) == -200.0f && guard_rms_db((float[]){ 0, 0 }, 2) == -200.0f, "silence is -200 dB");
+    /* watchdog: kill only when it helps */
+    const uint64_t I = 500000000u; /* a 500 ms look */
+    CHECK(guard_judge(GUARD_TH_STOPPED, 0, I) == GUARD_HUNG, "SIGSTOPped client is hung");
+    CHECK(guard_judge(GUARD_TH_BLOCKED, 0, I) == GUARD_HUNG, "client blocked elsewhere is hung");
+    CHECK(guard_judge(GUARD_TH_READY, 0, I) == GUARD_STARVED, "ready client with no CPU is starved");
+    CHECK(guard_judge(GUARD_TH_READY, I / 10, I) == GUARD_STARVED, "ready client with a little CPU is starved");
+    CHECK(guard_judge(GUARD_TH_RUNNING, I, I) == GUARD_LIVELOCK, "client on a CPU all the time is livelocked");
+    CHECK(guard_judge(GUARD_TH_READY, I * 3 / 4, I) == GUARD_LIVELOCK, "client mostly on a CPU is livelocked");
+    CHECK(guard_judge(GUARD_TH_GONE, 0, I) == GUARD_WAIT, "gone client: wait for its disconnect pulse");
+    printf("test signals, level meter, peak finder, watchdog decision: checked\n");
+}
+
 int main(int argc, char **argv)
 {
     long samples = argc > 1 ? atol(argv[1]) : 1000000;
     table();
+    signals_and_watchdog();
     properties(samples);
     printf("%ld checks, %ld failed\n", checks, failed);
     return failed != 0;
