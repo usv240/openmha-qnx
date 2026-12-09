@@ -1,0 +1,6 @@
+out/
+*.core
+__pycache__/
+*.pyc
+guest-out.wav
+console.log
