@@ -13,7 +13,15 @@ slay -f slm mha-resmgr mha io-snd 2>/dev/null; sleep 1
 mkdir -p $S && cd $S && tar xf /data/qnx-snd.tar && cp vsnd/sndrv-ctrl-virtio_snd.so dll/ && ln -sf /proc/boot/libpci.so.3.0 lib/libpci.so
 sed -e "s/^sw_mixer_ms=.*/sw_mixer_ms=16/" -e "s/^disable_sw_mixer=.*/disable_sw_mixer=1/" \
     $S/vsnd/io_snd_virtio.conf > $S/vsnd/run.conf
-sed -i 's/\r$//' /data/hearing-live.cfg /data/slm-hearing.xml /data/io-snd-run.sh /data/openmha-run.sh
+sed -i 's/\r$//' /data/hearing-live.cfg /data/slm-hearing.xml /data/io-snd-run.sh /data/openmha-run.sh \
+    /data/mha-resmgr-run.sh /data/mha-rules.args
+
+# Control token: openMHA answers only TCP connections whose first line is this token (openMHA patch
+# 0007, --token-file). Readable by root only, and mha-resmgr is the one client that reads it, so
+# processes of other users reach openMHA only through /dev/mha and its rules. New on every start.
+R=/data/var/run/hearing
+mkdir -p $R && chmod 700 $R
+(umask 077; openssl rand -hex 16 2>/dev/null > $R/control.token || od -An -tx1 -N16 /dev/urandom | tr -d ' \n' > $R/control.token)
 
 # SLM itself and the two libraries it needs that the image lacks. -R 10/min: up to 10 restarts
 # per component per minute (default 2/min) before SLM gives up on a crash-looping component.

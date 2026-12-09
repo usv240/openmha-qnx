@@ -1,0 +1,112 @@
+#!/bin/sh
+# hearing: the wearer's (or fitter's) control for the openMHA hearing-aid chain on QNX.
+# Everything goes through /dev/mha, so the same rules apply as for any other writer.
+#
+#   hearing                     status: levels, volume, program, output ceiling, audio health
+#   hearing volume              show volume;   hearing volume -12 | up | down | mute
+#   hearing program             list programs; hearing program quiet | everyday | noisy | music
+#   hearing watch [seconds]     live level meter (Ctrl-C to stop)
+#   hearing log                 what the supervisor (SLM) has restarted
+#
+# Volume and program are kept by mha-resmgr and survive a crash of any component.
+
+DEV=/dev/mha
+V=mha.mhachain.volume.gains
+G=mha.mhachain.overlapadd.mhachain.dc.gtdata
+STEP=3
+
+# Programs: compression gain tables (dB at 0, 40 and 80 dB input level; rows: low band and high band
+# for the left channel, then the same for the right; bands split at 2 kHz). All within the fitted
+# range that /dev/mha enforces (-10 ... 30 dB).
+prog_everyday="[[15 10 0];[25 15 5];[15 10 0];[25 15 5]]"
+prog_quiet="[[20 14 4];[30 20 8];[20 14 4];[30 20 8]]"
+prog_noisy="[[5 0 -6];[20 10 0];[5 0 -6];[20 10 0]]"
+prog_music="[[10 8 4];[12 10 6];[10 8 4];[12 10 6]]"
+PROGRAMS="everyday quiet noisy music"
+describe() {
+    case $1 in
+    everyday) echo "balanced: soft sounds lifted, loud sounds left alone" ;;
+    quiet)    echo "quiet rooms: more lift for soft speech and high frequencies" ;;
+    noisy)    echo "noisy places: less low-frequency gain, where most background noise is" ;;
+    music)    echo "music: gentler compression, flatter response" ;;
+    esac
+}
+
+[ -e $DEV ] || { echo "hearing: $DEV is not available (is the chain running? see /tmp/hearing-boot.log)"; exit 1; }
+
+# get <var>: value of an openMHA variable
+get() { echo "$1?val" > $DEV 2>/dev/null && cat $DEV | grep -v -E '^\(MHA|^$' | tail -1; }
+# set <line>: send an assignment; prints the manager's refusal if any
+put() {
+    if echo "$1" > $DEV 2>/dev/null; then return 0; fi
+    # A new open of /dev/mha shows the manager's status; the refusal is the line after "last reply:".
+    echo "hearing: refused: $(cat $DEV | sed -n '/^last reply:/{n;p;}' | sed 's/^refused: //')"; return 1
+}
+first() { echo "$1" | tr -d '[]' | awk '{print $1}'; }
+num() { printf '%.1f' "$(first "$1")" 2>/dev/null || first "$1"; }
+current_program() {
+    g=$(get $G | tr -s ' ')
+    for p in $PROGRAMS; do
+        eval t=\$prog_$p
+        [ "$g" = "$t" ] && { echo $p; return; }
+    done
+    echo custom
+}
+pid_of() { pidin -p "$1" -F '%a' 2>/dev/null | tail -n +2 | head -1 | tr -d ' '; }
+
+status() {
+    vol=$(first "$(get $V)")
+    prog=$(current_program)
+    in=$(num "$(get mha.mhachain.in.level_db)")
+    out=$(num "$(get mha.mhachain.out.level_db)")
+    ceil=$(get mha.calib_out.softclip.hardlimit)
+    clip=$(get mha.calib_out.softclip.clipped)
+    blocks=$(get io.processed_blocks); restarts=$(get io.alsa_start_counter)
+    xin=$(get io.in_xruns); xout=$(get io.out_xruns)
+    echo "openMHA hearing chain on QNX $(uname -r)"
+    echo "  program   $prog - $(describe $prog)"
+    echo "  volume    $vol dB  (allowed -40 ... 0 dB)"
+    echo "  levels    in $in dB, out $out dB  (nominal SPL: input calibrated to 100 dB at full scale)"
+    echo "  ceiling   $ceil full scale (locked), limiting ${clip:-0} of the time"
+    echo "  audio     $blocks blocks of 16 ms processed; $restarts device starts ($xin capture, $xout playback xruns)"
+    echo "  processes io-snd $(pid_of io-snd), openMHA $(pid_of mha), /dev/mha $(pid_of mha-resmgr), supervisor slm $(pid_of slm)"
+}
+
+case ${1:-status} in
+status) status ;;
+volume)
+    cur=$(first "$(get $V)"); cur=${cur%.*}
+    case ${2:-} in
+    "")   echo "volume $cur dB" ; exit 0 ;;
+    up)   new=$((cur + STEP)) ;;
+    down) new=$((cur - STEP)) ;;
+    mute) new=-40 ;;
+    *)    new=$2 ;;
+    esac
+    put "$V=[$new $new]" && echo "volume $new dB" ;;
+program)
+    if [ -z "${2:-}" ]; then
+        cur=$(current_program)
+        for p in $PROGRAMS; do
+            [ $p = "$cur" ] && m='*' || m=' '
+            printf ' %s %-9s %s\n' "$m" $p "$(describe $p)"
+        done
+        exit 0
+    fi
+    case " $PROGRAMS " in *" $2 "*) ;; *) echo "hearing: no program '$2' (try: $PROGRAMS)"; exit 1 ;; esac
+    eval t=\$prog_$2
+    put "$G=$t" && echo "program $2 - $(describe $2)" ;;
+watch)
+    end=$(( $(date +%s) + ${2:-30} ))
+    while [ "$(date +%s)" -lt $end ]; do
+        in=$(first "$(get mha.mhachain.in.level_db)"); out=$(first "$(get mha.mhachain.out.level_db)")
+        i=${in%.*}; o=${out%.*}; i=${i:-0}; o=${o:-0}
+        bi=$(( i > 20 ? (i - 20) / 2 : 0 )); bo=$(( o > 20 ? (o - 20) / 2 : 0 ))
+        printf 'in %5.1f %-40s  out %5.1f %-40s\n' "$in" "$(printf '%*s' $bi '' | tr ' ' '#')" \
+            "$out" "$(printf '%*s' $bo '' | tr ' ' '#')"
+        sleep 1
+    done ;;
+log)
+    grep -h -E "slm:|io-snd-run:|replayed|not replayed" /tmp/slm.log /tmp/io-snd.log /tmp/mha-resmgr.log 2>/dev/null | tail -20 ;;
+*)  sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//' ; exit 1 ;;
+esac

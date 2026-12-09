@@ -41,6 +41,27 @@ These came from running openMHA live on io-snd, and are not QNX-specific. They w
 | An exception escaping `stop()` on the audio thread called `std::terminate` | `stop()` errors are caught and reported |
 | `alsa_start_counter` counts restarts, not lost audio | New `processed_blocks` monitor: blocks lost = elapsed × rate / fragsize − processed_blocks |
 
+### 0006 Build testalsadevice on QNX (+4)
+
+With ALSA enabled on QNX, the frameworks directory also builds `testalsadevice.c`. QNX's
+`alsa/asound_qnx.h` uses `shm_handle_t`, which `<sys/types.h>` declares only under `_QNX_SOURCE`, so that
+one file gets `-D_QNX_SOURCE`. Found by the first from-scratch build: an incremental build had compiled the
+frameworks before ALSA was turned on.
+
+### 0007 Optional control token for TCP connections (`--token-file`, +63 / -1, `mhamain.cpp`)
+
+openMHA's control port answers any local connection, so any process on the device could change any
+setting, including the output limits that `/dev/mha` is there to lock. With `--token-file=FILE`:
+- the first line of every connection must equal the first line of FILE, compared in constant time;
+- any other first line gets `control token required` / `(MHA:failure)` and the connection is closed;
+- authentication is per connection and held through weak pointers, so a reused socket never inherits it;
+- an unreadable or empty token file stops `mha` at start-up rather than leaving the port open;
+- `--interactive` sends the token itself.
+
+Without the option nothing changes. This is not QNX-specific either. On QNX the token file is created at
+boot, readable by root only, and `mha-resmgr` is the one client that reads it
+([architecture](architecture.md#the-control-token)).
+
 ## qnx-virtio-snd patches (`patches/qnx-virtio-snd`)
 
 Upstream: https://github.com/Midknight56/qnx-virtio-snd at `109716e` (Apache-2.0), an io-snd driver for
