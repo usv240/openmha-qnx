@@ -2,11 +2,18 @@
 <!-- QNX System Launch and Monitor (SLM) configuration for the hearing-aid chain.
      Start:  slm -V -R 10/min /data/slm-hearing.xml &   (hearing-up.sh)      Control: slmctl
      Order:  io-snd (sound service) -> openMHA (processing) -> mha-resmgr (/dev/mha)
-     Repair: a component killed by a signal is restarted. openMHA depends on io-snd with
-             state="session", so when io-snd is restarted, openMHA is stopped and restarted
-             with it and reopens the audio devices.
-     openMHA's TCP control port listens on 127.0.0.1 only: settings reach it through
-     /dev/mha, whose rules cap the volume and lock the output ceiling. -->
+     Repair: a component killed by a signal is restarted at once (backoff 0; SLM's back-off grows with
+             every restart, which made the third recovery in a minute 2 s slower than the first).
+             -R 10/min stops a component that keeps crashing.
+             Each depends on the one before with state="session": when io-snd restarts, openMHA
+             restarts with it (its PCM handles died), and when openMHA restarts, mha-resmgr restarts
+             too. openMHA itself starts with the wearer's kept settings (openmha-run.sh), and
+             mha-resmgr replays them through its rules before /dev/mha reappears.
+     Rules of /dev/mha (mha-rules.args): the wearer's volume (-40 ... 0 dB) and compression table
+     (-10 ... 30 dB) may change within limits, recording may be switched on and off, and every
+     other setting is read-only. openMHA's TCP control port listens on 127.0.0.1 only and answers
+     only connections that send the root-only control token (openMHA patch 0007), so other users'
+     processes cannot go around /dev/mha. -->
 <SLM:system>
 
   <SLM:component name="io-snd">
@@ -16,7 +23,7 @@
     <SLM:stdout iomode="a">/tmp/io-snd.log</SLM:stdout>
     <SLM:stderr iomode="a">/tmp/io-snd.log</SLM:stderr>
     <SLM:waitfor wait="pathname" polltime="100:10000">/dev/snd/pcmC0D1c</SLM:waitfor>
-    <SLM:repair backoff="1">restart</SLM:repair>
+    <SLM:repair backoff="0">restart</SLM:repair>
   </SLM:component>
 
   <SLM:component name="openmha">
@@ -26,18 +33,18 @@
     <SLM:depend state="session">io-snd</SLM:depend>
     <SLM:stdout iomode="a">/tmp/mha.log</SLM:stdout>
     <SLM:stderr iomode="a">/tmp/mha.log</SLM:stderr>
-    <SLM:waitfor wait="delay">3000</SLM:waitfor>
-    <SLM:repair backoff="1">restart</SLM:repair>
+    <SLM:repair backoff="0">restart</SLM:repair>
   </SLM:component>
 
   <SLM:component name="mha-resmgr">
-    <SLM:command>/data/mha-resmgr</SLM:command>
-    <SLM:args>-m 0666 -l mha.mhachain.volume.gains:-40:0 -l mha.mhachain.overlapadd.mhachain.dc.gtdata:-10:30 -x mha.calib_out -x mha.calib_in -x mha.mhachain.algos -x mha.mhachain.overlapadd.mhachain.algos -x mha.plugin_name -x mhalib -x iolib -x io. -x cmd=</SLM:args>
-    <SLM:depend state="stateless">openmha</SLM:depend>
+    <!-- mha-resmgr waits for openMHA's control port itself (0.1 s steps), then registers /dev/mha. -->
+    <SLM:command>/bin/sh</SLM:command>
+    <SLM:args>/data/mha-resmgr-run.sh</SLM:args>
+    <SLM:depend state="session">openmha</SLM:depend>
     <SLM:stdout iomode="a">/tmp/mha-resmgr.log</SLM:stdout>
     <SLM:stderr iomode="a">/tmp/mha-resmgr.log</SLM:stderr>
-    <SLM:waitfor wait="pathname" polltime="100:10000">/dev/mha</SLM:waitfor>
-    <SLM:repair backoff="1">restart</SLM:repair>
+    <SLM:waitfor wait="pathname" polltime="100:20000">/dev/mha</SLM:waitfor>
+    <SLM:repair backoff="0">restart</SLM:repair>
   </SLM:component>
 
 </SLM:system>
