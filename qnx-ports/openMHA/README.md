@@ -6,7 +6,7 @@
 
 On QNX, openMHA plays and records through io-snd with its ALSA io plugin (`MHAIOalsa`), using QNX's ALSA-compatible `libasound`. QNX support is added by a `--platform=QNX` option in openMHA's `configure`. Until it is merged upstream ([HoerTech-gGmbH/openMHA](https://github.com/HoerTech-gGmbH/openMHA)), build from the `qnx-build` branch of [usv240/openMHA](https://github.com/usv240/openMHA/tree/qnx-build).
 
-Tested with QNX SDP 8.0 for x86_64 (QEMU, virtio-snd). The aarch64le variant is wired up, but it has not been built or run yet.
+Tested with QNX SDP 8.0 for x86_64: built with this port, then run on QNX 8.0 in QEMU (the `00-gain` example below, and 113 of 113 libopenmha unit tests). The aarch64le variant is wired up, but it has not been built or run yet.
 
 Use `$(nproc)` instead of `4` after `JLEVEL=` if you want to use the maximum number of cores to build this project.
 
@@ -36,7 +36,12 @@ QNX_PROJECT_ROOT="$(pwd)/libsndfile" make -C build-files/ports/libsndfile instal
 make -C build-files/ports/openMHA install JLEVEL=4 CPULIST=x86_64
 ```
 
-To build libopenmha's unit tests as well, build `ports/googletest` and run `make -C build-files/ports/openMHA check JLEVEL=4 CPULIST=x86_64`. This installs `bin/openmha-libmha-tests`.
+To build libopenmha's unit tests as well, build `ports/googletest` and run `make -C build-files/ports/openMHA check JLEVEL=4 CPULIST=x86_64`. This installs `bin/openmha-libmha-tests`. The runner looks for libopenmha at the relative path `<cpu>-QNX-gcc/libopenmha.so`, as openMHA's build links it, so on the target run it from a directory that has that link:
+
+```bash
+cd ~/openmha && mkdir -p x86_64-QNX-gcc && ln -sf $PWD/lib/libopenmha.so x86_64-QNX-gcc/
+LD_LIBRARY_PATH=$PWD/lib ./bin/openmha-libmha-tests
+```
 
 ## What is installed
 

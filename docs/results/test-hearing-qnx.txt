@@ -1,5 +1,5 @@
-# target/test-hearing.sh - 2026-12-09T16:02Z - QNX qnxmha 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
-PASS audio flowing at start (1483 blocks)
+# target/test-hearing.sh - 2026-12-09T19:39Z - QNX qnxmha 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+PASS audio flowing at start (2990 blocks)
 -- rules
 PASS volume -20 dB accepted
 PASS volume reads back -20
@@ -29,38 +29,49 @@ PASS line with an embedded CR refused
 PASS ?saveshort refused
 PASS output ceiling still 0.200000003 after all of the above
 -- openMHA's control port: other users have to come through /dev/mha
-PASS control token readable by root only
+PASS control token readable only by openMHA's user (and root)
 PASS qnxuser's direct TCP connection to openMHA refused (no token), ceiling unchanged
 PASS qnxuser can change the volume through /dev/mha
 PASS qnxuser +6 dB refused by the same rules
 PASS root with the token is answered (mha-resmgr's path)
 -- recovery (SLM)
-PASS audio kept flowing while /dev/mha was gone (5391360 -> 5624832 bytes)
-PASS SLM restarted mha-resmgr (pid 516119 -> 2461719)
+PASS audio kept flowing while /dev/mha was gone (10847232 -> 11142144 bytes)
+PASS SLM restarted mha-resmgr (pid 598041 -> 3239961)
 PASS restarted manager enforces the same rules
 PASS openMHA kept the volume across the manager restart
-PASS sound kept playing while openMHA was down (5796864 -> 6076416 -> 6294528 bytes): the guard's fallback
+PASS sound kept playing while openMHA was down (11489280 -> 11630592 -> 11802624 bytes): the guard's fallback
 PASS restarted openMHA's first answer is already the wearer's volume ([-20 -20]), not the default
-PASS SLM restarted openMHA (pid 516118 -> 2793501)
+PASS SLM restarted openMHA (pid 598037 -> 3584021)
 PASS SLM restarted mha-resmgr with it (session dependency)
 PASS audio flowing after the openMHA restart
-PASS the guard played 2336 ms unprocessed, then openMHA's output again
+PASS the guard played 2000 ms unprocessed, then openMHA's output again
 PASS wearer's volume (-20 dB) restored after the openMHA crash, not the default -10
 PASS wearer's compression table restored too
-PASS SLM restarted io-snd after SIGABRT (pid 536601 -> 3526679)
+PASS SLM restarted io-snd after SIGABRT (pid 634909 -> 4395035)
 PASS SLM restarted hearing-guard with it (session dependency)
-PASS openMHA kept running and reconnected to the new guard (pid 2793501)
+PASS openMHA kept running and reconnected to the new guard (pid 3584021)
 PASS audio flowing after the io-snd restart
 PASS wearer's volume restored after the io-snd crash
 PASS rules still enforced after recovery
 -- hearing-guard: owns the device, limits the output, covers for openMHA
-PASS hearing-guard runs at SCHED_FIFO 53, above openMHA's audio thread (50)
+PASS hearing-guard's audio thread runs at SCHED_FIFO 53, above openMHA's audio thread (50)
+PASS its log and status writer runs at 10: no file I/O at the audio thread's priority
+PASS the guard compresses its fallback (above -20 dB, ratio 3), so a fault keeps loud sounds down
 PASS the guard limits every block to 0.2 full scale itself, whatever openMHA sends
-PASS openMHA (pid 2793501) is the guard's client, and its output is playing
-PASS qnxuser cannot connect to the guard (only openMHA's user may feed the speaker)
-PASS a second client is refused while openMHA is connected
+PASS openMHA (pid 3584021) is the guard's client, and its output is playing
+PASS openMHA runs as its own user (1500), not root
+PASS qnxuser cannot even connect to the guard (only openMHA's user may)
+PASS root cannot connect to the guard either
+PASS a second client of openMHA's user is refused while openMHA is connected
+PASS mha-resmgr runs as its own user (1502) once /dev/mha is registered
+PASS 20 threads flooding the guard with refused messages for 5 s did not stop the sound (366 blocks played)
+PASS the guard's privileges, applied by priv-probe: openMHA's thread state readable, SIGKILL allowed, SIGTERM, SIGSTOP and setuid(0) refused
+PASS the guard runs as its own user (1501), not root and not openMHA's
+PASS openMHA's user cannot signal the guard
+PASS the guard was not touched by that attempt
+PASS openMHA starved by priority-51 load for 3 s: the guard saw it was starved, not hung, and left it running
 PASS hung openMHA (SIGSTOP) stopped by the guard's watchdog, and SLM started a new one
-PASS sound kept playing while openMHA was hung (2205696 -> 2457600 bytes)
+PASS sound kept playing while openMHA was hung (6924288 -> 7234560 bytes)
 PASS after a guard crash, SLM restarted it and the same openMHA reconnected
 PASS volume untouched by the guard crash
 -- kept settings cannot smuggle a value past the rules
@@ -72,4 +83,4 @@ PASS hearing volume up (+3 dB)
 PASS hearing volume 5 refused with the reason, volume unchanged
 PASS hearing program noisy, and it reads back as current
 PASS hearing status shows the program
-summary: 66 passed, 0 failed
+summary: 77 passed, 0 failed

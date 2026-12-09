@@ -1,25 +1,25 @@
-# target/recovery-time.sh 5 - 2026-12-09T16:03Z - QNX qnxmha 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
-no fault, 6 s: missing 37 ms
-no fault, 6 s: missing 93 ms
-no fault, 6 s: missing 33 ms
-kill -9 mha-resmgr: sound never stopped (9818112 -> 10045440 -> 10260480 bytes)
-kill -9 openMHA: missing 0 ms; unprocessed (fallback) 1344 ms, openMHA output at 1.5 s; openMHA restarted, /dev/mha back after 1.5 s
-SIGSTOP openMHA (hang): missing 28 ms; unprocessed (fallback) 1328 ms, openMHA output at 1.6 s; openMHA restarted, /dev/mha back after 1.6 s, stopped by the guard's watchdog
-kill -9 hearing-guard: missing 234 ms; unprocessed (fallback) 0 ms, openMHA output at 0.2 s; openMHA kept running
-SIGABRT io-snd: silent until 1.4 s (driver restarted; poll resolution ~0.3 s); unprocessed (fallback) 0 ms, openMHA output at 0.9 s; openMHA kept running
-kill -9 openMHA: missing 76 ms; unprocessed (fallback) 1200 ms, openMHA output at 1.4 s; openMHA restarted, /dev/mha back after 1.4 s
-SIGSTOP openMHA (hang): missing 143 ms; unprocessed (fallback) 1488 ms, openMHA output at 1.6 s; openMHA restarted, /dev/mha back after 2.1 s, stopped by the guard's watchdog
-kill -9 hearing-guard: missing 264 ms; unprocessed (fallback) 0 ms, openMHA output at 0.1 s; openMHA kept running
-SIGABRT io-snd: silent until 1.1 s (driver restarted; poll resolution ~0.3 s); unprocessed (fallback) 0 ms, openMHA output at 0.7 s; openMHA kept running
-kill -9 openMHA: missing 8 ms; unprocessed (fallback) 880 ms, openMHA output at 0.7 s; openMHA restarted, /dev/mha back after 1.2 s
-SIGSTOP openMHA (hang): missing -6 ms; unprocessed (fallback) 1680 ms, openMHA output at 1.4 s; openMHA restarted, /dev/mha back after 2.1 s, stopped by the guard's watchdog
-kill -9 hearing-guard: missing 174 ms; unprocessed (fallback) 0 ms, openMHA output at 0.1 s; openMHA kept running
-SIGABRT io-snd: silent until 1.2 s (driver restarted; poll resolution ~0.3 s); unprocessed (fallback) 0 ms, openMHA output at 0.8 s; openMHA kept running
-kill -9 openMHA: missing 6 ms; unprocessed (fallback) 1136 ms, openMHA output at 1.4 s; openMHA restarted, /dev/mha back after 1.4 s
-SIGSTOP openMHA (hang): missing -4 ms; unprocessed (fallback) 1552 ms, openMHA output at 1.5 s; openMHA restarted, /dev/mha back after 2.0 s, stopped by the guard's watchdog
-kill -9 hearing-guard: missing 192 ms; unprocessed (fallback) 0 ms, openMHA output at 0.1 s; openMHA kept running
-SIGABRT io-snd: silent until 1.4 s (driver restarted; poll resolution ~0.3 s); unprocessed (fallback) 0 ms, openMHA output at 0.9 s; openMHA kept running
-kill -9 openMHA: missing 90 ms; unprocessed (fallback) 880 ms, openMHA output at 0.6 s; openMHA restarted, /dev/mha back after 1.2 s
-SIGSTOP openMHA (hang): missing -7 ms; unprocessed (fallback) 1328 ms, openMHA output at 1.4 s; openMHA restarted, /dev/mha back after 1.4 s, stopped by the guard's watchdog
-kill -9 hearing-guard: missing 223 ms; unprocessed (fallback) 0 ms, openMHA output at 0.1 s; openMHA kept running
-SIGABRT io-snd: silent until 1.2 s (driver restarted; poll resolution ~0.3 s); unprocessed (fallback) 0 ms, openMHA output at 0.8 s; openMHA kept running
+# target/recovery-time.sh 5 - 2026-12-09T19:40Z - QNX qnxmha 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+no fault, 6 s: missing -36 ms
+no fault, 6 s: missing 62 ms
+no fault, 6 s: missing 111 ms
+kill -9 mha-resmgr: sound never stopped (15608832 -> 15946752 -> 16198656 bytes)
+kill -9 openMHA: missing -125 ms; unprocessed (fallback) 2944 ms, openMHA output at 3.0 s; openMHA restarted, /dev/mha back after 3.0 s
+SIGSTOP openMHA (hang): missing -45 ms; unprocessed (fallback) 2448 ms, openMHA output at 2.3 s; openMHA restarted, /dev/mha back after 2.3 s, stopped by the guard's watchdog
+kill -9 hearing-guard: missing 666 ms; unprocessed (fallback) 192 ms, openMHA output at 0.3 s; openMHA kept running
+SIGABRT io-snd: silent until 3.1 s (driver restarted; poll resolution ~0.3 s); unprocessed (fallback) 144 ms, openMHA output at 0.3 s; openMHA kept running
+kill -9 openMHA: missing -16 ms; unprocessed (fallback) 1648 ms, openMHA output at 1.2 s; openMHA restarted, /dev/mha back after 2.2 s
+SIGSTOP openMHA (hang): missing -73 ms; unprocessed (fallback) 2176 ms, openMHA output at 2.4 s; openMHA restarted, /dev/mha back after 2.4 s, stopped by the guard's watchdog
+kill -9 hearing-guard: missing 299 ms; unprocessed (fallback) 336 ms, openMHA output at 0.7 s; openMHA kept running
+SIGABRT io-snd: silent until 2.0 s (driver restarted; poll resolution ~0.3 s); unprocessed (fallback) 80 ms, openMHA output at 1.3 s; openMHA kept running
+kill -9 openMHA: missing 26 ms; unprocessed (fallback) 1904 ms, openMHA output at 2.1 s; openMHA restarted, /dev/mha back after 2.1 s
+SIGSTOP openMHA (hang): missing 91 ms; unprocessed (fallback) 4048 ms, openMHA output at 4.0 s; openMHA restarted, /dev/mha back after 4.0 s, stopped by the guard's watchdog
+kill -9 hearing-guard: missing 966 ms; unprocessed (fallback) 480 ms, openMHA output at 1.6 s; openMHA kept running
+SIGABRT io-snd: silent until 2.9 s (driver restarted; poll resolution ~0.3 s); unprocessed (fallback) 144 ms, openMHA output at 0.3 s; openMHA kept running
+kill -9 openMHA: missing -40 ms; unprocessed (fallback) 2112 ms, openMHA output at 2.5 s; openMHA restarted, /dev/mha back after 2.5 s
+SIGSTOP openMHA (hang): missing -6 ms; unprocessed (fallback) 1936 ms, openMHA output at 2.4 s; openMHA restarted, /dev/mha back after 2.4 s, stopped by the guard's watchdog
+kill -9 hearing-guard: missing 544 ms; unprocessed (fallback) 80 ms, openMHA output at 0.2 s; openMHA kept running
+SIGABRT io-snd: silent until 3.2 s (driver restarted; poll resolution ~0.3 s); unprocessed (fallback) 320 ms, openMHA output at 0.3 s; openMHA kept running
+kill -9 openMHA: missing -7 ms; unprocessed (fallback) 2864 ms, openMHA output at 3.1 s; openMHA restarted, /dev/mha back after 3.1 s
+SIGSTOP openMHA (hang): missing 87 ms; unprocessed (fallback) 3200 ms, openMHA output at 3.9 s; openMHA restarted, /dev/mha back after 3.9 s, stopped by the guard's watchdog
+kill -9 hearing-guard: missing 457 ms; unprocessed (fallback) 32 ms, openMHA output at 1.0 s; openMHA kept running
+SIGABRT io-snd: silent until 2.5 s (driver restarted; poll resolution ~0.3 s); unprocessed (fallback) 304 ms, openMHA output at 0.3 s; openMHA kept running

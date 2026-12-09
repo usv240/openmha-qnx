@@ -1,0 +1,19 @@
+# target/recovery-time.sh -t 3 (test tone in place of the microphone) - 2026-12-09T19:49Z - QNX qnxmha 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+test signal: tone, level record /tmp/guard-levels.txt
+no fault, 6 s: missing -18 ms
+no fault, 6 s: missing 23 ms
+no fault, 6 s: missing -23 ms
+kill -9 mha-resmgr: sound never stopped (52583424 -> 52862976 -> 53099520 bytes)
+kill -9 openMHA: missing 47 ms; unprocessed (fallback) 2352 ms, openMHA output at 2.7 s; openMHA restarted, /dev/mha back after 2.7 s; silent blocks 0
+SIGSTOP openMHA (hang): missing -36 ms; unprocessed (fallback) 2416 ms, openMHA output at 2.9 s; openMHA restarted, /dev/mha back after 2.9 s, stopped by the guard's watchdog; silent blocks 0
+kill -9 hearing-guard: missing 1156 ms; unprocessed (fallback) 96 ms, openMHA output at 1.6 s; openMHA kept running; silent blocks 0
+SIGABRT io-snd: silent until 2.1 s (driver restarted; poll resolution ~0.3 s); unprocessed (fallback) 160 ms, openMHA output at 0.2 s; openMHA kept running; silent blocks 0
+kill -9 openMHA: missing -21 ms; unprocessed (fallback) 2480 ms, openMHA output at 1.6 s; openMHA restarted, /dev/mha back after 3.2 s; silent blocks 0
+SIGSTOP openMHA (hang): missing 31 ms; unprocessed (fallback) 3552 ms, openMHA output at 4.3 s; openMHA restarted, /dev/mha back after 4.3 s, stopped by the guard's watchdog; silent blocks 0
+kill -9 hearing-guard: missing 805 ms; unprocessed (fallback) 144 ms, openMHA output at 1.1 s; openMHA kept running; silent blocks 0
+SIGABRT io-snd: silent until 2.3 s (driver restarted; poll resolution ~0.3 s); unprocessed (fallback) 96 ms, openMHA output at 2.3 s; openMHA kept running; silent blocks 0
+kill -9 openMHA: missing 23 ms; unprocessed (fallback) 1776 ms, openMHA output at 1.3 s; openMHA restarted, /dev/mha back after 2.4 s; silent blocks 0
+SIGSTOP openMHA (hang): missing -38 ms; unprocessed (fallback) 2192 ms, openMHA output at 1.9 s; openMHA restarted, /dev/mha back after 3.0 s, stopped by the guard's watchdog; silent blocks 0
+kill -9 hearing-guard: missing 570 ms; unprocessed (fallback) 32 ms, openMHA output at 1.1 s; openMHA kept running; silent blocks 0
+SIGABRT io-snd: silent until 2.6 s (driver restarted; poll resolution ~0.3 s); unprocessed (fallback) 64 ms, openMHA output at 2.6 s; openMHA kept running; silent blocks 0
+level record: 10953 blocks, 1050 from the fallback
