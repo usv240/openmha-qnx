@@ -15,16 +15,23 @@
  * The channel has a fixed priority (_NTO_CHF_FIXED_PRIORITY): a message from openMHA does not lower
  * the guard's thread to openMHA's priority. Only a client with the configured user ID (-u) is served.
  *
+ * Started as root with -U, the guard becomes that user before it does anything else, keeping two
+ * abilities, locked (procmgr_ability): reading another user's thread state from /proc
+ * (PROCMGR_AID_XPROCESS_QUERY) and sending another user SIGKILL and no other signal
+ * (PROCMGR_AID_SIGNAL, subrange SIGKILL..SIGKILL). Everything else it does (SCHED_FIFO below 64, its
+ * channel and name, the sound device) any user may do. openMHA's user cannot signal the guard.
+ *
  * The audio thread (SCHED_FIFO, -p) does no file I/O: log lines, the status and the per-block level
  * record go through lock-free buffers to a second thread at normal priority, which writes them.
  *
  * Usage: hearing-guard [-n name] [-c ceiling] [-g fallback gain dB] [-d deadline ms] [-w watchdog ms]
  *                      [-u client uid] [-p priority] [-s status file] [-l log file] [-D device]
- *                      [-t tone[:dB] | click[:dB]] [-r level record file]
+ *                      [-t tone[:dB] | click[:dB]] [-r level record file] [-U run as uid]
  *   -t replaces the microphone with a test signal (guard_dsp.h), to check the output for gaps and to
  *      measure the delay when the real input is silent; -r writes one line per block: time, block,
  *      what was played, input and output level.
- * Defaults: hearing-guard, 0.2, 0 dB, 12 ms, 500 ms, 0, SCHED_FIFO 53, none, none, "default", none, none.
+ * Defaults: hearing-guard, 0.2, 0 dB, 12 ms, 500 ms, 0, SCHED_FIFO 53, none, none, "default", none, none,
+ *           stay as started.
  * Build: qcc -Vgcc_ntox86_64 -Wall -Wextra -I../codelab/src -o hearing-guard hearing-guard.c -lasound -lm
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
@@ -48,6 +55,7 @@
 #include <sys/iomsg.h>
 #include <sys/neutrino.h>
 #include <sys/procfs.h>
+#include <sys/procmgr.h>
 #include <sys/states.h>
 #include <unistd.h>
 
@@ -57,7 +65,7 @@
 static const char *name = "hearing-guard", *status_path, *log_path, *record_path, *dev = "default";
 static float ceiling = 0.2f, fb_gain = 1.0f, fb_gain_db = 0.0f;
 static double deadline_ms = 12.0, watchdog_ms = 500.0;
-static uid_t client_uid = 0;
+static uid_t client_uid = 0, run_uid = (uid_t)-1;
 static int prio = 53;
 static struct guard_test test;
 
@@ -553,10 +561,30 @@ static void measure_click(int got, int clicked)
     }
 }
 
+/* Become uid (and gid) `uid`, keeping only what the watchdog needs from root; see the top of the file. */
+static int drop_root(uid_t uid)
+{
+    int err = procmgr_ability(0,
+        PROCMGR_ADN_NONROOT | PROCMGR_AOP_ALLOW | PROCMGR_AOP_LOCK | PROCMGR_AID_XPROCESS_QUERY,
+        PROCMGR_ADN_NONROOT | PROCMGR_AOP_ALLOW | PROCMGR_AOP_LOCK | PROCMGR_AOP_SUBRANGE | PROCMGR_AID_SIGNAL,
+        (uint64_t)SIGKILL, (uint64_t)SIGKILL,
+        PROCMGR_ADN_NONROOT | PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK | PROCMGR_AID_SETUID,
+        PROCMGR_AID_EOL);
+    if (err != EOK) {
+        fprintf(stderr, "hearing-guard: procmgr_ability: %s\n", strerror(err));
+        return -1;
+    }
+    if (setgid((gid_t)uid) != 0 || setuid(uid) != 0) {
+        fprintf(stderr, "hearing-guard: cannot become uid %d: %s\n", (int)uid, strerror(errno));
+        return -1;
+    }
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     int c;
-    while ((c = getopt(argc, argv, "n:c:g:d:w:u:p:s:l:D:t:r:")) != -1) {
+    while ((c = getopt(argc, argv, "n:c:g:d:w:u:p:s:l:D:t:r:U:")) != -1) {
         switch (c) {
         case 'n': name = optarg; break;
         case 'c': ceiling = strtof(optarg, NULL); break;
@@ -569,6 +597,7 @@ int main(int argc, char **argv)
         case 'l': log_path = optarg; break;
         case 'D': dev = optarg; break;
         case 'r': record_path = optarg; break;
+        case 'U': run_uid = (uid_t)atoi(optarg); break;
         case 't': {
             const char *colon = strchr(optarg, ':');
             if (!strncmp(optarg, "tone", 4))
@@ -584,7 +613,7 @@ int main(int argc, char **argv)
         default:
             fprintf(stderr, "usage: %s [-n name] [-c ceiling] [-g fallback dB] [-d deadline ms] [-w watchdog ms] "
                             "[-u uid] [-p priority] [-s status] [-l log] [-D device] [-t tone|click[:dB]] "
-                            "[-r level record]\n", argv[0]);
+                            "[-r level record] [-U run as uid]\n", argv[0]);
             return 1;
         }
     }
@@ -597,6 +626,15 @@ int main(int argc, char **argv)
     }
     fb_gain = powf(10.0f, fb_gain_db / 20.0f);
     signal(SIGPIPE, SIG_IGN);
+    if (run_uid != (uid_t)-1) {
+        /* openMHA's user must not be able to signal the guard: never the same user, never root. */
+        if (run_uid == 0 || run_uid == client_uid) {
+            fprintf(stderr, "hearing-guard: -U must be a user other than root and the client (-u)\n");
+            return 1;
+        }
+        if (drop_root(run_uid) != 0)
+            return 1;
+    }
 
     /* The writer thread first, at normal priority, before this thread raises its own. */
     pthread_t wt;
@@ -635,8 +673,8 @@ int main(int argc, char **argv)
     if (!out)
         return 1;
     say("pid %d: %d-frame blocks, deadline %.1f ms, watchdog %.0f ms, ceiling %g, fallback %.1f dB, "
-        "SCHED_FIFO %d, client uid %d%s", getpid(), LAB_PERIOD, deadline_ms, watchdog_ms, (double)ceiling,
-        (double)fb_gain_db, prio, (int)client_uid,
+        "SCHED_FIFO %d, client uid %d, running as uid %d%s", getpid(), LAB_PERIOD, deadline_ms, watchdog_ms,
+        (double)ceiling, (double)fb_gain_db, prio, (int)client_uid, (int)geteuid(),
         test.kind == GUARD_TEST_TONE ? ", test signal: tone in place of the microphone"
         : test.kind == GUARD_TEST_CLICK ? ", test signal: clicks in place of the microphone" : "");
     publish();

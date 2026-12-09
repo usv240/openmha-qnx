@@ -12,6 +12,6 @@
 # this user. `on -u` exec's mha, so SLM still watches the mha process itself.
 . /data/openmha/env.sh
 export LD_LIBRARY_PATH=/data/openmha/lib:/data/snd/lib:/data/snd/dll:$LD_LIBRARY_PATH
-/data/mha-resmgr $(cat /data/mha-rules.args) -C /data/hearing-user.state > /tmp/hearing-kept.cfg
+/data/mha-resmgr $(cat /data/mha-rules.args) -C /data/var/hearing/user.state > /tmp/hearing-kept.cfg
 exec on -u 1500:1500 /data/openmha/bin/mha --interface=127.0.0.1 --port=33337 --token-file=/data/var/run/hearing/control.token \
     "?read:/data/hearing-live.cfg" "?read:/tmp/hearing-kept.cfg" cmd=start

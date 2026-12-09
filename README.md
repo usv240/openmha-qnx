@@ -70,8 +70,10 @@ wearer's settings never leave it.
 |---|---|
 | No silence when the processing fails | **Message passing** between openMHA and the guard: a send-receive-reply exchange per block, a receive deadline, and pulses when a client dies or is killed |
 | No silence when other software runs | **Priority scheduling**: sound service 55-60, guard 53, openMHA 50, set in each component's configuration. Two CPU hogs at priority 51 starve openMHA, not the sound |
+| A hung processing is stopped, a starved one is not | **`/proc` thread state** (`devctl(DCMD_PROC_TIDSTATUS)`): the guard's watchdog asks the kernel what openMHA's audio thread is doing: stopped, blocked or spinning gets SIGKILL, only starved of CPU gets waited for ([table](docs/architecture.md#hearing-guard)) |
+| One part cannot be turned against another | **Users and `procmgr` abilities**: openMHA, the guard and `/dev/mha` run as three users. The guard keeps two locked abilities: reading openMHA's thread state, and sending it SIGKILL, no other signal (`PROCMGR_AID_SIGNAL` with a subrange). openMHA's user cannot signal the guard |
 | A failed part comes back on its own | **System Launch and Monitor**: start order, session dependencies, restart with no back-off ([`slm-hearing.xml`](target/slm-hearing.xml)) |
-| Limits hold, whoever asks | A **resource manager** at `/dev/mha` with POSIX permissions, a root-only control token, and the guard's own ceiling that no control path reaches |
+| Limits hold, whoever asks | A **resource manager** at `/dev/mha` that any user may open but whose rules decide every write, a control token only openMHA's user and root can read, and the guard's own ceiling that no control path reaches |
 | Starts at power-on with no one at a keyboard | A **`mkqnximage`** image that brings the chain up at boot ([`50-image.sh`](scripts/50-image.sh)) |
 
 In openMHA's usual set-up the processing owns the sound device, so its crash is silence. Here it is one
@@ -98,7 +100,7 @@ openMHA's configuration language can name one setting in many ways (white space 
 `${..}`, `?addsubst`), and two ways around a text filter were found and closed: the rules check each
 line in the exact form openMHA's parser will see, and send that form
 ([architecture](docs/architecture.md#control-path-and-rules)). openMHA patch 0007 gives its control port
-a token only root can read, so another user's program cannot go around `/dev/mha`.
+a token only openMHA's user and root can read, so another user's program cannot go around `/dev/mha`.
 
 ## Where this fits
 
@@ -160,7 +162,8 @@ traces: median 4.1-4.3 ms, 99th percentile 7.4-8.6 ms, against the guard's 14 ms
 
 **On the target**: [`test-hearing.sh`](target/test-hearing.sh) passes 66 of 66 checks
 ([output](docs/results/test-hearing-qnx.txt)): every rule and known bypass, the control token and the
-guard as a non-root user, every fault above with the wearer's settings kept, a tampered settings file,
+three services as three users (openMHA 1500, the guard 1501, `/dev/mha` 1502), every fault above with
+the wearer's settings kept, a tampered settings file,
 a rolled-back write, and the `hearing` command.
 
 **On any computer**, in [CI](.github/workflows/ci.yml) under AddressSanitizer and UBSan:
@@ -294,7 +297,8 @@ Windows. Use headphones: laptop speakers next to the laptop microphone can howl.
 - The live chain uses 16 ms blocks (see the delay results above).
 - The fallback is the microphone signal at a fixed gain, limited: audible, but without the wearer's
   compression. Under QEMU about 1 block in 1000-4000 misses its deadline and is played that way.
-- All services run as root in the demo image. Product images would run each one as its own user.
+- SLM and io-snd still run as root; the three hearing-aid services do not. A `secpol` policy for the
+  whole image is the next step.
 - The compression programs are demonstrations, not fittings.
 
 ## Credits
