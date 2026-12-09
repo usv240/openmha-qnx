@@ -1,0 +1,60 @@
+# target/test-hearing.sh - 2026-12-09T14:54Z - QNX qnxmha 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+PASS audio flowing at start (815 blocks)
+-- rules
+PASS volume -20 dB accepted
+PASS volume reads back -20
+PASS volume +6 dB refused (cap 0 dB)
+PASS volume unchanged after refusal
+PASS compression table within limits accepted
+PASS 40 dB compression gain refused
+PASS output ceiling change refused
+PASS output ceiling readable and unchanged (0.200000003)
+PASS mixed write refused (it would have turned the ceiling off)
+PASS nothing from the mixed write was applied
+PASS ?read refused (would bypass the rules)
+PASS ?save refused
+PASS io priority change refused
+PASS processing chain change refused
+PASS quit refused
+PASS record file path refused (default deny: only volume, program and recording on/off may change)
+-- spellings openMHA's parser accepts cannot get around the rules
+PASS ?addsubst refused
+PASS $[..] substitution refused
+PASS ${..} environment expansion refused
+PASS +6 dB spelled with spaces around '.' refused
+PASS in-range value with spaces around '.' accepted and applied
+PASS line with an embedded CR refused
+PASS ?saveshort refused
+PASS output ceiling still 0.200000003 after all of the above
+-- openMHA's control port: other users have to come through /dev/mha
+PASS control token readable by root only
+PASS qnxuser's direct TCP connection to openMHA refused (no token), ceiling unchanged
+PASS qnxuser can change the volume through /dev/mha
+PASS qnxuser +6 dB refused by the same rules
+PASS root with the token is answered (mha-resmgr's path)
+-- recovery (SLM)
+PASS audio kept flowing while /dev/mha was gone (3035136 -> 3262464 bytes)
+PASS SLM restarted mha-resmgr (pid 536602 -> 2043930)
+PASS restarted manager enforces the same rules
+PASS openMHA kept the volume across the manager restart
+PASS restarted openMHA's first answer is already the wearer's volume ([-20 -20]), not the default
+PASS SLM restarted openMHA (pid 536601 -> 2351133)
+PASS SLM restarted mha-resmgr with it (session dependency)
+PASS audio flowing after the openMHA restart
+PASS wearer's volume (-20 dB) restored after the openMHA crash, not the default -10
+PASS wearer's compression table restored too
+PASS SLM restarted io-snd after SIGABRT (pid 516118 -> 3055638)
+PASS SLM restarted openMHA with it (session dependency)
+PASS audio flowing after the io-snd restart
+PASS wearer's volume restored after the io-snd crash
+PASS rules still enforced after recovery
+-- kept settings cannot smuggle a value past the rules
+PASS out-of-range value in the state file was not replayed
+PASS the manager reports the refused replay
+-- the hearing command
+PASS hearing volume -12
+PASS hearing volume up (+3 dB)
+PASS hearing volume 5 refused with the reason, volume unchanged
+PASS hearing program noisy, and it reads back as current
+PASS hearing status shows the program
+summary: 52 passed, 0 failed

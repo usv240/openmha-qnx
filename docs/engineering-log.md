@@ -138,3 +138,102 @@ build and boot, /dev/mha is up with no manual step, and 27/27 tests pass.
 Notes: copy disk-qemu only after mkqnximage exits. An early copy gave a 622 MB disk and "Can't mount
 /data". QEMU 11.1 crashed once on Windows during boot (APPCRASH, KERNELBASE c0000005) and the next boot
 was fine.
+
+## From-scratch build (2026-12-09)
+
+`scripts/build-all.sh` was run in an empty work directory until it passed end to end. Five attempts
+failed first, and each failure was fixed in the scripts or as an openMHA patch:
+- `objdump | grep -m1` died of SIGPIPE under `pipefail`;
+- googletest's release-asset URL returned 404, so the tag archive is used, with a new SHA-256;
+- `testalsadevice.c` needed `-D_QNX_SOURCE` (openMHA patch 0006; an incremental build had hidden it);
+- the error grep matched `-Werror` on every command line and hid the real error;
+- `make -j22` ran the 4 GB WSL VM out of memory. It now uses `JOBS=4`, and a full build takes about
+  9 minutes.
+
+The unit-test directories are now found by searching for `*_unit_tests.cpp` instead of being listed
+by hand. The two directories skipped are recorded with the reason: `lsl2ac` is disabled upstream and
+`rohBeam` is not built for QNX.
+
+## Rule bypasses found and closed (2026-12-09)
+
+The first `/dev/mha` compared text prefixes. Reading openMHA's parser (`mha_parser.cpp`) showed it
+rewrites a line before acting on it:
+- it applies `$[name]` substitutions (defined with `?addsubst`) and `${VAR}` environment expansion;
+- it trims white space around `.`, `=` and `?`.
+
+On the running chain:
+
+```
+echo "mha?addsubst:C calib_out" > /dev/mha                  # accepted (a query)
+echo 'mha.$[C].softclip.hardlimit=0.9' > /dev/mha            # accepted: no denied prefix matches
+echo "mha.calib_out.softclip.hardlimit?val" > /dev/mha      # 0.899999976: the ceiling moved
+```
+
+The output ceiling was set back to 0.2 at once. Separately, openMHA's TCP port answered any local
+process, so `/dev/mha` could be skipped altogether.
+
+Fixes:
+- `policy.c` puts each line into the canonical form openMHA will parse and checks that form;
+- the manager sends the canonical form, not the text it was given;
+- `$`, control characters and every query that is not read-only are refused;
+- anything without a limit rule or allow prefix is read-only by default (`-a`);
+- openMHA patch 0007 adds a control token, and `hearing-up.sh` makes a root-only token at each start.
+
+A property test checks the policy against a separate model of openMHA's parser. Its first run found
+another gap: `cmd= quit` passed the deny rule `cmd=quit`, because openMHA trims the value too. The
+value is now trimmed in the canonical form. `test-hearing.sh` runs each of these attacks against the
+live chain, including a direct TCP connection made as `qnxuser`.
+
+## Recovery profiled and cut (2026-12-09)
+
+`recovery-time.sh` now records when each stage happens after a kill: the process is back, openMHA is
+back, audio is flowing (from the driver's byte counter), and `/dev/mha` is back. One poll takes about
+0.3 s under QEMU.
+
+Before (3 rounds; seconds until audio, then until `/dev/mha`):
+
+```
+kill -9 openMHA:  audio 2.2 / 3.4 / 4.2      /dev/mha 5.1 / 6.1 / 7.3
+SIGABRT io-snd:   audio 5.1 / 7.0 / 9.1      /dev/mha 8.2 / 9.5 / 11.5
+```
+
+Every restart in a round took about 1 s longer than the one before: SLM's `backoff` grows with each
+restart. The 3 s gap before `/dev/mha` came back was the fixed `waitfor delay` on openMHA. Worse, in
+that window openMHA played at the configuration's default volume (-10 dB) rather than the wearer's
+setting, until the manager replayed it.
+
+Changes:
+- `backoff="0"`, with `-R 10/min` still in place for crash loops;
+- no fixed delay: mha-resmgr waits for openMHA's port in 0.1 s steps;
+- `openmha-run.sh` loads the kept settings before `cmd=start`. They pass the same rules first:
+  `mha-resmgr -C`, with the rules in one file, `mha-rules.args`;
+- `io-snd-run.sh` polls every 0.2 s instead of every 1 s.
+
+After:
+
+```
+kill -9 openMHA:  audio 2.1 / 2.1 / 2.2      /dev/mha 2.1 / 2.1 / 2.2
+SIGABRT io-snd:   audio 3.8 / 2.9 / 3.2      /dev/mha 3.8 / 2.9 / 3.2
+```
+
+A new check in `test-hearing.sh` asks the restarted openMHA directly, as soon as it answers, and
+requires the wearer's volume.
+
+## Delay and speed at four block sizes (2026-12-09)
+
+`file-tests.sh` runs the hearing chain with file I/O at fragsize 768, 256, 96 and 48. For each size it
+uses a level-step input and an impulse probe, and times the run. `levels_report.py` turns the
+recordings into tables.
+
+Processing delay, from the impulse peak, was 21.3, 10.7, 5.3 and 2.7 ms, identical in every run.
+
+Speed on the VM (with the live chain running alongside) varied between runs:
+
+| run | 768 | 256 | 96 | 48 |
+|---|---|---|---|---|
+| first | 3.0x | 1.8x | 1.1x | 0.6x |
+| on the first clean image | 3.3x | 2.9x | 1.6x | 1.1x |
+| final | 2.6x | 1.4x | 1.5x | 0.9x |
+
+Under TCG, 1 ms blocks sit at the edge of real time. The output peak stays at or below 0.2 at every
+block size.

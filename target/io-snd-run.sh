@@ -13,7 +13,7 @@ slay -f io-snd 2>/dev/null
 waitfor $DEV 10 >/dev/null 2>&1 || { echo "io-snd-run: $DEV did not appear"; slay -f io-snd; exit 1; }
 echo "io-snd-run: io-snd up ($(ls /dev/snd | tr '\n' ' '))"
 while [ -e $DEV ]; do
-    sleep 1
+    sleep 0.2
 done
 echo "io-snd-run: $DEV is gone, io-snd has died"
 exit 1

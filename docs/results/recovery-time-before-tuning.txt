@@ -1,0 +1,8 @@
+# target/recovery-time.sh 3 on the clean-built image BEFORE the recovery changes (SLM backoff 1, waitfor delay 3000, no kept settings at openMHA start) - 2026-12-09
+kill -9 mha-resmgr: audio did not stop (26302464 -> 26539008 -> 26760192 bytes)
+kill -9 openMHA: mha running again 1.3s, openMHA 1.3s, audio 2.2s, /dev/mha 5.1s
+SIGABRT io-snd: io-snd running again 2.3s, openMHA 4.3s, audio 5.1s, /dev/mha 8.2s
+kill -9 openMHA: mha running again 2.4s, openMHA 2.4s, audio 3.4s, /dev/mha 6.1s
+SIGABRT io-snd: io-snd running again 4.0s, openMHA 6.0s, audio 7.0s, /dev/mha 9.5s
+kill -9 openMHA: mha running again 3.4s, openMHA 3.4s, audio 4.2s, /dev/mha 7.3s
+SIGABRT io-snd: io-snd running again 4.4s, openMHA 8.3s, audio 9.1s, /dev/mha 11.5s

@@ -1,0 +1,16 @@
+unit-test directories built: 14
+  mha/frameworks
+  mha/libmha
+  mha/plugins/ac_mul
+  mha/plugins/acrec
+  mha/plugins/altconfig
+  mha/plugins/dc
+  mha/plugins/dc_simple
+  mha/plugins/delay
+  mha/plugins/example7
+  mha/plugins/fshift
+  mha/plugins/io
+  mha/plugins/overlapadd
+  mha/plugins/wave2spec
+  mha/plugins/windnoise
+skipped: mha/plugins/lsl2ac/disabled (disabled upstream); mha/plugins/rohBeam (plugin not built for QNX);

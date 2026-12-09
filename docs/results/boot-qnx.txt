@@ -1,0 +1,24 @@
+# boot: /tmp/hearing-boot.log and the processes SLM started - 2026-12-09T14:54Z - QNX qnxmha 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+hearing chain up: controlC0 pcmC0D0p pcmC0D1c pcmPreferredc pcmPreferredp virtio_mix /dev/mha
+
+  499714   1 slm                 30r RECEIVE       
+  499714   2 slm                 30r CONDVAR       
+  516118   1 io-snd              10r SIGWAITINFO   
+  516118   2 io-snd              24r RECEIVE       
+  516118   3 io-snd             254i INTR          
+  516118   4 io-snd              50r RECEIVE       
+  516118   5 io-snd              25r CONDVAR       
+  516118   6 io-snd              25r CONDVAR       
+  516118   7 io-snd              25r CONDVAR       
+  516118   8 io-snd              10r RECEIVE       
+  516118   9 io-snd              10r RECEIVE       
+  516118  10 io-snd              10r RECEIVE       
+  516118  11 io-snd              50r RECEIVE       
+  536601   1 mha                 10r SIGWAITINFO   
+  536601   2 mha                 50f REPLY         
+  536602   1 mha-resmgr          10r RECEIVE       
+
+total 16
+drwx------  2 root root 4096 2026-12-09 14:54 .
+drwxr-xr-x  4 root root 4096 2026-12-09 14:54 ..
+-rw-------  1 root root   33 2026-12-09 14:54 control.token
