@@ -12,6 +12,10 @@ describe this setup only, not QNX on hardware.
 - MHAIOalsa audio thread at SCHED_FIFO 50 (`io.priority = 50`); driver threads
   at the io-snd data and IRQ priorities (25 and 50, qnx-virtio-snd 27e181a).
 
+(That was the configuration of the first measurements below. The chain now runs io-snd's threads at 60
+and 56, `hearing-guard` at 53 with the device, and openMHA at 50 as uid 1500 with `MHAIOqnxmsg`; see
+the last sections and the [architecture](architecture.md).)
+
 60 s windows, 2026-12-08, mixer off:
 
 | case | blocks processed / expected | lost | restarts |
@@ -124,7 +128,7 @@ through /dev/mha. SLM's default restart limit (2/min) gave up during repeated ki
 
 `test-hearing.sh` (first version): 27/27 pass. It checks the rules (volume cap, compression-gain range,
 locked ceiling, mixed write refused as a whole, ?read and ?save refused, structure locked, quit refused)
-and recovery. It has 52 checks now; see "Rule bypasses found and closed" below.
+and recovery. It has 70 checks now; see "Rule bypasses found and closed" below.
 
 `recovery-time.sh` (first version). Audio flow is read from the virtio driver's playback byte counter,
 not via /dev/mha. 1 s resolution; 5 rounds over two runs:
@@ -306,3 +310,31 @@ Before the guard, the first two rows were 2.1-2.5 s of silence, and the io-snd r
 
 Also new: a `/dev/mha` write that openMHA rejects part-way is now rolled back (the manager reads each
 value before setting it), so a write is applied whole or not at all.
+
+## Missed deadlines follow the host, not the guest (2026-12-09)
+
+After the guard gained its watchdog, writer thread and test signals, its steady-state fallback rate on
+the same VM went from about 1 block in 1000 to 2-4 in 100. Every one of them was played (the
+silent-block count stayed 0), but the cause had to be found:
+
+| test | blocks played from the fallback |
+|---|---|
+| new guard, status and log in `/tmp` (on the emulated disk) | 2.0 % |
+| new guard, status and log in `/dev/shmem` | 1.6 % |
+| previous guard against new guard, alternating 30 s each, twice | 3.4 and 1.9 % against 3.8 and 7.7 % |
+| fresh boot, QEMU at Normal priority on Windows | 3.9 % |
+| same boot, QEMU at High priority | 2.5 % |
+| same boot, QEMU limited to the performance cores | 8.6 % |
+
+The spread between runs of the same binary was larger than any difference between binaries. A kernel
+trace (`tracelogger`) over 5 s answered it: the guest was about half idle (openMHA's audio thread 29 %
+of one CPU, io-snd's threads about 20 %, the guard 9 %), and in the blocks the guard missed, openMHA's
+thread had run for 14 ms on one CPU without a single context switch, three times its median. In those
+blocks the guest's virtual CPU itself was slow. Under TCG each virtual CPU is a host thread. While
+other desktop programs took 1.5-2 host cores, Windows ran those threads late. `run-qemu.ps1` now raises
+QEMU to High priority. The guard still asks io-snd for the queue lengths only every 8th block, and
+after the input has gone to openMHA, so the question is never between the microphone and openMHA.
+
+On real hardware there is no virtual CPU to lose; under QEMU, the measurements that depend on timing
+(steady state, load and recovery) are taken with as little other work on the host as possible.
+

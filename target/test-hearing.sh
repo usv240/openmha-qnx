@@ -14,6 +14,8 @@ send()  { echo "$1" > /dev/mha 2>/dev/null; }                 # write()'s status
 value() { echo "$1?val" > /dev/mha 2>/dev/null; cat /dev/mha 2>/dev/null | grep -v -E '^\(MHA|^$' | tail -1; }
 blocks() { value io.processed_blocks; }
 gs() { sed -n "s/^$1 //p" /tmp/hearing-guard.status 2>/dev/null; }
+# The guard is "processing" unless a block just came late; under QEMU a block in 25-50 can, so wait up to 2 s
+processing() { i=0; while [ "$(gs mode)" != processing ] && [ $i -lt 20 ]; do sleep 0.1; i=$((i+1)); done; [ "$(gs mode)" = processing ]; }
 pids()  { pidin -p "$1" -F '%a' 2>/dev/null | tail -n +2 | head -1 | tr -d ' '; }
 # flowing: the virtio driver's playback byte counter grows over 2 s. Read from the driver, so it does
 # not depend on /dev/mha or on openMHA answering.
@@ -110,7 +112,7 @@ m1=$(pids mha); r1=$(pids mha-resmgr)
 [ -n "$m1" ] && [ "$m1" != "$m0" ] && ok "SLM restarted openMHA (pid $m0 -> $m1)" || bad "openMHA not restarted ($m0 -> $m1)"
 [ -n "$r1" ] && [ "$r1" != "$r0" ] && ok "SLM restarted mha-resmgr with it (session dependency)" || bad "mha-resmgr not restarted ($r0 -> $r1)"
 flowing && ok "audio flowing after the openMHA restart" || bad "no audio after the openMHA restart"
-[ "$(gs mode)" = processing ] && [ "$(gs fallback)" -gt "$fb0" ] \
+processing && [ "$(gs fallback)" -gt "$fb0" ] \
     && ok "the guard played $(( ($(gs fallback) - fb0) * 16 )) ms unprocessed, then openMHA's output again" \
     || bad "guard mode $(gs mode), fallback $fb0 -> $(gs fallback)"
 [ "$(value $V)" = "[-20 -20]" ] && ok "wearer's volume (-20 dB) restored after the openMHA crash, not the default -10" || bad "volume after crash $(value $V)"
@@ -132,7 +134,7 @@ wp=$(pidin -p hearing-guard -F '%b %p' 2>/dev/null | awk '$1 == 2 { print $2 }')
 [ "$gp" = "53f" ] && ok "hearing-guard's audio thread runs at SCHED_FIFO 53, above openMHA's audio thread (50)" || bad "guard priority $gp"
 [ "$wp" = "10r" ] && ok "its log and status writer runs at 10: no file I/O at the audio thread's priority" || bad "writer priority $wp"
 [ "$(gs ceiling)" = "0.2" ] && ok "the guard limits every block to 0.2 full scale itself, whatever openMHA sends" || bad "guard ceiling $(gs ceiling)"
-[ "$(gs mode)" = processing ] && [ "$(gs client_pid)" = "$(pids mha)" ] \
+processing && [ "$(gs client_pid)" = "$(pids mha)" ] \
     && ok "openMHA (pid $(pids mha)) is the guard's client, and its output is playing" || bad "guard mode $(gs mode) client $(gs client_pid)"
 [ "$(pidin -p mha -F '%U' 2>/dev/null | tail -1 | tr -d ' ')" = 1500 ] \
     && ok "openMHA runs as its own user (1500), not root" || bad "openMHA uid $(pidin -p mha -F '%U' | tail -1)"
@@ -142,6 +144,14 @@ $U /data/guard-probe 2>&1 | grep -q "Operation not permitted" \
     && ok "root cannot connect to the guard either" || bad "root: $(/data/guard-probe 2>&1)"
 on -u 1500:1500 /data/guard-probe 2>&1 | grep -q "busy" && ok "a second client of openMHA's user is refused while openMHA is connected" \
     || bad "second client: $(on -u 1500:1500 /data/guard-probe 2>&1)"
+[ "$(pidin -p mha-resmgr -F '%U' 2>/dev/null | tail -1 | tr -d ' ')" = 1502 ] \
+    && ok "mha-resmgr runs as its own user (1502) once /dev/mha is registered" || bad "mha-resmgr uid $(pidin -p mha-resmgr -F '%U' | tail -1)"
+gpid=$(pids hearing-guard)
+[ "$(pidin -p hearing-guard -F '%U' 2>/dev/null | tail -1 | tr -d ' ')" = 1501 ] \
+    && ok "the guard runs as its own user (1501), not root and not openMHA's" || bad "guard uid $(pidin -p hearing-guard -F '%U' | tail -1)"
+on -u 1500:1500 /bin/sh -c "kill -STOP $gpid" 2>/dev/null && { kill -CONT $gpid; bad "openMHA's user could stop the guard"; } \
+    || ok "openMHA's user cannot signal the guard"
+[ "$(pids hearing-guard)" = "$gpid" ] && ok "the guard was not touched by that attempt" || bad "guard pid $gpid -> $(pids hearing-guard)"
 m0=$(pids mha); k0=$(gs watchdog_kills); s0=$(gs starved_waits); sh /data/hog.sh 2 51 3 >/dev/null 2>&1; sleep 4
 [ "$(pids mha)" = "$m0" ] && [ "$(gs watchdog_kills)" = "$k0" ] && [ "$(gs starved_waits)" -gt "$s0" ] \
     && ok "openMHA starved by priority-51 load for 3 s: the guard saw it was starved, not hung, and left it running" \
@@ -154,17 +164,17 @@ i=0; while [ "$(pids mha)" = "$m0" ] && [ $i -lt 30 ]; do sleep 0.1; i=$((i+1));
 [ -n "$a" ] && [ "$b" -gt "$a" ] && ok "sound kept playing while openMHA was hung ($a -> $b bytes)" || bad "sound stopped during the hang ($a $b)"
 waitfor /dev/mha 15 >/dev/null 2>&1; sleep 1
 m0=$(pids mha); g0=$(pids hearing-guard); slay -s KILL hearing-guard; sleep 3
-[ "$(pids mha)" = "$m0" ] && [ "$(pids hearing-guard)" != "$g0" ] && [ "$(gs client_pid)" = "$m0" ] && [ "$(gs mode)" = processing ] \
-    && ok "after a guard crash, SLM restarted it and the same openMHA reconnected" || bad "guard crash: mha $m0 -> $(pids mha), client $(gs client_pid), mode $(gs mode)"
+[ "$(pids mha)" = "$m0" ] && [ "$(pids hearing-guard)" != "$g0" ] && [ "$(gs client_pid)" = "$m0" ] && processing \
+    && ok "after a guard crash, SLM restarted it and the same openMHA reconnected" || bad "guard crash: mha $m0 -> $(pids mha), guard $g0 -> $(pids hearing-guard), client $(gs client_pid), mode $(gs mode)"
 [ "$(value $V)" = "[-20 -20]" ] && ok "volume untouched by the guard crash" || bad "volume after guard crash $(value $V)"
 
 echo "-- kept settings cannot smuggle a value past the rules"
-cp /data/hearing-user.state /tmp/state.bak
-printf '%s\n' "$V=[6 6]" > /data/hearing-user.state            # edited on disk, out of range
+cp /data/var/hearing/user.state /tmp/state.bak
+printf '%s\n' "$V=[6 6]" > /data/var/hearing/user.state        # edited on disk, out of range
 slay -s KILL mha-resmgr; sleep 2; waitfor /dev/mha 15 >/dev/null 2>&1
 [ "$(value $V)" = "[-20 -20]" ] && ok "out-of-range value in the state file was not replayed" || bad "state file replayed: $(value $V)"
 cat /dev/mha | grep -q "refused 1" && ok "the manager reports the refused replay" || bad "no refused replay in status"
-cp /tmp/state.bak /data/hearing-user.state; send "$V=[-20 -20]" >/dev/null
+cp /tmp/state.bak /data/var/hearing/user.state; send "$V=[-20 -20]" >/dev/null
 
 echo "-- the hearing command"
 H=/data/hearing

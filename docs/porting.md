@@ -59,7 +59,7 @@ setting, including the output limits that `/dev/mha` is there to lock. With `--t
 - `--interactive` sends the token itself.
 
 Without the option nothing changes. This is not QNX-specific either. On QNX the token file is created at
-boot, readable by root only, and `mha-resmgr` is the one client that reads it
+boot, readable only by openMHA's user (uid 1500) and root, and `mha-resmgr` is the one client that reads it
 ([architecture](architecture.md#the-control-token)).
 
 ### 0008 `MHAIOqnxmsg`: sound IO through QNX message passing (+438, new IO library, QNX only)
@@ -76,6 +76,21 @@ fallback in that case, so a crash or hang of openMHA costs no silence
 - If the server goes away (`MsgSendv` fails with `ESRCH` or `EBADF`) or refuses the connection, the
   library reconnects by itself. A restarted server costs openMHA no restart and no settings.
 - Built only on QNX (`PLATFORM=QNX`), with `-D_QNX_SOURCE` for `SETIOV` and the Neutrino calls.
+
+### 0009 `MHAIOqnxmsg`: bounded exchange, configuration errors, unit tests (+284 / -11, 3 files)
+
+Found by reviewing 0008 against the guard's failure modes:
+
+| Problem | Fix |
+|---|---|
+| A server that took a block and never replied held openMHA's audio thread for good | Each exchange is bounded to 1 s (`TimerTimeout` with `_NTO_TIMEOUT_SEND \| _NTO_TIMEOUT_REPLY`); on a timeout the library reconnects |
+| A signal (`EINTR`) during the exchange lost the block | The block is sent again |
+| A server that refuses openMHA (`EPERM`: wrong user; `EINVAL`: wrong block size) was retried forever | Configuration errors stop processing with the server's reason (`stop_event` with `ERR_USER`) |
+| A reply with the wrong block header was played | It is a fatal error |
+
+Five googletest tests (`MHAIOqnxmsg_unit_tests.cpp`) run a server thread in the test itself: a normal
+exchange, `EPERM`, `EINVAL`, a server that replies once and then stalls (the library times out and
+reconnects), and stop with no server. They pass on QNX 8.0 (`target/run-unit-tests.sh`).
 
 ## qnx-virtio-snd patches (`patches/qnx-virtio-snd`)
 

@@ -42,7 +42,7 @@ Everything here comes from [openmha-qnx](https://github.com/usv240/openmha-qnx),
 **What you will need:**
 
 * A QNX Everywhere licence (free for non-commercial use) and QNX SDP 8.0 installed in `~/qnx800`, with these packages from the QNX Software Center: io-snd, libasound, the sound utilities, QNX System Launch and Monitor (SLM), and `mkqnximage`
-* A Linux x86_64 host, or WSL2 on Windows (Ubuntu 22.04 was used to write this codelab)
+* A Linux x86_64 host, or WSL2 on Windows, for the build (this codelab was written with Ubuntu 22.04 in WSL2 for the build and QEMU 11.1 on Windows to run the VM)
 * QEMU 8.2 or later. QEMU added `virtio-sound-pci` in 8.2
 * `git`, `ssh` and an SSH key pair (`ssh-keygen -t ed25519` if you have none)
 
@@ -398,6 +398,7 @@ QNX System Launch and Monitor (SLM) starts programs in dependency order from an 
 io-snd always daemonizes: the command returns at once and io-snd goes on in the background. SLM would think it had exited. The repo's `io-snd-run.sh` stays in the foreground for SLM instead:
 
 ```sh
+trap 'slay -f io-snd 2>/dev/null; exit 0' TERM INT   # SLM stops the component: stop io-snd too
 /data/snd/bin/io-snd -c /data/snd/vsnd/run.conf || exit 1
 waitfor $DEV 10 >/dev/null 2>&1 || { echo "io-snd-run: $DEV did not appear"; slay -f io-snd; exit 1; }
 while [ -e $DEV ]; do      # DEV=/dev/snd/pcmC0D1c
@@ -655,29 +656,29 @@ sleep 12; cat /tmp/guard.log /tmp/proc.log
 From a run on QNX 8.0 in QEMU:
 
 ```text
-guard: pid 156164118, deadline 12 ms of each 16 ms block
-guard: block 54: processed audio again after 53 blocks (848 ms) of fallback, none silent
-guard: block 304: no answer in time, playing the input itself
-guard: block 433: processed audio again after 129 blocks (2064 ms) of fallback, none silent
-guard: block 621: no answer in time, playing the input itself
-guard: 622 blocks played: 438 processed, 184 fallback
-guard: block 686: processed audio again after 65 blocks (1040 ms) of fallback, none silent
-guard: pid 156266518, deadline 12 ms of each 16 ms block
-guard: 622 blocks played: 622 processed, 0 fallback
-proc: pid 156176408 connected to the guard
-proc: pid 156200984 connected to the guard
-proc: guard gone (No such process) after 381 blocks, reconnecting
-proc: pid 156200984 connected to the guard
+guard: pid 26873858, deadline 12 ms of each 16 ms block
+guard: block 48: processed audio again after 47 blocks (752 ms) of fallback, none silent
+guard: block 298: no answer in time, playing the input itself
+guard: block 431: processed audio again after 133 blocks (2128 ms) of fallback, none silent
+guard: 617 blocks played: 437 processed, 180 fallback
+guard: block 620: no answer in time, playing the input itself
+guard: block 685: processed audio again after 65 blocks (1040 ms) of fallback, none silent
+guard: pid 26976258, deadline 12 ms of each 16 ms block
+guard: 617 blocks played: 617 processed, 0 fallback
+proc: pid 26886166 connected to the guard
+proc: pid 26910742 connected to the guard
+proc: guard gone (No such process) after 382 blocks, reconnecting
+proc: pid 26910742 connected to the guard
 ```
 
 Read it from the top:
 
-* The first 53 blocks are the second before `proc` started: the input played as it was.
-* `kill -9` of `proc` at block 304: 2064 ms of fallback, which is the 2 s until it was started again. No block was silent.
+* The first 47 blocks are the second before `proc` started: the input played as it was.
+* `kill -9` of `proc` at block 298: 2128 ms of fallback, which is the 2 s until it was started again. No block was silent.
 * The 1 s `SIGSTOP`: 1040 ms of fallback, and processing resumed by itself after `SIGCONT`.
-* The guard's own crash: `proc` saw `MsgSend()` fail, kept its pid, and connected to the new guard, which then played 622 of 622 blocks processed.
+* The guard's own crash: `proc` saw `MsgSend()` fail, kept its pid, and connected to the new guard, which then played 617 of 617 blocks processed.
 
-The guard's crash is the one fault that does cost sound, so keep the guard small. Here it is under 170 lines and does nothing but move, check and limit samples.
+The guard's crash is the one fault that does cost sound, so keep the guard small. Here it is under 190 lines and does nothing but move, check and limit samples.
 
 Stop both with `kill $G $P`.
 
@@ -686,10 +687,11 @@ Stop both with `kill $G $P`.
 `hearing-guard` in [`guard/`](https://github.com/usv240/openmha-qnx/tree/main/guard) is the same design with more care:
 * openMHA reaches it through `MHAIOqnxmsg`, a new openMHA sound plugin (patch 0008).
 * It serves one client, and only one with the right user id, which it checks with `ConnectClientInfo()`.
-* A watchdog sends `SIGKILL` to a client that holds a block for more than 500 ms.
+* A watchdog looks at a client that holds a block for more than 500 ms, and asks the kernel what its audio thread is doing (`devctl(DCMD_PROC_TIDSTATUS)` on `/proc/<pid>/ctl`): stopped or blocked is hung, and gets `SIGKILL`; ready to run but given little CPU in the next 500 ms is starved by higher-priority work, and is left alone; running without answering is a livelock, and gets `SIGKILL`.
+* Its log and status file are written by a second thread at priority 10, so the audio thread never waits for a file.
 * SLM starts it in its own session after io-snd, so a restart of the guard does not restart openMHA.
 
-With it, `kill -9` of openMHA cost no measurable sound: the byte counters showed under 30 ms missing, within their noise. The test suite checks this on every run.
+With it, `kill -9` of openMHA costs processing, not sound: the test suite (`target/test-hearing.sh`) checks on every run that bytes kept reaching the speaker while openMHA was down, and `target/recovery-time.sh -t` plays a test tone in place of the microphone and counts the blocks that came out silent.
 
 ---
 

@@ -15,10 +15,15 @@
  * is sent, and write() fails with EPERM.
  *
  * The manager talks to openMHA over openMHA's own TCP control port, authenticated with a control token
- * that only root can read (-t). It is a separate process: killing or restarting it never touches the audio.
+ * that only openMHA's user and root can read (-t). It is a separate process: killing or restarting it
+ * never touches the audio.
+ *
+ * Started as root with -U, it reads the token and registers its path as root, then becomes that user
+ * with no abilities beyond an ordinary user's, and setuid locked off (procmgr_ability): from then on a
+ * bug in the manager cannot do more than that user can.
  *
  * Usage: mha-resmgr [-p path] [-H host] [-P port] [-t tokenfile] [-l var:min:max]... [-a prefix]...
- *                   [-x prefix]... [-m mode] [-s statefile] [-d]
+ *                   [-x prefix]... [-m mode] [-s statefile] [-U uid] [-d]
  *   -p  pathname to register (default /dev/mha)
  *   -H  openMHA host (default 127.0.0.1), -P port (default 33337)
  *   -t  file holding openMHA's control token (openMHA --token-file, patch 0007)
@@ -29,6 +34,8 @@
  *   -C  check only: print the lines of a kept-settings file that the rules accept, then exit
  *   -s  keep settings: save the last accepted value of every limit-rule variable in statefile and replay
  *       them (through the rules) at start-up, so a restarted openMHA comes back with the wearer's settings
+ *   -U  run as this user (and group) once the path is registered; the state file's directory must be
+ *       writable by it
  *   -d  stay in the foreground (default: also foreground; kept for scripts)
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later (same licence as openMHA)
@@ -45,6 +52,7 @@
 #include <netinet/tcp.h>
 #include <sys/socket.h>
 #include <sys/time.h>
+#include <sys/procmgr.h>
 
 #include "policy.h"
 
@@ -81,6 +89,8 @@ static size_t last_len;
  * and replayed into openMHA when the manager starts, through the same rule checks. SLM restarts the
  * manager whenever openMHA restarts, so a crash does not lose the wearer's settings. */
 static const char *state_path;
+static uid_t run_uid; /* -U */
+static int have_run_uid;
 static char kept[MAX_RULES][LINE_MAX_LEN];
 static unsigned long n_replayed, n_replay_refused;
 
@@ -530,13 +540,29 @@ static int io_write(resmgr_context_t *ctp, io_write_t *msg, RESMGR_OCB_T *ocb)
     return EOK;
 }
 
+/* Become uid (and gid) `uid` for good: nothing kept from root, and no way back to it. */
+static int drop_root(uid_t uid)
+{
+    int err = procmgr_ability(0, PROCMGR_ADN_NONROOT | PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK | PROCMGR_AID_SETUID,
+                              PROCMGR_AID_EOL);
+    if (err != EOK) {
+        fprintf(stderr, "mha-resmgr: procmgr_ability: %s\n", strerror(err));
+        return -1;
+    }
+    if (setgid((gid_t)uid) != 0 || setuid(uid) != 0) {
+        fprintf(stderr, "mha-resmgr: cannot become uid %d: %s\n", (int)uid, strerror(errno));
+        return -1;
+    }
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     const char *path = "/dev/mha";
     mode_t mode = 0660;
     int c;
     const char *check_path = NULL;
-    while ((c = getopt(argc, argv, "p:H:P:l:x:a:m:s:t:C:d")) != -1) {
+    while ((c = getopt(argc, argv, "p:H:P:l:x:a:m:s:t:C:U:d")) != -1) {
         switch (c) {
         case 'p': path = optarg; break;
         case 'H': mha_host = optarg; break;
@@ -545,6 +571,7 @@ int main(int argc, char **argv)
         case 's': state_path = optarg; break;
         case 'd': break;
         case 't': token_path = optarg; break;
+        case 'U': run_uid = (uid_t)atoi(optarg); have_run_uid = 1; break;
         case 'C': check_path = optarg; break;
         case 'x':
             if (pol.ndeny >= MAX_RULES) {
@@ -608,8 +635,13 @@ int main(int argc, char **argv)
         perror("resmgr_attach");
         return 1;
     }
-    fprintf(stderr, "mha-resmgr: %s -> openMHA %s:%d, %d limit rule(s), %d allowed and %d denied prefix(es)%s\n",
-            path, mha_host, mha_port, pol.nrules, pol.nallow, pol.ndeny, token[0] ? ", control token" : "");
+    if (have_run_uid && (run_uid == 0 || drop_root(run_uid) != 0)) {
+        fprintf(stderr, "mha-resmgr: -U needs a user other than root\n");
+        return 1;
+    }
+    fprintf(stderr, "mha-resmgr: %s -> openMHA %s:%d, %d limit rule(s), %d allowed and %d denied prefix(es)%s, "
+            "uid %d\n", path, mha_host, mha_port, pol.nrules, pol.nallow, pol.ndeny,
+            token[0] ? ", control token" : "", (int)geteuid());
 
     dispatch_context_t *ctp = dispatch_context_alloc(dpp);
     for (;;) {
