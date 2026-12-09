@@ -216,7 +216,7 @@ io-snd.
 ### Tests
 
 - **Host**, all in CI (`.github/workflows/ci.yml`) under AddressSanitizer and UBSan:
-  - [`mha-resmgr/tests`](../mha-resmgr/tests): a table of 61 cases, including every bypass above; a
+  - [`mha-resmgr/tests`](../mha-resmgr/tests): a table of 64 cases, including every bypass above; a
     differential property test over millions of random lines, in which, for every line the policy
     accepts, an independent model of openMHA's parser must resolve the original and the canonical line
     to the same variable, which must be allowed and in range; a libFuzzer target.

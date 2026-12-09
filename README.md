@@ -167,7 +167,7 @@ the wearer's settings kept, a tampered settings file,
 a rolled-back write, and the `hearing` command.
 
 **On any computer**, in [CI](.github/workflows/ci.yml) under AddressSanitizer and UBSan:
-- the `/dev/mha` rules ([`policy.c`](mha-resmgr/policy.c)): a table of 61 cases, a property test that
+- the `/dev/mha` rules ([`policy.c`](mha-resmgr/policy.c)): a table of 64 cases, a property test that
   compares every accepted line with an independent model of openMHA's parser over millions of random
   lines, and a libFuzzer target;
 - the guard's output stage ([`guard_dsp.h`](guard/guard_dsp.h)): for millions of samples of any bit
