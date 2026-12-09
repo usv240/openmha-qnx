@@ -7,8 +7,8 @@ This repository ports [openMHA](https://github.com/HoerTech-gGmbH/openMHA), the 
 hearing-aid signal-processing platform used in hearing research, to **QNX 8.0**, and builds the rest of
 a hearing-aid processing chain around it from QNX parts. **Kill the processing in mid-sentence, hang it, or starve it of
 CPU, and the wearer keeps hearing: a small guard process that owns the speaker plays the microphone
-through, limited, in the same 16 ms block, until the processing is back a second or two later, at the
-wearer's own settings.**
+through, limited, in the same 16 ms block, until the processing is back (1.6-4.0 s later in these
+runs), at the wearer's own settings.**
 
 ```
 microphone ─► io-snd ─► hearing-guard ─────────────────────────────► io-snd ─► speaker
@@ -25,9 +25,18 @@ microphone ─► io-snd ─► hearing-guard ───────────�
 [![ci](https://github.com/usv240/openmha-qnx/actions/workflows/ci.yml/badge.svg)](https://github.com/usv240/openmha-qnx/actions/workflows/ci.yml)
 Category: **Open-Source Contribution & Ports**, plus a [codelab](codelab/qnx-audio-qemu.md). Runs in
 QEMU (x86_64) on QNX 8.0. Built from a fresh clone with one command, and every number below was
-measured on the image that build produced. 9 openMHA patches, 2 driver patches (both offered upstream
-as pull requests), all of openMHA's 233 unit tests passing on QNX, 77 on-target checks, and 81 on the
+measured on the image that build produced, except where marked as an earlier run. 9 openMHA patches, 2
+driver patches, all of openMHA's 233 unit tests passing on QNX, 77 on-target checks, and 81 on the
 image with a QNX security policy enforced.
+
+**Upstream pull requests** (open, awaiting review):
+[openMHA #76](https://github.com/HoerTech-gGmbH/openMHA/pull/76) (QNX build and the ALSA fixes, patches 1-6),
+[qnx-ports/build-files #367](https://github.com/qnx-ports/build-files/pull/367) (openMHA as a qnx-ports port),
+[qnx/codelabs #120](https://github.com/qnx/codelabs/pull/120) (this project's codelab),
+[qnx-virtio-snd #1](https://github.com/Midknight56/qnx-virtio-snd/pull/1) and
+[#2](https://github.com/Midknight56/qnx-virtio-snd/pull/2) (the two driver patches). Patches 7-9 (the
+control token and `MHAIOqnxmsg`) serve this project's guard and are on the
+[`qnx-port`](https://github.com/usv240/openMHA/tree/qnx-port) branch.
 
 > A software port and a demonstration. Not a medical device, not fitted or validated for anyone's
 > hearing.
@@ -50,13 +59,16 @@ fault it reads -0.04 to +0.11 s over 6 s, so anything within about 0.1 s is nois
 | `kill -9` of `/dev/mha` | none | none | restarted; settings unchanged |
 
 With a test tone in place of the microphone, the guard also records the level of every block it plays.
-Across those 12 faults, none of the 10,953 blocks was silent ([plot](docs/results/guard-levels.png)).
-**Chaos test**: 30 random faults in 120 s (kills of every service, hangs, priority-51 load), one every
-2-5 s, gave 8229 blocks played, 2064 of them from the fallback, and **0 silent**. The 6 gaps (1.9 s in
-all) followed 5 guard kills and one openMHA hang ([output](docs/results/chaos-qnx.txt),
+Across those 12 faults it played 10,953 blocks and none of them was silent
+([plot](docs/results/guard-levels.png)). That count covers only what the guard played: while the guard
+itself or io-snd is down, nothing is played, and those silences are the 0.3-1.2 s and 2.0-3.2 s in the
+table. **Chaos test**: 30 random faults in 120 s, one every 2-5 s: kills of openMHA, the guard and
+`/dev/mha`, openMHA hangs and priority-51 load (io-snd is left to the table above). The guard played
+8229 blocks, 2064 of them from the fallback and none silent, and there were 6 gaps with nothing played,
+1.9 s in all: 5 after guard kills and one after an openMHA hang ([output](docs/results/chaos-qnx.txt),
 [plot](docs/results/chaos-levels.png)).
 
-These restart times are slower than in an earlier run on the same host (fallback 0.9-1.7 s for openMHA, 0.2-0.3 s
+These restart times are slower than in an earlier run on the same host (earlier run: fallback 0.9-1.7 s for openMHA, 0.2-0.3 s
 for the guard). Starting a process under QEMU's emulated CPU depends on what else the Windows host is
 doing; the guard's own deadline work did not change (steady state below).
 
@@ -92,7 +104,7 @@ wearer's settings never leave it.
 
 In openMHA's usual set-up the processing owns the sound device, so its crash is silence. Here it is one
 process among several, separated by the microkernel and talking by messages with deadlines, so its
-crash is a second of unprocessed sound.
+crash costs 1.6-4.0 s of unprocessed, limited sound in these runs, not silence.
 
 ## The wearer's controls, and what they cannot do
 
@@ -120,7 +132,7 @@ a token only openMHA's user and root can read, so another user's program cannot 
 
 - **Hearing assistance in the car.** Cars already reinforce voices between seat rows (in-car
   communication) on the same kind of cockpit platform that QNX runs. A chain that adapts to one
-  listener's hearing, and that can neither go silent nor go loud when its software fails, is a feature
+  listener's hearing, that keeps playing when its processing fails and never passes its output ceiling, is a feature
   a supplier could add to a QNX cockpit. The guard pattern, a small monitor the complex part cannot
   configure, is the one such systems already use for safety functions.
 - **Hearing research platforms.** openMHA's users run it on portable research devices. A QNX target
@@ -166,8 +178,8 @@ periods) ([output](docs/results/delay-qnx.txt)). That is far from a hearing aid'
 block size and buffering that QEMU's emulated sound card needs, and it is what real hardware with 1-2 ms
 blocks would cut.
 
-**Steady state, no faults, 60 s**: 3779 blocks, 33 of them (0.9%) played from the fallback because
-openMHA's answer missed the 14 ms deadline, 0 silent ([output](docs/results/steady-state-qnx.txt)).
+**Steady state, no faults, 60 s**: 3779 blocks, 33 of them (0.9%) played from the fallback (24 of
+those because openMHA's answer came after the guard's 14 ms deadline), 0 silent ([output](docs/results/steady-state-qnx.txt)).
 
 **openMHA's own scheduling**, without the guard: under two CPU hogs at priority 20 for 20 s, its audio
 thread at SCHED_FIFO 50 processed all 1510 expected blocks, against 315 of 1567 at default priority
@@ -177,9 +189,11 @@ thread at SCHED_FIFO 50 processed all 1510 expected blocks, against 315 of 1567 
 [`trace-blocks.sh`](host/trace-blocks.sh) records the running chain with `tracelogger` and
 [`trace_blocks.py`](tools/trace_blocks.py) times each block from the kernel's thread-state events: from
 openMHA receiving the guard's reply (the input) to its next `MsgSend` (the output). Over three 10 s
-traces: median 4.6-5.3 ms, 99th percentile 9.6-10.4 ms, against the guard's 14 ms deadline. 1 or 2
-blocks in each 624 came after the deadline, and the guard played its fallback for them
-([output](docs/results/trace-blocks-qnx.txt)).
+traces: median 4.6-5.3 ms, 99th percentile 9.6-10.4 ms, against the guard's 14 ms deadline. By that
+measure 1 or 2 blocks in each 624 came after the deadline ([output](docs/results/trace-blocks-qnx.txt)).
+The guard played its fallback for more of them (17 in the first trace), because its deadline starts
+when it captures the block, and so also counts handing the block to openMHA and the wait until
+openMHA's thread runs, which the trace leaves out.
 
 **Port**: openMHA, libopenmha and 110 plugins build for QNX 8.0, and **all 233 unit tests in openMHA's
 14 test runners pass on QNX**, including 5 for the new `MHAIOqnxmsg` ([output](docs/results/unit-tests-qnx.txt)).
