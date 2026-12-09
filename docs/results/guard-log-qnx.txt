@@ -1,0 +1,171 @@
+# /tmp/hearing-guard.log after the recovery and load tests - 2026-12-09T16:09Z - QNX qnxmha 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+16:02:29.837 hearing-guard: pid 577563: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 0
+16:02:30.185 hearing-guard: openMHA connected (pid 516118)
+16:02:30.197 hearing-guard: openMHA output again after 304 ms of fallback (19 blocks); no block was silent
+16:02:32.067 hearing-guard: no output from openMHA for block 129: playing the input at 0.0 dB, limited to 0.2
+16:02:32.124 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
+16:02:32.484 hearing-guard: sound device: Input/output error, restarting it
+16:02:39.699 hearing-guard: no output from openMHA for block 590: playing the input at 0.0 dB, limited to 0.2
+16:02:39.711 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
+16:02:55.623 hearing-guard: no output from openMHA for block 1585: playing the input at 0.0 dB, limited to 0.2
+16:02:55.661 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
+16:03:00.569 hearing-guard: no output from openMHA for block 1884: playing the input at 0.0 dB, limited to 0.2
+16:03:00.590 hearing-guard: openMHA (pid 516118) disconnected
+16:03:02.864 hearing-guard: openMHA connected (pid 2793501)
+16:03:02.903 hearing-guard: openMHA output again after 2336 ms of fallback (146 blocks); no block was silent
+16:03:10.876 hearing-guard: sound device: No such process, restarting it
+16:03:11.477 hearing-guard: pid 3538975: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 0
+16:03:11.506 hearing-guard: openMHA connected (pid 2793501)
+16:03:11.516 hearing-guard: openMHA output again after 0 ms of fallback (0 blocks); no block was silent
+16:03:12.232 hearing-guard: no output from openMHA for block 47: playing the input at 0.0 dB, limited to 0.2
+16:03:12.260 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
+16:03:22.607 hearing-guard: refused a client (pid 4272152): only user 0 may feed the speaker
+16:03:23.088 hearing-guard: no output from openMHA for block 719: playing the input at 0.0 dB, limited to 0.2
+16:03:23.584 hearing-guard: openMHA (pid 2793501) has not answered for 500 ms: stopping it so SLM starts a new one
+16:03:23.600 hearing-guard: openMHA (pid 2793501) disconnected
+16:03:24.764 hearing-guard: openMHA connected (pid 4440089)
+16:03:24.777 hearing-guard: openMHA output again after 1696 ms of fallback (106 blocks); no block was silent
+16:03:25.234 hearing-guard: no output from openMHA for block 853: playing the input at 0.0 dB, limited to 0.2
+16:03:25.264 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
+16:03:25.353 hearing-guard: no output from openMHA for block 860: playing the input at 0.0 dB, limited to 0.2
+16:03:25.485 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
+16:03:25.598 hearing-guard: no output from openMHA for block 866: playing the input at 0.0 dB, limited to 0.2
+16:03:25.688 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+16:03:25.756 hearing-guard: no output from openMHA for block 872: playing the input at 0.0 dB, limited to 0.2
+16:03:25.769 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
+16:03:26.537 hearing-guard: pid 4763677: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 0
+16:03:26.567 hearing-guard: openMHA connected (pid 4440089)
+16:03:26.573 hearing-guard: openMHA output again after 0 ms of fallback (0 blocks); no block was silent
+16:03:32.175 hearing-guard: no output from openMHA for block 347: playing the input at 0.0 dB, limited to 0.2
+16:03:32.245 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
+16:03:39.735 hearing-guard: no output from openMHA for block 808: playing the input at 0.0 dB, limited to 0.2
+16:03:39.783 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+16:03:39.947 hearing-guard: no output from openMHA for block 813: playing the input at 0.0 dB, limited to 0.2
+16:03:40.029 hearing-guard: openMHA output again after 48 ms of fallback (3 blocks); no block was silent
+16:03:40.226 hearing-guard: no output from openMHA for block 826: playing the input at 0.0 dB, limited to 0.2
+16:03:40.239 hearing-guard: sound device: Input/output error, restarting it
+16:03:40.291 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
+16:03:43.357 hearing-guard: no output from openMHA for block 1016: playing the input at 0.0 dB, limited to 0.2
+16:03:43.370 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
+16:03:53.340 hearing-guard: no output from openMHA for block 1641: playing the input at 0.0 dB, limited to 0.2
+16:03:53.448 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
+16:03:53.604 hearing-guard: no output from openMHA for block 1652: playing the input at 0.0 dB, limited to 0.2
+16:03:53.637 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
+16:03:53.718 hearing-guard: no output from openMHA for block 1659: playing the input at 0.0 dB, limited to 0.2
+16:03:53.762 hearing-guard: openMHA output again after 48 ms of fallback (3 blocks); no block was silent
+16:04:10.556 hearing-guard: no output from openMHA for block 2711: playing the input at 0.0 dB, limited to 0.2
+16:04:10.589 hearing-guard: openMHA (pid 4440089) disconnected
+16:04:11.894 hearing-guard: openMHA connected (pid 8097822)
+16:04:11.904 hearing-guard: openMHA output again after 1344 ms of fallback (84 blocks); no block was silent
+16:04:20.677 hearing-guard: no output from openMHA for block 3342: playing the input at 0.0 dB, limited to 0.2
+16:04:21.171 hearing-guard: openMHA (pid 8097822) has not answered for 500 ms: stopping it so SLM starts a new one
+16:04:21.184 hearing-guard: openMHA (pid 8097822) disconnected
+16:04:21.990 hearing-guard: openMHA connected (pid 9236508)
+16:04:21.994 hearing-guard: openMHA output again after 1328 ms of fallback (83 blocks); no block was silent
+16:04:31.011 hearing-guard: pid 10141721: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 0
+16:04:31.041 hearing-guard: openMHA connected (pid 9236508)
+16:04:31.047 hearing-guard: openMHA output again after 0 ms of fallback (0 blocks); no block was silent
+16:04:37.032 hearing-guard: no output from openMHA for block 374: playing the input at 0.0 dB, limited to 0.2
+16:04:37.043 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
+16:04:40.527 hearing-guard: pid 11022366: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 0
+16:04:40.546 hearing-guard: openMHA connected (pid 9236508)
+16:04:40.551 hearing-guard: openMHA output again after 0 ms of fallback (0 blocks); no block was silent
+16:04:49.322 hearing-guard: no output from openMHA for block 547: playing the input at 0.0 dB, limited to 0.2
+16:04:49.396 hearing-guard: openMHA (pid 9236508) disconnected
+16:04:50.582 hearing-guard: openMHA connected (pid 11866143)
+16:04:50.593 hearing-guard: openMHA output again after 1200 ms of fallback (75 blocks); no block was silent
+16:04:59.152 hearing-guard: no output from openMHA for block 1156: playing the input at 0.0 dB, limited to 0.2
+16:04:59.643 hearing-guard: openMHA (pid 11866143) has not answered for 500 ms: stopping it so SLM starts a new one
+16:04:59.654 hearing-guard: openMHA (pid 11866143) disconnected
+16:05:00.703 hearing-guard: openMHA connected (pid 13021211)
+16:05:00.712 hearing-guard: openMHA output again after 1488 ms of fallback (93 blocks); no block was silent
+16:05:08.216 hearing-guard: no output from openMHA for block 1712: playing the input at 0.0 dB, limited to 0.2
+16:05:08.224 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
+16:05:09.730 hearing-guard: pid 14008341: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 0
+16:05:09.764 hearing-guard: openMHA connected (pid 13021211)
+16:05:09.769 hearing-guard: openMHA output again after 0 ms of fallback (0 blocks); no block was silent
+16:05:18.728 hearing-guard: pid 14880793: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 0
+16:05:18.743 hearing-guard: openMHA connected (pid 13021211)
+16:05:18.746 hearing-guard: openMHA output again after 0 ms of fallback (0 blocks); no block was silent
+16:05:27.214 hearing-guard: no output from openMHA for block 528: playing the input at 0.0 dB, limited to 0.2
+16:05:27.224 hearing-guard: openMHA (pid 13021211) disconnected
+16:05:28.077 hearing-guard: openMHA connected (pid 15740955)
+16:05:28.081 hearing-guard: openMHA output again after 864 ms of fallback (54 blocks); no block was silent
+16:05:28.471 hearing-guard: no output from openMHA for block 604: playing the input at 0.0 dB, limited to 0.2
+16:05:28.482 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
+16:05:36.931 hearing-guard: no output from openMHA for block 1134: playing the input at 0.0 dB, limited to 0.2
+16:05:37.428 hearing-guard: openMHA (pid 15740955) has not answered for 500 ms: stopping it so SLM starts a new one
+16:05:37.449 hearing-guard: openMHA (pid 15740955) disconnected
+16:05:38.594 hearing-guard: openMHA connected (pid 16859164)
+16:05:38.605 hearing-guard: openMHA output again after 1680 ms of fallback (105 blocks); no block was silent
+16:05:47.315 hearing-guard: pid 17846297: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 0
+16:05:47.347 hearing-guard: openMHA connected (pid 16859164)
+16:05:47.351 hearing-guard: openMHA output again after 0 ms of fallback (0 blocks); no block was silent
+16:05:56.426 hearing-guard: pid 18743331: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 0
+16:05:56.443 hearing-guard: openMHA connected (pid 16859164)
+16:05:56.447 hearing-guard: openMHA output again after 0 ms of fallback (0 blocks); no block was silent
+16:06:04.601 hearing-guard: no output from openMHA for block 507: playing the input at 0.0 dB, limited to 0.2
+16:06:04.690 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
+16:06:05.139 hearing-guard: no output from openMHA for block 536: playing the input at 0.0 dB, limited to 0.2
+16:06:05.171 hearing-guard: openMHA (pid 16859164) disconnected
+16:06:06.257 hearing-guard: openMHA connected (pid 19583004)
+16:06:06.263 hearing-guard: openMHA output again after 1120 ms of fallback (70 blocks); no block was silent
+16:06:10.802 hearing-guard: no output from openMHA for block 889: playing the input at 0.0 dB, limited to 0.2
+16:06:10.812 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
+16:06:14.822 hearing-guard: no output from openMHA for block 1140: playing the input at 0.0 dB, limited to 0.2
+16:06:15.327 hearing-guard: openMHA (pid 19583004) has not answered for 500 ms: stopping it so SLM starts a new one
+16:06:15.338 hearing-guard: openMHA (pid 19583004) disconnected
+16:06:16.364 hearing-guard: openMHA connected (pid 20717589)
+16:06:16.372 hearing-guard: openMHA output again after 1552 ms of fallback (97 blocks); no block was silent
+16:06:25.265 hearing-guard: pid 21712925: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 0
+16:06:25.301 hearing-guard: openMHA connected (pid 20717589)
+16:06:25.305 hearing-guard: openMHA output again after 0 ms of fallback (0 blocks); no block was silent
+16:06:34.396 hearing-guard: pid 22585378: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 0
+16:06:34.413 hearing-guard: openMHA connected (pid 20717589)
+16:06:34.418 hearing-guard: openMHA output again after 0 ms of fallback (0 blocks); no block was silent
+16:06:43.053 hearing-guard: no output from openMHA for block 541: playing the input at 0.0 dB, limited to 0.2
+16:06:43.066 hearing-guard: openMHA (pid 20717589) disconnected
+16:06:43.936 hearing-guard: openMHA connected (pid 23441436)
+16:06:43.940 hearing-guard: openMHA output again after 880 ms of fallback (55 blocks); no block was silent
+16:06:52.448 hearing-guard: no output from openMHA for block 1123: playing the input at 0.0 dB, limited to 0.2
+16:06:52.943 hearing-guard: openMHA (pid 23441436) has not answered for 500 ms: stopping it so SLM starts a new one
+16:06:52.965 hearing-guard: openMHA (pid 23441436) disconnected
+16:06:53.757 hearing-guard: openMHA connected (pid 24555541)
+16:06:53.762 hearing-guard: openMHA output again after 1328 ms of fallback (83 blocks); no block was silent
+16:07:02.384 hearing-guard: pid 25456670: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 0
+16:07:02.415 hearing-guard: openMHA connected (pid 24555541)
+16:07:02.419 hearing-guard: openMHA output again after 0 ms of fallback (0 blocks); no block was silent
+16:07:11.261 hearing-guard: pid 26316829: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 0
+16:07:11.274 hearing-guard: openMHA connected (pid 24555541)
+16:07:11.278 hearing-guard: openMHA output again after 0 ms of fallback (0 blocks); no block was silent
+16:07:15.889 hearing-guard: no output from openMHA for block 287: playing the input at 0.0 dB, limited to 0.2
+16:07:15.961 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
+16:07:32.308 hearing-guard: no output from openMHA for block 1306: playing the input at 0.0 dB, limited to 0.2
+16:07:32.325 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
+16:07:40.597 hearing-guard: no output from openMHA for block 1823: playing the input at 0.0 dB, limited to 0.2
+16:07:40.605 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
+16:07:47.305 hearing-guard: no output from openMHA for block 2242: playing the input at 0.0 dB, limited to 0.2
+16:07:47.810 hearing-guard: openMHA (pid 24555541) has not answered for 500 ms: stopping it so SLM starts a new one
+16:07:57.298 hearing-guard: openMHA (pid 24555541) disconnected
+16:07:58.013 hearing-guard: openMHA connected (pid 28119061)
+16:07:58.017 hearing-guard: openMHA output again after 10720 ms of fallback (670 blocks); no block was silent
+16:08:08.447 hearing-guard: no output from openMHA for block 3562: playing the input at 0.0 dB, limited to 0.2
+16:08:08.458 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
+16:08:08.478 hearing-guard: no output from openMHA for block 3564: playing the input at 0.0 dB, limited to 0.2
+16:08:08.489 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
+16:08:34.721 hearing-guard: no output from openMHA for block 5197: playing the input at 0.0 dB, limited to 0.2
+16:08:34.738 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
+16:08:36.562 hearing-guard: no output from openMHA for block 5312: playing the input at 0.0 dB, limited to 0.2
+16:08:36.642 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
+16:08:40.386 hearing-guard: no output from openMHA for block 5546: playing the input at 0.0 dB, limited to 0.2
+16:08:40.871 hearing-guard: openMHA (pid 28119061) has not answered for 500 ms: stopping it so SLM starts a new one
+16:08:50.418 hearing-guard: openMHA (pid 28119061) disconnected
+16:08:51.430 hearing-guard: openMHA connected (pid 29982741)
+16:08:51.437 hearing-guard: openMHA output again after 11040 ms of fallback (690 blocks); no block was silent
+16:08:54.165 hearing-guard: no output from openMHA for block 6406: playing the input at 0.0 dB, limited to 0.2
+16:08:54.241 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
+16:09:33.218 hearing-guard: no output from openMHA for block 8820: playing the input at 0.0 dB, limited to 0.2
+16:09:33.711 hearing-guard: openMHA (pid 29982741) has not answered for 500 ms: stopping it so SLM starts a new one
+16:09:43.213 hearing-guard: openMHA (pid 29982741) disconnected
+16:09:44.068 hearing-guard: openMHA connected (pid 31830037)
+16:09:44.075 hearing-guard: openMHA output again after 10720 ms of fallback (670 blocks); no block was silent

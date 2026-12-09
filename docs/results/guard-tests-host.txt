@@ -1,0 +1,3 @@
+# guard/tests/test_guard_dsp 5000000 - 2026-12-09T15:52Z - host: gcc.exe (MinGW.org GCC-6.3.0-1) 6.3.0, -msse2 -mfpmath=sse (as on x86_64)
+property test: 5001216 random samples (any bit pattern, random ceilings): all finite and within the ceiling, in float and in S16
+5004489 checks, 0 failed

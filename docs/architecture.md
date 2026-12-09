@@ -4,32 +4,48 @@
 
 | Process | Started by | Priority | Role |
 |---|---|---|---|
-| `slm` | `post_startup.sh` → `/data/hearing-up.sh` | 30 (SLM default) | Starts the three components below in dependency order, restarts any that dies |
-| `io-snd` + virtio driver | SLM (via `io-snd-run.sh`) | data threads 25, interrupt thread 50 | QNX sound service; virtio-sound device |
-| `mha` (openMHA) | SLM (via `openmha-run.sh`) | audio thread SCHED_FIFO 50, control 10 | Signal processing; control port on 127.0.0.1:33337, token required |
+| `slm` | `post_startup.sh` → `/data/hearing-up.sh` | 30 (SLM default) | Starts the four components below in order, restarts any that dies |
+| `io-snd` + virtio driver | SLM (via `io-snd-run.sh`) | interrupt thread 60, data threads 56 and 55 | QNX sound service; virtio-sound device |
+| `hearing-guard` | SLM (via `guard-run.sh`) | SCHED_FIFO 53 | Owns the sound device. Plays openMHA's output, or its own fallback; limits every block; watchdog |
+| `mha` (openMHA) | SLM (via `openmha-run.sh`) | audio thread SCHED_FIFO 50, control 10 | Signal processing; gets its audio from the guard by message passing; control port on 127.0.0.1:33337, token required |
 | `mha-resmgr` | SLM | 10 | Registers `/dev/mha`; checks every line against the rules, forwards allowed lines to openMHA; keeps the wearer's settings |
+
+The sound path runs above everything else: io-snd and the driver (55-60), then the guard (53), then
+openMHA's audio thread (50), then all other work. `hearing-up.sh` sets io-snd's priorities in its
+configuration (`intr_thread_prio=60`, `data_thread_prio=56`; driver patch 0002 makes the virtio driver
+honour them). A task that runs away above openMHA's priority therefore starves openMHA, but not the sound.
 
 SLM dependencies ([`target/slm-hearing.xml`](../target/slm-hearing.xml)):
 
 ```
-io-snd ──(session)──► openmha ──(session)──► mha-resmgr
+io-snd ──(session)──► hearing-guard          openmha ──(session)──► mha-resmgr
 ```
 
 `session` means: when the component depended on is restarted, the dependent one is stopped and restarted
 with it.
-- io-snd → openMHA: openMHA's PCM handles died with the old io-snd.
+- io-snd → hearing-guard: the guard's PCM handles died with the old io-snd.
 - openMHA → mha-resmgr: a new openMHA starts from `hearing-live.cfg`; the manager restarts with it and
   replays the wearer's kept settings (below) before `/dev/mha` reappears.
+
+openMHA has no dependency on the guard or on io-snd. It finds the guard by name and reconnects when the
+guard restarts, so a crash of the sound service or of the guard does not restart openMHA, and the
+wearer's settings never leave it. (A plain SLM dependency would also restart openMHA with the guard, so
+there is none.)
 
 ## Audio path
 
 ```
-virtio-snd capture ─► io-snd (no software mixer) ─► libasound ─► MHAIOalsa audio thread (FIFO 50)
+virtio-snd capture ─► io-snd (no software mixer) ─► libasound ─► hearing-guard (FIFO 53)
+        │  input block n (MsgReply)                     ▲  output block n (MsgSendv), due by the deadline
+        ▼                                               │
+   openMHA, MHAIOqnxmsg audio thread (FIFO 50):
    transducers: calib_in ─► mhachain:
        rmslevel:in ─► wavrec:rec_in ─► overlapadd [fftfilterbank (2 bands, 2 kHz) ─► dc ─► combinechannels]
        ─► gain:volume ─► rmslevel:out ─► wavrec:rec_out
    transducers: calib_out (soft clip from 0.1, hard limit 0.2)
-─► libasound ─► io-snd ─► virtio-snd playback
+
+hearing-guard: openMHA's block n if it arrived in time, else the input itself (fallback);
+               either way limited to 0.2 ─► libasound ─► io-snd ─► virtio-snd playback
 ```
 
 48 kHz, 2 channels, 768-frame (16 ms) blocks, S16_LE at the device. `dc` is openMHA's multiband dynamic
@@ -38,9 +54,59 @@ compressor: the gain table gives more gain to soft sounds than to loud ones.
 **Delay.** The processing itself (overlap-add with a 1536-sample window in a 2048-point FFT) delays the
 sound by 21.3 ms at 16 ms blocks. The same chain at 1 ms blocks (96-sample window, 256-point FFT) delays
 it by 2.7 ms ([measured](results/file-tests.md) with an impulse through the chain on QNX). The device path
-adds at least one block on capture and one on playback. Hearing aids aim for under about 10 ms in total;
-under QEMU the block size cannot go below 16 ms without dropouts, so the live chain here is a demonstration
-of the processing and supervision, not of hearing-aid latency. On hardware, 1-2 ms blocks are the target.
+adds at least one block on capture and one on playback; the guard adds none (openMHA's block n goes out
+in period n). Hearing aids aim for under about 10 ms in total; under QEMU the block size cannot go below
+16 ms without dropouts, so the live chain here demonstrates the processing and the supervision, not
+hearing-aid latency. On hardware, 1-2 ms blocks are the target.
+
+## hearing-guard
+
+[`guard/hearing-guard.c`](../guard/hearing-guard.c) is about 400 lines of C. It is the only process that
+opens the sound device. openMHA's IO library [`MHAIOqnxmsg`](../patches/openmha) (openMHA patch 0008)
+opens no device; it exchanges one block per period with the guard over QNX message passing
+([`guard_msg.h`](../guard/guard_msg.h)):
+
+```
+openMHA  MsgSendv(hello)                  → guard replies with input block 0
+openMHA  MsgSendv(output of block n)      → guard replies with input block n+1
+```
+
+For every block the guard:
+1. reads the input block from io-snd;
+2. replies to openMHA (reply-blocked since its last send) with that block;
+3. waits for openMHA's output for it, with `TimerTimeout` on `MsgReceive`, until the deadline: 14 ms after
+   the input arrived, of the 16 ms period;
+4. plays openMHA's block if it came in time, or else the input itself at a fixed gain (the **fallback**);
+5. limits every sample to the ceiling (0.2 full scale; NaN becomes 0) and writes the block to io-snd.
+
+So a late, missing or broken block from openMHA costs that block its processing, never its sound. A
+late answer is dropped and openMHA gets the next input block.
+
+**Watchdog.** If openMHA has held an input block for 500 ms without answering (hung, stopped, or
+starved of CPU), the guard kills it with `SIGKILL`, and SLM starts a new one. The new openMHA loads the
+wearer's kept settings before it processes its first block.
+
+**QNX mechanisms it uses:**
+- Its own channel, `ChannelCreate(_NTO_CHF_FIXED_PRIORITY | _NTO_CHF_UNBLOCK | _NTO_CHF_DISCONNECT)`,
+  published under a name with `dispatch_create_channel` and `name_attach`
+  (`/dev/name/local/hearing-guard`). `_NTO_CHF_FIXED_PRIORITY` keeps a message from openMHA from lowering
+  the guard's thread to openMHA's priority (QNX's default priority inheritance).
+- `_PULSE_CODE_DISCONNECT` tells the guard at once that openMHA is gone; `_PULSE_CODE_UNBLOCK` lets a
+  reply-blocked openMHA that is being killed go.
+- `ConnectClientInfo` gives the client's credentials: only a client with the configured user ID (`-u`,
+  root here) may feed the speaker. A second client is refused while openMHA is connected
+  ([`guard-probe`](../guard/guard-probe.c) checks both on the target).
+
+**Why a separate process.** openMHA is large (a framework, 109 plugins, a configuration language) and
+can be reconfigured over its control port. The guard is small, has no configuration interface after it
+starts, and runs above openMHA. Whatever openMHA does, the guard decides what reaches the speaker: the
+level never passes the ceiling, and the sound never stops while io-snd runs. Its sample processing is
+plain C ([`guard_dsp.h`](../guard/guard_dsp.h)), tested on the host with a property test over arbitrary
+float bit patterns (NaN, infinities, huge values) in CI.
+
+**What the wearer hears during a fallback** is the microphone signal itself, limited, without the
+compression and volume of their program. That is chosen over silence: silence is the failure the wearer
+cannot work around. The fallback gain is fixed at start (`-g`, 0 dB here).
 
 ## Control path and rules
 
@@ -78,17 +144,20 @@ defaults, a custom OCB per open, and `resmgr_msgread` for writes. The rules are 
    - allow prefixes (`-a`). Once one is given, every setting without a limit rule or allow prefix is
      read-only.
 2. If any line is refused, send nothing and fail the write with `EPERM`; `cat /dev/mha` says why.
-3. Otherwise send the **canonical** lines, so what was checked is exactly what openMHA receives. Keep
-   openMHA's replies for the next `read()` on that open.
+3. Otherwise send the **canonical** lines, so what was checked is exactly what openMHA receives. Before
+   each assignment, read openMHA's current value. If openMHA itself rejects a later line (for example a
+   gain table of the wrong size), put the earlier lines back and fail the write with `EINVAL`. A write
+   is applied whole or not at all, and the kept settings change only when it was applied.
+4. Keep openMHA's replies for the next `read()` on that open.
 
-The rules used by the image ([`slm-hearing.xml`](../target/slm-hearing.xml)):
+The rules used by the image ([`mha-rules.args`](../target/mha-rules.args)):
 
 | Rule | Effect |
 |---|---|
 | `-l mha.mhachain.volume.gains:-40:0` | Volume at most 0 dB |
 | `-l mha.mhachain.overlapadd.mhachain.dc.gtdata:-10:30` | Compression gains within -10 … 30 dB (the `hearing` programs) |
 | `-a mha.mhachain.rec_in.record`, `-a mha.mhachain.rec_out.record` | Recording can be switched on and off (not where it writes) |
-| everything else | Read-only: output ceiling, calibration, processing chain, audio device and priority, record paths |
+| everything else | Read-only: output ceiling, calibration, processing chain, audio IO and priority, record paths |
 | `-x cmd=` | Cannot stop or quit openMHA |
 
 ### The control token
@@ -100,45 +169,51 @@ answers only connections whose first line is the token; any other connection get
 A process running as any other user cannot read it, so it reaches openMHA only through `/dev/mha`, where
 the rules apply. `test-hearing.sh` checks this as `qnxuser`:
 - a direct TCP connection is refused;
-- `/dev/mha` works within the rules.
+- `/dev/mha` works within the rules;
+- a connection to the guard is refused.
 
 ### What it does not protect against
 
 Root can do anything: read the token, kill processes, write to the sound device. In this demo image all
 services run as root, so the boundary is between root and every other user. In a product each service
-would run as its own user, with QNX `procmgr` abilities limited to what it needs. The rules guard the
-settings; they do not make the output safe on their own. The output ceiling (`calib_out`) is what limits
-the level, and the rules keep anyone without root from changing it.
+would run as its own user, with QNX `procmgr` abilities limited to what it needs (the guard would then
+accept only openMHA's user). The level is limited twice: by openMHA's `calib_out` stage, which the rules
+keep anyone without root from changing, and by the guard, which no control path reaches.
 
 ### Tests
 
-- **Host:** [`mha-resmgr/tests`](../mha-resmgr/tests).
-  - A table of 60+ lines, including every bypass above.
-  - A differential property test over millions of random lines. For every line the policy accepts, an
-    independent model of openMHA's parser must resolve the original and the canonical line to the same
-    variable. That variable must be allowed, and its numbers in range.
-  - A libFuzzer target.
-
-  All run in CI (`.github/workflows/ci.yml`) under AddressSanitizer and UBSan.
+- **Host**, all in CI (`.github/workflows/ci.yml`) under AddressSanitizer and UBSan:
+  - [`mha-resmgr/tests`](../mha-resmgr/tests): a table of 61 cases, including every bypass above; a
+    differential property test over millions of random lines, in which, for every line the policy
+    accepts, an independent model of openMHA's parser must resolve the original and the canonical line
+    to the same variable, which must be allowed and in range; a libFuzzer target.
+  - [`guard/tests`](../guard/tests): the guard's output stage. For millions of samples of any bit
+    pattern and random ceilings, every output sample is finite and within the ceiling, in float and in
+    S16.
 - **Target:** [`target/test-hearing.sh`](../target/test-hearing.sh) runs the same attacks against the live
-  chain on QNX.
+  chain on QNX, and every fault below.
 
 ### Kept settings
 
 `mha-resmgr -s /data/hearing-user.state` saves the last accepted value of every limit-rule variable (the
 wearer's volume and program). It writes a temporary file, calls `fsync`, then renames it over the state
 file. When the manager starts, it replays each saved line through the same rules before registering
-`/dev/mha`. So:
+`/dev/mha`, and `openmha-run.sh` loads the same lines (checked by `mha-resmgr -C`) before openMHA
+starts. So:
 - after any crash, the wearer gets their own settings back, not the defaults;
 - an edited state file cannot carry an out-of-range value (`test-hearing.sh` checks both).
 
 ## Failure handling
 
-| Fault | Detected by | Recovery |
-|---|---|---|
-| openMHA crashes | SLM (child exit) | Restart (back-off 1 s) from `hearing-live.cfg`; mha-resmgr restarts with it and replays the kept settings |
-| io-snd crashes | `io-snd-run.sh` sees `/dev/snd/pcmC0D1c` disappear and exits | SLM restarts io-snd, then openMHA, then mha-resmgr (session dependencies) |
-| mha-resmgr crashes | SLM | Restart; audio is unaffected |
-| Device stops answering | MHAIOalsa `wait_ready` (1 s bound) | Devices restarted inside openMHA; `device_errors` and `alsa_start_counter` count it |
-| Underrun or overrun | `-EPIPE` | Devices restarted; `out_xruns` and `in_xruns` count it |
-| A component keeps crashing | SLM | Restarted up to 10 times a minute (`slm -R 10/min`), then left stopped |
+| Fault | Detected by | What the wearer hears | Recovery |
+|---|---|---|---|
+| openMHA crashes | the guard (disconnect pulse, or the deadline) | the fallback in that same block; no gap | SLM restarts openMHA (back-off 0) with the kept settings; mha-resmgr restarts with it |
+| openMHA hangs or is starved of CPU | the guard (deadline, then 500 ms watchdog) | the fallback; no gap | the guard kills it, SLM restarts it (once it can run) |
+| openMHA sends a late or broken block | the guard (deadline; NaN, size) | that block from the fallback; every sample limited | none needed |
+| the guard crashes | SLM | a short gap (0.17-0.26 s measured) | SLM restarts the guard; openMHA reconnects by itself |
+| io-snd crashes | `io-snd-run.sh` sees `/dev/snd/pcmC0D1c` disappear and exits | a gap until io-snd is back (about 1.5 s measured) | SLM restarts io-snd, then the guard (session); openMHA reconnects by itself |
+| mha-resmgr crashes | SLM | nothing | restart; audio is unaffected |
+| A component keeps crashing | SLM | — | restarted up to 10 times a minute (`slm -R 10/min`), then left stopped |
+
+The measured figures are in [`results/recovery-time-qnx.txt`](results/recovery-time-qnx.txt) and
+[`results/load-test-qnx.txt`](results/load-test-qnx.txt).
