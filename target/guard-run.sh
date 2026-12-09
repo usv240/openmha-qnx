@@ -12,7 +12,7 @@
 # that user's, also when an earlier guard (or a test) left them behind as root.
 export LD_LIBRARY_PATH=/data/snd/lib:/data/snd/dll:$LD_LIBRARY_PATH
 [ -f /tmp/guard-test.env ] && . /tmp/guard-test.env
-for f in /tmp/hearing-guard.status /tmp/hearing-guard.status.tmp /tmp/hearing-guard.log /tmp/guard-levels.txt; do
+for f in /tmp/hearing-guard.status /tmp/hearing-guard.status.tmp /tmp/hearing-guard.log /tmp/guard-levels.txt /tmp/guard-out.bin; do
     [ -e $f ] && chown 1501:1501 $f
 done
 exec /data/hearing-guard -c 0.2 -g 0 -k -20:3 -d 14 -w 500 -u 1500 -U 1501 -p 53 \

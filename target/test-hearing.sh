@@ -4,7 +4,7 @@
 #   read-only (output ceiling, calibration, io, plugin structure, record paths), quit refused; ?read, ?save,
 #   ?addsubst, $-expansion and other spellings that openMHA's parser would turn into a locked setting are
 #   refused; openMHA's TCP port refuses other users' connections (control token), /dev/mha serves them.
-# Part 2, recovery: kill mha-resmgr, then openMHA, then io-snd; check that SLM restores each one, that
+# Part 2, recovery: kill mha-resmgr, then openMHA A, B and both (hot standby), then io-snd; check that SLM restores each one, that
 #   audio flows again and that the wearer's settings come back (mha-resmgr -s state file).
 # Part 3, the state file cannot carry an out-of-range value; the hearing command works through the rules. Prints PASS/FAIL lines and a summary.
 pass=0; fail=0
@@ -97,10 +97,47 @@ waitfor /dev/mha 10 2>/dev/null; r1=$(pids mha-resmgr)
 send "$V=[6 6]" && bad "restarted manager accepted +6 dB" || ok "restarted manager enforces the same rules"
 [ "$(value $V)" = "[-20 -20]" ] && ok "openMHA kept the volume across the manager restart" || bad "volume $(value $V)"
 
-m0=$(pids mha); r0=$(pids mha-resmgr); fb0=$(gs fallback); a=$(played); slay -s KILL mha
+echo "-- hot standby: two openMHAs process every block"
+[ "$(gs openmha_connected)" = 2 ] && [ -n "$(pids mha-b)" ] \
+    && ok "openMHA A (pid $(pids mha)) and B (pid $(pids mha-b)) are both the guard's clients" \
+    || bad "clients connected $(gs openmha_connected), mha-b $(pids mha-b)"
+c0=$(gs compared_blocks); sleep 2
+[ "$(gs compared_blocks)" -gt "$c0" ] && [ "$(gs mismatch_episodes)" = 0 ] && [ "$(gs matching_blocks)" -gt 0 ] \
+    && ok "their outputs match sample for sample ($(gs matching_blocks) of $(gs compared_blocks) blocks compared)" \
+    || bad "outputs: compared $(gs compared_blocks), matching $(gs matching_blocks), mismatches $(gs mismatch_episodes)"
+send "$V=[-14 -14]"
+[ "$(/data/mhatalk "$(cat $TOK)" "$V?val" 2>/dev/null | grep -v '^(MHA' | head -1)" = "[-14 -14]" ] \
+    && [ "$(/data/mhatalk -P 33338 "$(cat $TOK)" "$V?val" 2>/dev/null | grep -v '^(MHA' | head -1)" = "[-14 -14]" ] \
+    && ok "a /dev/mha write reaches both openMHAs" || bad "volume on A and B after a write differs"
+send "$V=[-20 -20]"; sleep 1
+for who in mha mha-b; do
+    m0=$(pids $who); r0=$(pids mha-resmgr); fb0=$(gs fallback); cv0=$(gs covered_by_standby); a=$(played)
+    slay -s KILL $who; sleep 0.5; [ -e /dev/mha ] && up=yes || up=no; sleep 2.5; b=$(played)
+    # The other openMHA takes over in the same block. With only one left during the restart, a block it
+    # answers late (under QEMU, about one in a hundred) has no standby, so allow up to 3 (48 ms).
+    nf=$(( $(gs fallback) - fb0 ))
+    [ "$nf" -le 3 ] && [ "$b" -gt "$a" ] \
+        && ok "kill -9 of $who: the other openMHA took over in the same block ($nf blocks from the fallback during the restart, not seconds)" \
+        || bad "kill -9 of $who: $nf fallback blocks, bytes $a -> $b"
+    [ $up = yes ] && [ "$(pids mha-resmgr)" = "$r0" ] && ok "/dev/mha stayed up while $who restarted" \
+        || bad "/dev/mha up=$up, mha-resmgr $r0 -> $(pids mha-resmgr)"
+    i=0; while [ "$(gs openmha_connected)" != 2 ] && [ $i -lt 100 ]; do sleep 0.1; i=$((i+1)); done
+    [ -n "$(pids $who)" ] && [ "$(pids $who)" != "$m0" ] && [ "$(gs openmha_connected)" = 2 ] \
+        && ok "SLM restarted $who (pid $m0 -> $(pids $who)) and it is the standby again" \
+        || bad "$who not back: $m0 -> $(pids $who), connected $(gs openmha_connected)"
+done
+sleep 1; mm0=$(gs mismatch_episodes); c0=$(gs compared_blocks); sleep 2
+[ "$(gs compared_blocks)" -gt "$c0" ] && [ "$(gs mismatch_episodes)" = "$mm0" ] \
+    && ok "the restarted openMHAs match the running one again (in $(gs last_match_ms) ms)" \
+    || bad "after restarts: compared $c0 -> $(gs compared_blocks), mismatches $mm0 -> $(gs mismatch_episodes)"
+[ "$(value $V)" = "[-20 -20]" ] && [ "$(/data/mhatalk -P 33338 "$(cat $TOK)" "$V?val" 2>/dev/null | grep -v '^(MHA' | head -1)" = "[-20 -20]" ] \
+    && ok "both restarted openMHAs have the wearer's volume" || bad "volume after the restarts: A $(value $V)"
+
+echo "-- both openMHAs down: the guard's own fallback"
+m0=$(pids mha); r0=$(pids mha-resmgr); fb0=$(gs fallback); a=$(played); slay -s KILL mha mha-b
 sleep 0.5; b=$(played); sleep 0.5; c=$(played)
 [ -n "$a" ] && [ "$b" -gt "$a" ] && [ "$c" -gt "$b" ] \
-    && ok "sound kept playing while openMHA was down ($a -> $b -> $c bytes): the guard's fallback" \
+    && ok "sound kept playing while both openMHAs were down ($a -> $b -> $c bytes): the guard's fallback" \
     || bad "sound stopped when openMHA died ($a $b $c)"
 # Ask the new openMHA directly (root, with the token) as soon as it answers: it must already have the
 # wearer's volume, before mha-resmgr is back (openmha-run.sh loads the kept settings before cmd=start).
@@ -114,7 +151,7 @@ done
 waitfor /dev/mha 15 >/dev/null 2>&1; sleep 1
 m1=$(pids mha); r1=$(pids mha-resmgr)
 [ -n "$m1" ] && [ "$m1" != "$m0" ] && ok "SLM restarted openMHA (pid $m0 -> $m1)" || bad "openMHA not restarted ($m0 -> $m1)"
-[ -n "$r1" ] && [ "$r1" != "$r0" ] && ok "SLM restarted mha-resmgr with it (session dependency)" || bad "mha-resmgr not restarted ($r0 -> $r1)"
+[ -n "$r1" ] && [ "$r1" = "$r0" ] && ok "/dev/mha stayed up: mha-resmgr was not restarted, it reconnected to the new openMHAs" || bad "mha-resmgr restarted ($r0 -> $r1)"
 flowing && ok "audio flowing after the openMHA restart" || bad "no audio after the openMHA restart"
 processing && [ "$(gs fallback)" -gt "$fb0" ] \
     && ok "the guard played $(( ($(gs fallback) - fb0) * 16 )) ms unprocessed, then openMHA's output again" \
@@ -126,8 +163,9 @@ i0=$(pids io-snd); g0=$(pids hearing-guard); m0=$(pids mha); slay -s ABRT io-snd
 i1=$(pids io-snd); g1=$(pids hearing-guard); m1=$(pids mha)
 [ -n "$i1" ] && [ "$i1" != "$i0" ] && ok "SLM restarted io-snd after SIGABRT (pid $i0 -> $i1)" || bad "io-snd not restarted ($i0 -> $i1)"
 [ -n "$g1" ] && [ "$g1" != "$g0" ] && ok "SLM restarted hearing-guard with it (session dependency)" || bad "guard not restarted ($g0 -> $g1)"
-[ -n "$m1" ] && [ "$m1" = "$m0" ] && [ "$(gs client_pid)" = "$m1" ] \
-    && ok "openMHA kept running and reconnected to the new guard (pid $m1)" || bad "openMHA $m0 -> $m1, guard client $(gs client_pid)"
+i=0; while [ "$(gs openmha_connected)" != 2 ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done
+[ -n "$m1" ] && [ "$m1" = "$m0" ] && [ "$(gs openmha_connected)" = 2 ] \
+    && ok "openMHA A (pid $m1) and B kept running and reconnected to the new guard" || bad "openMHA $m0 -> $m1, guard client $(gs client_pid)"
 flowing && ok "audio flowing after the io-snd restart" || bad "no audio after the io-snd restart"
 [ "$(value $V)" = "[-20 -20]" ] && ok "wearer's volume restored after the io-snd crash" || bad "volume after io-snd crash $(value $V)"
 send "$V=[6 6]" && bad "+6 dB accepted after recovery" || ok "rules still enforced after recovery"
@@ -139,16 +177,17 @@ wp=$(pidin -p hearing-guard -F '%b %p' 2>/dev/null | awk '$1 == 2 { print $2 }')
 [ "$wp" = "10r" ] && ok "its log and status writer runs at 10: no file I/O at the audio thread's priority" || bad "writer priority $wp"
 [ "$(gs fallback_compression)" = "-20:3.0" ] && ok "the guard compresses its fallback (above -20 dB, ratio 3), so a fault keeps loud sounds down" || bad "fallback compression $(gs fallback_compression)"
 [ "$(gs ceiling)" = "0.2" ] && ok "the guard limits every block to 0.2 full scale itself, whatever openMHA sends" || bad "guard ceiling $(gs ceiling)"
-processing && [ "$(gs client_pid)" = "$(pids mha)" ] \
-    && ok "openMHA (pid $(pids mha)) is the guard's client, and its output is playing" || bad "guard mode $(gs mode) client $(gs client_pid)"
+processing && { [ "$(gs client_pid)" = "$(pids mha)" ] || [ "$(gs client_pid)" = "$(pids mha-b)" ]; } \
+    && ok "openMHA (pid $(gs client_pid)) is the guard's active client, and its output is playing" || bad "guard mode $(gs mode) client $(gs client_pid)"
 [ "$(pidin -p mha -F '%U' 2>/dev/null | tail -1 | tr -d ' ')" = 1500 ] \
     && ok "openMHA runs as its own user (1500), not root" || bad "openMHA uid $(pidin -p mha -F '%U' | tail -1)"
 $U /data/guard-probe 2>&1 | grep -q "Operation not permitted" \
     && ok "qnxuser cannot even connect to the guard (only openMHA's user may)" || bad "qnxuser: $($U /data/guard-probe 2>&1)"
 /data/guard-probe 2>&1 | grep -q "Operation not permitted" \
     && ok "root cannot connect to the guard either" || bad "root: $(/data/guard-probe 2>&1)"
-on -u 1500:1500 /data/guard-probe 2>&1 | grep -q "busy" && ok "a second client of openMHA's user is refused while openMHA is connected" \
+on -u 1500:1500 /data/guard-probe 2>&1 | grep -q "busy" && ok "a third client of openMHA's user is refused while A and B are connected" \
     || bad "second client: $(on -u 1500:1500 /data/guard-probe 2>&1)"
+[ "$(pidin -p mha-b -F '%U' 2>/dev/null | tail -1 | tr -d ' ')" = 1500 ] && ok "openMHA B runs as the same user (1500)" || bad "mha-b uid $(pidin -p mha-b -F '%U' | tail -1)"
 [ "$(pidin -p mha-resmgr -F '%U' 2>/dev/null | tail -1 | tr -d ' ')" = 1502 ] \
     && ok "mha-resmgr runs as its own user (1502) once /dev/mha is registered" || bad "mha-resmgr uid $(pidin -p mha-resmgr -F '%U' | tail -1)"
 b0=$(gs blocks); a=$(played)
@@ -182,8 +221,8 @@ on $(ST mha_t) -u 1500:1500 /bin/sh -c "kill -STOP $gpid" 2>/dev/null && { kill 
 # (target/secpol/hearing.policy) refuses openMHA's type what openMHA does not need, whatever its user.
 if [ -e /proc/boot/secpol.bin ]; then
     ty() { pidin -p "$1" -F '%_' 2>/dev/null | tail -1 | tr -d ' '; }
-    t="slm=$(ty slm) io-snd=$(ty io-snd) guard=$(ty hearing-guard) mha=$(ty mha) mha-resmgr=$(ty mha-resmgr)"
-    [ "$t" = "slm=slm_t io-snd=io_snd_t__run guard=hearing_guard_t mha=mha_t mha-resmgr=mha_resmgr_t" ] \
+    t="slm=$(ty slm) io-snd=$(ty io-snd) guard=$(ty hearing-guard) mha=$(ty mha) mha-b=$(ty mha-b) mha-resmgr=$(ty mha-resmgr)"
+    [ "$t" = "slm=slm_t io-snd=io_snd_t__run guard=hearing_guard_t mha=mha_t mha-b=mha_t mha-resmgr=mha_resmgr_t" ] \
         && ok "security policy: each service runs as its own type ($t)" || bad "security types: $t"
     on -T mha_t /bin/sh -c 'exit 0' 2>/dev/null; e=$?
     : < /dev/snd/pcmC0D0p 2>/dev/null; r=$?
@@ -201,15 +240,17 @@ m0=$(pids mha); k0=$(gs watchdog_kills); s0=$(gs starved_waits); sh /data/hog.sh
     && ok "openMHA starved by priority-51 load for 3 s: the guard saw it was starved, not hung, and left it running" \
     || bad "starved: mha $m0 -> $(pids mha), kills $k0 -> $(gs watchdog_kills), starved $s0 -> $(gs starved_waits)"
 waitfor /dev/mha 15 >/dev/null 2>&1; sleep 1
-m0=$(pids mha); k0=$(gs watchdog_kills); a=$(played); slay -s STOP mha; sleep 1; b=$(played)
+m0=$(pids mha); k0=$(gs watchdog_kills); fb0=$(gs fallback); a=$(played); slay -s STOP mha; sleep 1; b=$(played)
 i=0; while [ "$(pids mha)" = "$m0" ] && [ $i -lt 30 ]; do sleep 0.1; i=$((i+1)); done
 [ "$(gs watchdog_kills)" -gt "$k0" ] && [ "$(pids mha)" != "$m0" ] \
     && ok "hung openMHA (SIGSTOP) stopped by the guard's watchdog, and SLM started a new one" || bad "hang: kills $k0 -> $(gs watchdog_kills), mha $m0 -> $(pids mha)"
 [ -n "$a" ] && [ "$b" -gt "$a" ] && ok "sound kept playing while openMHA was hung ($a -> $b bytes)" || bad "sound stopped during the hang ($a $b)"
+nf=$(( $(gs fallback) - fb0 )); [ "$nf" -le 3 ] && ok "openMHA B covered the hang in the same block ($nf blocks from the fallback during it, not seconds)" || bad "hang: $nf fallback blocks"
 waitfor /dev/mha 15 >/dev/null 2>&1; sleep 1
 m0=$(pids mha); g0=$(pids hearing-guard); slay -s KILL hearing-guard; sleep 3
-[ "$(pids mha)" = "$m0" ] && [ "$(pids hearing-guard)" != "$g0" ] && [ "$(gs client_pid)" = "$m0" ] && processing \
-    && ok "after a guard crash, SLM restarted it and the same openMHA reconnected" || bad "guard crash: mha $m0 -> $(pids mha), guard $g0 -> $(pids hearing-guard), client $(gs client_pid), mode $(gs mode)"
+i=0; while [ "$(gs openmha_connected)" != 2 ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done
+[ "$(pids mha)" = "$m0" ] && [ "$(pids hearing-guard)" != "$g0" ] && [ "$(gs openmha_connected)" = 2 ] && processing \
+    && ok "after a guard crash, SLM restarted it and the same two openMHAs reconnected" || bad "guard crash: mha $m0 -> $(pids mha), guard $g0 -> $(pids hearing-guard), client $(gs client_pid), mode $(gs mode)"
 [ "$(value $V)" = "[-20 -20]" ] && ok "volume untouched by the guard crash" || bad "volume after guard crash $(value $V)"
 
 echo "-- kept settings cannot smuggle a value past the rules"

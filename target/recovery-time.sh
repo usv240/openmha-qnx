@@ -13,8 +13,11 @@
 #              the error of this method (the counter is read by a separate program, ~0.15 s each).
 #   fallback   how long hearing-guard played the input itself (unprocessed, limited) before openMHA's
 #              output was back. Counted by the guard in 16 ms blocks, so exact to one block.
+#   standby    blocks the active openMHA missed and the hot standby's output was played instead, and
+#              when both openMHAs were serving the guard again.
 #   openMHA    whether openMHA had to restart (it reconnects to a restarted guard instead).
-#   /dev/mha   when the control path is back, if it went away (only an openMHA restart takes it away).
+#   /dev/mha   when the control path is back, if it went away (the manager reconnects by itself now, so
+#              it should stay up).
 #   silent     (-t) blocks the guard played silent although its input was not (guard_dsp.h: output more
 #              than 40 dB below the input). A gap in the device (guard or io-snd restart) is not a block:
 #              it shows as missing audio, and as missing time in the level record.
@@ -30,12 +33,13 @@ stamp() { a=$(now); b=$(played); c=$(now); echo "$a $c $b" | awk '{printf "%.4f 
 missing() { echo "$1 $2" | awk -v r=$RATE '{printf "%.0f", (($3 - $1) * r - ($4 - $2)) / r * 1000}'; }
 since() { echo "$1 $(now)" | awk '{printf "%.1f", $2 - $1}'; }
 
-measure() { # $1 = label, $2 = signal, $3 = process name
+measure() { # $1 = label, $2 = signal, $3 = process name(s)
     waitfor /dev/mha 30 >/dev/null 2>&1; sleep 4
-    m0=$(pid mha); g0=$(pid hearing-guard); fb0=$(gs fallback); k0=$(gs watchdog_kills); last=$(played)
-    sl0=$(gs silent_blocks)
+    i=0; while [ "$(gs openmha_connected)" != 2 ] && [ $i -lt 100 ]; do sleep 0.1; i=$((i+1)); done
+    m0=$(pid mha); mb0=$(pid mha-b); g0=$(pid hearing-guard); fb0=$(gs fallback); k0=$(gs watchdog_kills); last=$(played)
+    sl0=$(gs silent_blocks); cv0=$(gs covered_by_standby)
     s0=$(stamp); t0=$(now); echo "$t0 $1" >> /tmp/guard-faults.txt; slay -s $2 $3 >/dev/null
-    stopped=""; ta=""; tp=""; td=""; gone=""
+    stopped=""; ta=""; tp=""; td=""; gone=""; down=""; tr=""
     while :; do
         el=$(since $t0)
         [ "${el%.*}" -ge 60 ] && { echo "$1: not recovered after 60 s"; return; }
@@ -48,13 +52,19 @@ measure() { # $1 = label, $2 = signal, $3 = process name
         [ -n "$b" ] && last=$b
         [ -e /dev/mha ] || gone=1
         [ -z "$td" ] && [ -n "$gone" ] && [ -e /dev/mha ] && td=$el
-        g=$(pid hearing-guard)
+        g=$(pid hearing-guard); c=$(gs openmha_connected)
         if [ -z "$tp" ] && [ "$(gs mode)" = processing ]; then
-            # openMHA's output is playing again: through a new guard, or after a fallback of this one
+            # openMHA's output is playing again: through a new guard, or after a fallback of this one;
+            # or it never stopped (the standby covered) and the failed openMHA has been replaced
             if [ -n "$g" ] && [ "$g" != "$g0" ]; then tp=$el
-            elif [ "$(gs fallback)" -gt "$fb0" ]; then tp=$el; fi
+            elif [ "$(gs fallback)" -gt "$fb0" ]; then tp=$el
+            elif [ "$(pid mha)" != "$m0" ] || [ "$(pid mha-b)" != "$mb0" ]; then tp=0.0; fi
         fi
-        [ -n "$tp" ] && { [ -z "$gone" ] || [ -n "$td" ]; } && { [ -z "$stopped" ] || [ -n "$ta" ]; } && break
+        # Redundancy: both openMHAs serving the guard again after one (or the guard) went away
+        [ "$c" != 2 ] && down=1
+        [ -z "$tr" ] && [ -n "$down" ] && [ "$c" = 2 ] && tr=$el
+        [ -n "$tp" ] && { [ -z "$down" ] || [ -n "$tr" ]; } && { [ -z "$gone" ] || [ -n "$td" ]; } \
+            && { [ -z "$stopped" ] || [ -n "$ta" ]; } && break
         sleep 0.1
     done
     sleep 3; s1=$(stamp)
@@ -68,9 +78,13 @@ measure() { # $1 = label, $2 = signal, $3 = process name
     [ "$(pid hearing-guard)" = "$g0" ] && fb=$(( $(gs fallback) - fb0 )) || fb=$(gs fallback)
     [ "$(pid hearing-guard)" = "$g0" ] && sl=$(( $(gs silent_blocks) - sl0 )) || sl=$(gs silent_blocks)
     [ -n "$TEST" ] && sl="; silent blocks $sl" || sl=""
-    [ "$(pid mha)" = "$m0" ] && m="openMHA kept running" || m="openMHA restarted, /dev/mha back after ${td} s"
+    [ "$(pid hearing-guard)" = "$g0" ] && cv=$(( $(gs covered_by_standby) - cv0 )) || cv=0
+    if [ "$(pid mha)" = "$m0" ] && [ "$(pid mha-b)" = "$mb0" ]; then m="openMHA kept running"
+    else m="openMHA restarted"; fi
+    [ -n "$gone" ] && m="$m, /dev/mha back after ${td} s" || m="$m, /dev/mha stayed up"
+    [ -n "$tr" ] && m="$m; both openMHAs serving again after ${tr} s"
     w=""; [ "$(gs watchdog_kills)" != "$k0" ] && [ "$(pid hearing-guard)" = "$g0" ] && w=", stopped by the guard's watchdog"
-    echo "$1: $s; unprocessed (fallback) $(( fb * 16 )) ms, openMHA output at ${tp} s; $m$w$sl"
+    echo "$1: $s; unprocessed (fallback) $(( fb * 16 )) ms, standby covered $cv block(s), openMHA output at ${tp} s; $m$w$sl"
 }
 
 TEST=""; [ "$1" = -t ] && { TEST=1; shift; }
@@ -87,8 +101,10 @@ a=$(played); slay -s KILL mha-resmgr >/dev/null; sleep 1; b=$(played); sleep 1; 
 [ "$b" -gt "$a" ] && [ "$c" -gt "$b" ] && echo "kill -9 mha-resmgr: sound never stopped ($a -> $b -> $c bytes)" \
     || echo "kill -9 mha-resmgr: audio stopped ($a $b $c)"
 for r in $(seq 1 ${1:-3}); do
-    measure "kill -9 openMHA" KILL mha
-    measure "SIGSTOP openMHA (hang)" STOP mha
+    measure "kill -9 openMHA A" KILL mha
+    measure "SIGSTOP openMHA A (hang)" STOP mha
+    measure "kill -9 openMHA B" KILL mha-b
+    measure "kill -9 both openMHAs" KILL "mha mha-b"
     measure "kill -9 hearing-guard" KILL hearing-guard
     measure "SIGABRT io-snd" ABRT io-snd
 done

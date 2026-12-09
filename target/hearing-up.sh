@@ -8,6 +8,8 @@ slay -f slm mha-resmgr mha hearing-guard io-snd 2>/dev/null; sleep 1
 
 # First boot of a fresh image: unpack openMHA (mha, libopenmha, plugins).
 [ -x /data/openmha/bin/mha ] || (cd /data && tar xf /data/openmha-qnx.tar)
+# openMHA B, the hot standby, is the same binary under its own name, so tools can tell the two apart.
+ln -f /data/openmha/bin/mha /data/openmha/bin/mha-b 2>/dev/null || cp /data/openmha/bin/mha /data/openmha/bin/mha-b
 
 # Sound stack staging (same as snd-start.sh, without starting io-snd).
 mkdir -p $S && cd $S && tar xf /data/qnx-snd.tar && cp vsnd/sndrv-ctrl-virtio_snd.so dll/ && ln -sf /proc/boot/libpci.so.3.0 lib/libpci.so

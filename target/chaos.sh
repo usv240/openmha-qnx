@@ -4,8 +4,9 @@
 # [seed]. Needs the chain from hearing-up.sh.
 #
 # Every 2-5 s (random) one of these, chosen at random:
-#   kill -9 openMHA | SIGSTOP openMHA (a hang: the guard's watchdog stops it) | two CPU hogs at priority 51
-#   for 2 s (openMHA starved) | kill -9 mha-resmgr | kill -9 hearing-guard
+#   kill -9 openMHA A or B | SIGSTOP openMHA A or B (a hang: the guard's watchdog stops it) | two CPU hogs
+#   at priority 51 for 2 s (both openMHAs starved) | kill -9 mha-resmgr | kill -9 hearing-guard |
+#   kill -9 of both openMHAs at once
 # Faults land wherever they land: during a restart, during another fault's recovery.
 # The guard records every block it plays (-r /tmp/guard-levels.txt). At the end:
 #   silent blocks   blocks played more than 40 dB below a non-silent input (guard_dsp.h)
@@ -27,12 +28,14 @@ start=$(date +%s); n=0
 while [ $(( $(date +%s) - start )) -lt $secs ]; do
     sleep $(( 2 + RANDOM % 4 ))
     t=$(date +%s.%N)
-    case $(( RANDOM % 5 )) in
-    0) f="kill -9 openMHA";        slay -s KILL mha >/dev/null 2>&1 ;;
-    1) f="SIGSTOP openMHA";        slay -s STOP mha >/dev/null 2>&1 ;;
+    [ $(( RANDOM % 2 )) = 0 ] && w=mha || w=mha-b   # openMHA A or B
+    case $(( RANDOM % 6 )) in
+    0) f="kill -9 openMHA $w";     slay -s KILL $w >/dev/null 2>&1 ;;
+    1) f="SIGSTOP openMHA $w";     slay -s STOP $w >/dev/null 2>&1 ;;
     2) f="starve openMHA 2 s";     sh /data/hog.sh 2 51 2 >/dev/null 2>&1 & ;;
     3) f="kill -9 mha-resmgr";     slay -s KILL mha-resmgr >/dev/null 2>&1 ;;
     4) f="kill -9 hearing-guard";  slay -s KILL hearing-guard >/dev/null 2>&1 ;;
+    5) f="kill -9 both openMHAs";  slay -s KILL mha mha-b >/dev/null 2>&1 ;;
     esac
     n=$((n + 1)); echo "$t $f" >> /tmp/guard-faults.txt; echo "fault $n: $f"
 done

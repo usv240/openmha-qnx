@@ -70,6 +70,11 @@ status() {
     echo "  ceiling   $ceil full scale (locked), limiting ${clip:-0} of the time"
     if [ -r $GS ]; then
         echo "  audio     $(gs blocks) blocks of 16 ms played: $(gs processed) by openMHA, $(gs fallback) by the guard's fallback"
+        a=$(gs client_pid); b=$(gs standby_pid)
+        [ "$a" = "$(pid_of mha)" ] && an=A || an=B; [ "$an" = A ] && bn=B || bn=A
+        echo "  openMHA   $(gs openmha_connected) of 2 running: $an (pid $a) is played, $bn (pid ${b:-none}) is the hot standby;"
+        echo "            the standby took over $(gs covered_by_standby) blocks the other missed; outputs matched in" \
+             "$(gs matching_blocks) of $(gs compared_blocks) blocks compared"
         echo "  guard     now $(gs mode); output limited to $(gs ceiling) here too; longest fallback $(gs longest_fallback_ms) ms;"
         echo "            $(gs watchdog_kills) hung openMHA stopped by the watchdog, $(gs starved_waits) waits for a starved one;"
         echo "            $(gs clamped_samples) samples limited"
@@ -78,7 +83,7 @@ status() {
     else
         echo "  guard     not running (no $GS)"
     fi
-    echo "  processes io-snd $(pid_of io-snd), guard $(pid_of hearing-guard), openMHA $(pid_of mha), /dev/mha $(pid_of mha-resmgr), supervisor slm $(pid_of slm)"
+    echo "  processes io-snd $(pid_of io-snd), guard $(pid_of hearing-guard), openMHA A $(pid_of mha), B $(pid_of mha-b), /dev/mha $(pid_of mha-resmgr), supervisor slm $(pid_of slm)"
 }
 
 case ${1:-status} in

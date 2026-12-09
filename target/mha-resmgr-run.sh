@@ -5,6 +5,8 @@
 #   -a prefix        may be changed; everything else is read-only
 #   -x prefix        refused in any case
 #   -t               openMHA's control token (hearing-up.sh), -s the wearer's kept settings
+#   -P 33337 -P 33338  openMHA A and its hot standby B: every accepted write goes to both, and an openMHA
+#                    the manager reconnects to (after a restart) gets the kept settings first
 #   -U 1502          the manager's own user once /dev/mha is registered (it owns /data/var/hearing)
-exec /data/mha-resmgr -m 0666 -t /data/var/run/hearing/control.token -s /data/var/hearing/user.state -U 1502 \
+exec /data/mha-resmgr -P 33337 -P 33338 -m 0666 -t /data/var/run/hearing/control.token -s /data/var/hearing/user.state -U 1502 \
     $(cat /data/mha-rules.args)
