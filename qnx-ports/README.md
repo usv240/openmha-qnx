@@ -1,5 +1,7 @@
 # Build files for qnx-ports
 
+Offered upstream as [qnx-ports/build-files #367](https://github.com/qnx-ports/build-files/pull/367).
+
 [`openMHA/`](openMHA) is a port of openMHA in the format of
 [qnx-ports/build-files](https://github.com/qnx-ports/build-files): it goes in `ports/openMHA`, and
 [`openMHA.yml`](openMHA.yml) in `.github/workflows/`. It builds openMHA with QNX's recursive makefiles

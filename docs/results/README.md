@@ -4,22 +4,31 @@ Except where a file says otherwise, every file here was produced by
 [`host/collect-results.sh`](../../host/collect-results.sh) on the image from a from-scratch
 `scripts/build-all.sh` of a fresh clone, booted with `host/run-qemu.ps1 -Audio silent`: QEMU 11.1, TCG,
 Windows 11 host, QNX 8.0. Each file starts with the command, the time and `uname -a` of the target.
+Files marked *earlier run* are kept for comparison and are not the README's current numbers.
 
 | File | What it is | README claim |
 |---|---|---|
-| [`build-summary.txt`](build-summary.txt) | openMHA version, patches, compiler, plugin count, build time | 110 plugins, 8 patches, built from scratch |
+| [`build-summary.txt`](build-summary.txt) | openMHA version, patches, compiler, plugin count | 110 plugins, 9 patches, built from scratch |
 | [`unit-test-dirs.txt`](unit-test-dirs.txt) | Unit-test directories built, and those skipped with the reason | which tests run |
-| [`unit-tests-qnx.txt`](unit-tests-qnx.txt) | openMHA's googletest runners on QNX | 228 tests in 14 runners pass |
+| [`unit-tests-qnx.txt`](unit-tests-qnx.txt) | openMHA's googletest runners on QNX | 233 tests in 14 runners pass |
 | [`boot-qnx.txt`](boot-qnx.txt) | Boot log, the processes SLM started with their priorities and policies, the control token's permissions | chain starts at boot; priorities 60/56/53/50 |
-| [`test-hearing-qnx.txt`](test-hearing-qnx.txt) | `target/test-hearing.sh` | 66 of 66 checks pass |
-| [`recovery-time-qnx.txt`](recovery-time-qnx.txt) | `target/recovery-time.sh 5`: missing audio, fallback time and recovery for each fault, after a no-fault baseline | the fault table |
+| [`test-hearing-qnx.txt`](test-hearing-qnx.txt) | `target/test-hearing.sh` on the normal image | 77 of 77 checks pass |
+| [`test-hearing-secure-qnx.txt`](test-hearing-secure-qnx.txt) | `target/test-hearing.sh` on the `SECPOL=secure` image | 81 of 81 checks pass under the security policy |
+| [`secpol-qnx.txt`](secpol-qnx.txt) | The loaded policy, each service's type (`pidin %_`), and the abilities of `mha_t` and `hearing_guard_t` | the security-policy row and section |
+| [`recovery-time-qnx.txt`](recovery-time-qnx.txt) | `target/recovery-time.sh 5`: missing audio, fallback time and recovery for each fault, after a no-fault baseline | the fault table (5 of its 8 rounds) |
+| [`recovery-tone-qnx.txt`](recovery-tone-qnx.txt) | `target/recovery-time.sh -t 3`: the same with a test tone, and silent blocks counted per fault | the fault table (3 of its 8 rounds); 10,953 blocks played, none silent |
+| [`guard-faults.txt`](guard-faults.txt), [`guard-levels.txt`](guard-levels.txt), [`guard-levels-summary.txt`](guard-levels-summary.txt), [`guard-levels.png`](guard-levels.png) | The guard's per-block level record from that tone run, the fault times, and `host/plot-levels.py`'s summary and plot | the tone-run plot |
+| [`chaos-qnx.txt`](chaos-qnx.txt) | `target/chaos.sh 120`: 30 random faults (openMHA, guard and `/dev/mha` kills, openMHA hangs, priority-51 load) | 8229 blocks, 2064 fallback, 0 silent, 6 gaps (1.9 s) |
+| [`chaos-faults.txt`](chaos-faults.txt), [`chaos-levels.txt`](chaos-levels.txt), [`chaos-levels-summary.txt`](chaos-levels-summary.txt), [`chaos-levels.png`](chaos-levels.png) | The chaos run's fault times, level record, summary and plot. The summary's per-fault "nothing played" lines pair each gap with every fault in a window; `chaos-qnx.txt` attributes each gap to one fault | the chaos plot |
 | [`load-test-qnx.txt`](load-test-qnx.txt) | `target/load-test.sh 10`, 3 rounds: CPU hogs at priority 20 and 51 | the runaway-task row |
+| [`steady-state-qnx.txt`](steady-state-qnx.txt) | 60 s of the running chain with no faults | 3779 blocks, 33 fallback (24 late), 0 silent |
+| [`delay-qnx.txt`](delay-qnx.txt) | `target/delay-test.sh 20`: clicks in place of the microphone, found in openMHA's output | 80 ms end to end, 21.3 ms in openMHA |
 | [`guard-log-qnx.txt`](guard-log-qnx.txt) | `/tmp/hearing-guard.log` after those runs: every fallback, reconnect and watchdog stop, timed by the guard | fallback durations to one block |
-| [`trace-blocks-qnx.txt`](trace-blocks-qnx.txt) | `host/trace-blocks.sh 10`, 3 runs: openMHA's answer time per block from a `tracelogger` kernel trace, and the guard's fallback blocks during each trace (run separately: needs `traceprinter` from the SDP on the host) | median 4.1-4.3 ms, 99th percentile 7.4-8.6 ms of the 14 ms deadline |
-| [`recovery-time-before-guard.txt`](recovery-time-before-guard.txt) | The recovery measurement before hearing-guard, when openMHA owned the device | 2.1-2.5 s and 2.8-3.7 s of silence |
-| [`recovery-time-before-tuning.txt`](recovery-time-before-tuning.txt) | The same, before the recovery tuning (first clean image) | 2.2-4.2 s and 5.1-9.1 s of silence |
+| [`trace-blocks-qnx.txt`](trace-blocks-qnx.txt) | `host/trace-blocks.sh 10`, 3 runs: openMHA's answer time per block from a `tracelogger` kernel trace, and the guard's fallback blocks during each trace (run separately: needs `traceprinter` from the SDP on the host) | median 4.6-5.3 ms, 99th percentile 9.6-10.4 ms of the 14 ms deadline |
+| [`recovery-time-before-guard.txt`](recovery-time-before-guard.txt) | *Earlier run*: the recovery measurement before hearing-guard, when openMHA owned the device | 2.1-2.5 s and 2.8-3.7 s of silence |
+| [`recovery-time-before-tuning.txt`](recovery-time-before-tuning.txt) | *Earlier run*: the same, before the recovery tuning (first clean image) | 2.2-4.2 s and 5.1-9.1 s of silence |
 | [`file-tests.md`](file-tests.md), [`file-tests.json`](file-tests.json) | `tools/levels_report.py` on the recordings from `target/file-tests.sh` | compression, ceiling, delay |
 | [`file-timing-qnx.txt`](file-timing-qnx.txt) | Wall time of each file run | processing speed |
 | [`policy-tests-host.txt`](policy-tests-host.txt) | The `/dev/mha` policy table and property tests on the host | 0 failures |
 | [`guard-tests-host.txt`](guard-tests-host.txt) | The guard's output-stage table and property tests on the host | 0 failures |
-| [`measurements.jsonl`](measurements.jsonl) | `host/measure.py` runs, one JSON line each (the last two from the collection run) | priority isolation: openMHA at FIFO 50 against default priority |
+| [`measurements.jsonl`](measurements.jsonl) | `host/measure.py` runs, one JSON line each (the last two from the collection run, the rest *earlier runs*) | priority isolation: openMHA at FIFO 50 against default priority |

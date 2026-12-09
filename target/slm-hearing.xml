@@ -10,7 +10,7 @@
              it restarts with it. openMHA has no dependency: it gets its audio from the guard by message
              passing and connects (and reconnects) by name on its own, so neither a sound-service crash
              nor a guard restart restarts openMHA. While openMHA is gone, the guard plays the input itself, limited,
-             so the wearer never hears silence; if openMHA hangs, the guard's watchdog kills it and SLM
+             so openMHA's absence is not silence; if openMHA hangs, the guard's watchdog kills it and SLM
              starts a new one. mha-resmgr depends on openMHA (session). openMHA starts with the
              wearer's kept settings (openmha-run.sh), and mha-resmgr replays them through its rules
              before /dev/mha reappears.

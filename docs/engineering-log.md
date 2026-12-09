@@ -128,7 +128,7 @@ through /dev/mha. SLM's default restart limit (2/min) gave up during repeated ki
 
 `test-hearing.sh` (first version): 27/27 pass. It checks the rules (volume cap, compression-gain range,
 locked ceiling, mixed write refused as a whole, ?read and ?save refused, structure locked, quit refused)
-and recovery. It has 70 checks now; see "Rule bypasses found and closed" below.
+and recovery. It had 70 checks when this was written, and has 77 now (81 under the security policy); see "Rule bypasses found and closed" below.
 
 `recovery-time.sh` (first version). Audio flow is read from the virtio driver's playback byte counter,
 not via /dev/mha. 1 s resolution; 5 rounds over two runs:
@@ -278,12 +278,15 @@ Found along the way:
   (55/54 fails; 55/51, 60/54 and 60/56 work).
 - **Missed deadlines in steady state.** At a 12 ms deadline, about 1 block in 2000-4000 came late under
   QEMU and was played from the fallback; most were in the first seconds after openMHA connected. 14 ms
-  leaves 2 ms for the write, with two periods already queued in the device. On the clean-build image,
-  about 1 block in 1000-4000 is late at 14 ms.
+  leaves 2 ms for the write, with two periods already queued in the device. On the clean-build image at the
+  time, about 1 block in 1000-4000 was late at 14 ms. (Superseded: the latest 60 s steady-state run
+  had 24 late answers in 3779 blocks; see the README.)
 - **How much of the deadline openMHA uses.** A kernel trace (`tracelogger`, then `traceprinter` on the
   host; `host/trace-blocks.sh`) times each block from openMHA's thread-state events: from leaving the
   REPLY-blocked state (the guard's reply is the input) to entering it again (its `MsgSend` of the
-  output). Three 10 s traces: median 4.1-4.3 ms, 99th percentile 7.4-8.6 ms, of the 14 ms deadline.
+  output). Three 10 s traces: median 4.1-4.3 ms, 99th percentile 7.4-8.6 ms, of the 14 ms deadline. (Superseded:
+  the latest traces, in `docs/results/trace-blocks-qnx.txt`, give median 4.6-5.3 ms and 99th percentile
+  9.6-10.4 ms.)
   One block of 1858 took 98 ms, and the guard played one block of fallback for it. The trace also
   showed that tracing itself costs the device a few restarts while `tracelogger` writes its buffers, so
   these traces are kept short and away from the other measurements.

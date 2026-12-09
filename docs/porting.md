@@ -1,6 +1,8 @@
 # Porting openMHA to QNX 8.0: what changed and why
 
 Upstream: https://github.com/HoerTech-gGmbH/openMHA at `f7869611` (2026-08-05).
+Offered upstream: patches 0001-0006 in [openMHA #76](https://github.com/HoerTech-gGmbH/openMHA/pull/76)
+(branch `qnx-build`); all 9 are on the [`qnx-port`](https://github.com/usv240/openMHA/tree/qnx-port) branch.
 Toolchain: QNX SDP 8.0, gcc 12.2.0 (`x86_64-pc-nto-qnx8.0.0`), cross-compiled from Linux/WSL2.
 The changes are small. QNX is POSIX, so most of the port is build configuration, plus the parts where
 QNX differs: library layout, feature-test macros and the sound architecture.
@@ -95,7 +97,9 @@ reconnects), and stop with no server. They pass on QNX 8.0 (`target/run-unit-tes
 ## qnx-virtio-snd patches (`patches/qnx-virtio-snd`)
 
 Upstream: https://github.com/Midknight56/qnx-virtio-snd at `109716e` (Apache-2.0), an io-snd driver for
-virtio-sound devices. Without it QEMU gives QNX no working sound card (see below).
+virtio-sound devices. Without it QEMU gives QNX no working sound card (see below). Both patches are
+offered upstream: [#1](https://github.com/Midknight56/qnx-virtio-snd/pull/1) and
+[#2](https://github.com/Midknight56/qnx-virtio-snd/pull/2).
 
 | Patch | Problem | Fix |
 |---|---|---|
