@@ -2,9 +2,15 @@
  * hearing-guard - owns the sound device and keeps the wearer hearing, whatever openMHA does.
  *
  * openMHA (its MHAIOqnxmsg IO library) gets each input block from this process and sends back the
- * processed block, over QNX message passing (guard_msg.h). For every block the guard plays:
- *   - openMHA's output, if it arrived before the deadline;
+ * processed block, over QNX message passing (guard_msg.h). Up to two openMHA processes may be clients
+ * at once, both processing every block (hot standby): one is "active" and is played, the other is the
+ * standby. For every block the guard plays:
+ *   - the active openMHA's output, if it arrived before the deadline;
+ *   - else the standby's output for the same block, if that arrived in time (and the standby becomes
+ *     the active one), so a crash or hang of one openMHA costs no processing at all;
  *   - otherwise the input itself at a fixed gain (the fallback), in that same block.
+ * When both answered, the guard compares the two outputs sample by sample: it reports how long a
+ * restarted openMHA takes to match the running one, and any later disagreement between them.
  * Either way the block is limited to the output ceiling here, in a process openMHA cannot configure.
  * If openMHA stops answering for longer than the watchdog time, the guard asks the kernel why
  * (guard_watch.h): a stopped, blocked or livelocked openMHA is killed and SLM starts a new one; an
@@ -31,8 +37,11 @@
  *   -k compresses the fallback (guard_dsp.h: 5 ms attack, 100 ms release, default ratio 3), so a fault
  *      does not also take the protection from loud sounds away; off by default.
  *   -t replaces the microphone with a test signal (guard_dsp.h), to check the output for gaps and to
- *      measure the delay when the real input is silent; -r writes one line per block: time, block,
- *      what was played, input and output level.
+ *      measure the delay when the real input is silent; -t file:PATH plays a raw 48 kHz stereo 16-bit
+ *      file (loaded at start, looped) in place of the microphone; -r writes one line per block: time,
+ *      block, what was played, input and output level.
+ *   -o PATH records every block played, as it was sent to io-snd (time, block, source, samples; see
+ *      host/listen.py), so what the wearer heard can be listened to afterwards.
  * Defaults: hearing-guard, 0.2, 0 dB, 12 ms, 500 ms, 0, SCHED_FIFO 53, none, none, "default", none, none,
  *           stay as started.
  * Build: qcc -Vgcc_ntox86_64 -Wall -Wextra -I../codelab/src -o hearing-guard hearing-guard.c -lasound -lm
@@ -72,26 +81,46 @@ static double deadline_ms = 12.0, watchdog_ms = 500.0;
 static uid_t client_uid = 0, run_uid = (uid_t)-1;
 static int prio = 53;
 static struct guard_test test;
+static const char *file_path, *out_path;
+static float *file_in; /* -t file: the whole file, interleaved samples */
+static long file_len, file_pos;
 static struct guard_comp comp; /* -k: the fallback's compressor */
 static float comp_thr_db = -20.0f, comp_ratio = 1.0f;
 
 static int chid;
-static int client_scoid; /* the one client (openMHA), 0 if none */
-static pid_t client_pid;
-static int client_tid;
-static int client_ctl = -1; /* /proc/<pid>/ctl of the client, for the watchdog */
-static int pending;         /* rcvid of the client, reply-blocked until it is given an input block */
-static int awaiting;        /* the client holds input block await_seq and its output is due */
-static uint32_t await_seq;
-static double replied_at;   /* when the client was last given an input block (0: not waiting for it) */
-static double watch_at;     /* when the watchdog last looked at the client thread */
-static uint64_t watch_cpu;  /* the client thread's CPU time then */
-static int starved_said;
 /* A new client's first output blocks are mostly silence (its filterbank fills; openMHA's delay is 21 ms at
- * 16 ms blocks), so the guard keeps playing the fallback for that many of them. */
+ * 16 ms blocks), so the guard does not play them. */
 #define WARMUP_BLOCKS 2
 #define TIMING_EVERY 8 /* blocks between measurements of the capture and playback queues */
-static int warmup;
+/* Two outputs "match" when no sample differs by more than this (-80 dB re full scale). */
+#define MATCH_TOL 1e-4f
+#define MAXC 2 /* openMHA processes served at once: the active one and a hot standby */
+struct client {
+    int scoid;          /* 0: free slot */
+    pid_t pid;
+    int tid;
+    int ctl;            /* /proc/<pid>/ctl, for the watchdog */
+    int pending;        /* rcvid, reply-blocked until it is given an input block */
+    int awaiting;       /* holds input block await_seq and its output is due */
+    uint32_t await_seq;
+    int got;            /* its output for the current block arrived in time */
+    int warmup;
+    double replied_at;  /* when it was last given an input block (0: not waiting for it) */
+    double watch_at;    /* when the watchdog last looked at its thread */
+    uint64_t watch_cpu; /* its thread's CPU time then */
+    int starved_said;
+    long since;         /* block at which it connected */
+    int matched;        /* its output has matched the other client's since it connected */
+    float out[N];
+};
+static struct client cl[MAXC];
+static int active; /* the slot that is played when it answers in time */
+/* The last block played from openMHA, kept so that the other client's answer to it can be compared
+ * even when it comes after the block was played. */
+static float played_out[N];
+static uint32_t played_seq;
+static int played_slot = -1;
+static void compare(const float *x, const float *y, struct client *cx, struct client *cy);
 
 static union {
     uint16_t type;
@@ -102,7 +131,7 @@ static union {
     } m;
 } rx;
 
-static float in_f[N], out_f[N], proc_f[N];
+static float in_f[N], out_f[N];
 static int16_t s16_in[N], s16_out[N];
 
 /* Everything the status file shows. The audio thread owns `st`; it publishes a copy each block through a
@@ -117,6 +146,14 @@ struct stats {
     double backlog_ms, answer_ms, queue_ms; /* sums: capture backlog, read-to-write time, playback queue */
     long delays;    /* click delays measured through openMHA */
     double delay_ms, delay_min_ms, delay_max_ms;
+    int connected;            /* openMHA clients connected now (0-2) */
+    pid_t standby_pid;        /* the other client, 0 if none */
+    long covered;             /* blocks the active client missed and the standby's output was played */
+    long switches;            /* times the standby became the active client */
+    long compared, matching;  /* blocks both answered in time; of those, outputs matching sample for sample */
+    long mismatch_episodes;   /* times two matched clients stopped matching */
+    double max_diff_db;       /* largest sample difference seen between matched clients, dB re full scale */
+    double last_match_ms;     /* how long the last new client took to match the running one */
 };
 static struct stats st, pub;
 static atomic_uint pub_seq;
@@ -160,6 +197,36 @@ static struct {
 } levq[LEVEL_SLOTS];
 static atomic_uint lev_head, lev_tail;
 static atomic_int status_now; /* ask the writer for a status file at once (mode changes) */
+
+/* -o: every block played, for the writer thread to append to the file. mode: 'P' the active openMHA's
+ * output, 'S' the standby's (the active one missed the block), 'F' the guard's fallback. */
+#define OUT_SLOTS 256 /* 4 s of blocks */
+struct out_block {
+    double t;      /* wall-clock time (CLOCK_REALTIME) the block was written to io-snd */
+    int64_t block;
+    char mode;
+    char pad[7];
+    int16_t pcm[N];
+};
+static struct out_block outq[OUT_SLOTS];
+static atomic_uint out_head, out_tail;
+
+static void record_out(char mode, const int16_t *pcm)
+{
+    if (!out_path)
+        return;
+    unsigned h = atomic_load_explicit(&out_head, memory_order_relaxed);
+    if (h - atomic_load_explicit(&out_tail, memory_order_acquire) >= OUT_SLOTS)
+        return;
+    struct out_block *o = &outq[h % OUT_SLOTS];
+    struct timespec rt;
+    clock_gettime(CLOCK_REALTIME, &rt);
+    o->t = (double)rt.tv_sec + (double)rt.tv_nsec / 1e9;
+    o->block = st.blocks;
+    o->mode = mode;
+    memcpy(o->pcm, pcm, sizeof o->pcm);
+    atomic_store_explicit(&out_head, h + 1, memory_order_release);
+}
 
 static double now(void)
 {
@@ -224,15 +291,20 @@ static void write_status(const struct stats *s)
             "fallback_gain_db %.1f\nfallback_compression %.0f:%.1f\ndeadline_ms %.1f\nwatchdog_ms %.0f\n"
             "block_ms %.1f\ntest_signal %s\n"
             "capture_backlog_ms %.1f\nanswer_ms %.1f\nplayback_queue_ms %.1f\nopenmha_delay_ms %.1f\n"
-            "openmha_delay_range_ms %.1f-%.1f\ndelay_measurements %ld\nend_to_end_ms %.1f\n",
+            "openmha_delay_range_ms %.1f-%.1f\ndelay_measurements %ld\nend_to_end_ms %.1f\n"
+            "openmha_connected %d\nstandby_pid %d\ncovered_by_standby %ld\nswitches %ld\n"
+            "compared_blocks %ld\nmatching_blocks %ld\nmismatch_episodes %ld\nmax_diff_db %.1f\n"
+            "last_match_ms %.0f\n",
             s->processing ? "processing" : "fallback", (int)s->client_pid, s->blocks, s->processed, s->fallback,
             s->late, s->clamped, s->kills, s->starved, s->dev_restarts, s->clients, s->silent, s->log_lost,
             s->last_fb_ms, s->longest_fb_ms, (double)ceiling, (double)fb_gain_db,
             (double)comp_thr_db, (double)comp_ratio, deadline_ms, watchdog_ms,
-            BLOCK_MS, test.kind == GUARD_TEST_TONE ? "tone" : test.kind == GUARD_TEST_CLICK ? "click" : "none",
+            BLOCK_MS, file_in ? "file" : test.kind == GUARD_TEST_TONE ? "tone" : test.kind == GUARD_TEST_CLICK ? "click" : "none",
             s->backlog_ms / n, s->answer_ms / n, s->queue_ms / n, delay, s->delays ? s->delay_min_ms : 0,
             s->delays ? s->delay_max_ms : 0, s->delays,
-            s->backlog_ms / n + s->answer_ms / n + s->queue_ms / n + delay);
+            s->backlog_ms / n + s->answer_ms / n + s->queue_ms / n + delay, s->connected, (int)s->standby_pid,
+            s->covered, s->switches, s->compared, s->matching, s->mismatch_episodes, s->max_diff_db,
+            s->last_match_ms);
     fclose(f);
     rename(tmp, status_path);
 }
@@ -244,6 +316,7 @@ static void *writer(void *arg)
     (void)arg;
     int log_fd = log_path ? open(log_path, O_WRONLY | O_CREAT | O_APPEND, 0644) : -1;
     FILE *rec = record_path ? fopen(record_path, "a") : NULL; /* a restarted guard adds to the record */
+    FILE *outf = out_path ? fopen(out_path, "ab") : NULL;
     if (rec && ftell(rec) == 0)
         fprintf(rec, "# time_s block played(P=openMHA,F=fallback) input_dBFS output_dBFS\n");
     const struct timespec tick = { 0, 20000000 };
@@ -277,6 +350,15 @@ static void *writer(void *arg)
             }
             fflush(rec);
         }
+        if (outf) {
+            unsigned r = atomic_load_explicit(&out_tail, memory_order_relaxed);
+            while (r != atomic_load_explicit(&out_head, memory_order_acquire)) {
+                size_t w = fwrite(&outq[r % OUT_SLOTS], sizeof outq[0], 1, outf);
+                (void)w;
+                atomic_store_explicit(&out_tail, ++r, memory_order_release);
+            }
+            fflush(outf);
+        }
         double t_now = now();
         if (atomic_exchange(&status_now, 0) || t_now >= next_status) {
             snapshot(&s);
@@ -288,44 +370,67 @@ static void *writer(void *arg)
     return NULL;
 }
 
-static void drop_client(const char *why)
+static int slot_of(int scoid)
 {
-    if (!client_scoid)
+    for (int i = 0; i < MAXC; ++i)
+        if (scoid && cl[i].scoid == scoid)
+            return i;
+    return -1;
+}
+
+static int other(int i)
+{
+    return (i + 1) % MAXC;
+}
+
+static void count_clients(void)
+{
+    int n = 0;
+    for (int i = 0; i < MAXC; ++i)
+        n += cl[i].scoid != 0;
+    st.connected = n;
+    st.client_pid = cl[active].scoid ? cl[active].pid : 0;
+    st.standby_pid = cl[other(active)].scoid ? cl[other(active)].pid : 0;
+}
+
+static void drop_client(int i, const char *why)
+{
+    struct client *c = &cl[i];
+    if (!c->scoid)
         return;
-    say("openMHA (pid %d) %s", (int)client_pid, why);
-    client_scoid = 0;
-    client_pid = 0;
-    st.client_pid = 0;
-    pending = 0;
-    awaiting = 0;
-    replied_at = 0;
-    if (client_ctl != -1) {
-        close(client_ctl);
-        client_ctl = -1;
-    }
+    say("openMHA (pid %d) %s", (int)c->pid, why);
+    if (c->ctl != -1)
+        close(c->ctl);
+    memset(c, 0, sizeof *c);
+    c->ctl = -1;
+    if (i == active && cl[other(i)].scoid)
+        active = other(i); /* the standby is the active one from now on */
+    count_clients();
 }
 
-/* A new message from the client while an older one still waits for its reply: let the older one go
+/* A new message from a client while an older one still waits for its reply: let the older one go
  * (EBUSY) rather than leave its sender reply-blocked for ever. */
-static void set_pending(int rcvid)
+static void set_pending(struct client *c, int rcvid)
 {
-    if (pending && pending != rcvid)
-        MsgError(pending, EBUSY);
-    pending = rcvid;
+    if (c->pending && c->pending != rcvid)
+        MsgError(c->pending, EBUSY);
+    c->pending = rcvid;
 }
 
-/* Handles one message or pulse. Returns 1 if it was the output block the guard is waiting for. */
+/* Handles one message or pulse. Returns 1 if it was an output block the guard is waiting for. */
 static int handle(int rcvid, const struct _msg_info *info)
 {
     if (rcvid == 0) {
         if (rx.pulse.code == _PULSE_CODE_DISCONNECT) {
-            if (rx.pulse.scoid == client_scoid)
-                drop_client("disconnected");
+            int i = slot_of(rx.pulse.scoid);
+            if (i >= 0)
+                drop_client(i, "disconnected");
             ConnectDetach(rx.pulse.scoid);
         } else if (rx.pulse.code == _PULSE_CODE_UNBLOCK) {
             /* A client reply-blocked on us got a signal (or is being killed): let it go. */
-            if (rx.pulse.value.sival_int == pending)
-                pending = 0;
+            for (int i = 0; i < MAXC; ++i)
+                if (cl[i].pending && rx.pulse.value.sival_int == cl[i].pending)
+                    cl[i].pending = 0;
             MsgError(rx.pulse.value.sival_int, EINTR);
         }
         return 0;
@@ -357,66 +462,94 @@ static int handle(int rcvid, const struct _msg_info *info)
             MsgError(rcvid, EINVAL);
             return 0;
         }
-        if (client_scoid && client_scoid != info->scoid) {
-            MsgError(rcvid, EBUSY);
-            return 0;
-        }
-        if (client_scoid != info->scoid) {
+        int i = slot_of(info->scoid);
+        if (i < 0) {
+            for (int j = 0; j < MAXC && i < 0; ++j)
+                if (!cl[j].scoid)
+                    i = j;
+            if (i < 0) {
+                MsgError(rcvid, EBUSY); /* two are served already */
+                return 0;
+            }
+            struct client *c = &cl[i];
             char path[64];
             snprintf(path, sizeof path, "/proc/%d/ctl", (int)info->pid);
-            if (client_ctl != -1)
-                close(client_ctl);
-            client_ctl = open(path, O_RDONLY);
+            c->ctl = open(path, O_RDONLY);
+            c->scoid = info->scoid;
+            c->pid = info->pid;
+            c->tid = info->tid;
+            c->warmup = WARMUP_BLOCKS;
+            c->since = st.blocks;
+            c->matched = 0;
             ++st.clients;
-            warmup = WARMUP_BLOCKS;
-            say("openMHA connected (pid %d, thread %d)", (int)info->pid, (int)info->tid);
+            if (!cl[active].scoid)
+                active = i;
+            count_clients();
+            say("openMHA connected (pid %d, thread %d) as the %s", (int)info->pid, (int)info->tid,
+                i == active ? "active one" : "standby");
         }
-        client_scoid = info->scoid;
-        client_pid = info->pid;
-        client_tid = info->tid;
-        st.client_pid = client_pid;
-        set_pending(rcvid);
-        awaiting = 0;
+        cl[i].tid = info->tid;
+        set_pending(&cl[i], rcvid);
+        cl[i].awaiting = 0;
         return 0;
     }
     if (rx.type == GUARD_MSG_BLOCK) {
-        if (info->scoid != client_scoid) {
+        int i = slot_of(info->scoid);
+        if (i < 0) {
             MsgError(rcvid, EPERM);
             return 0;
         }
+        struct client *c = &cl[i];
         if (info->srcmsglen != (ssize_t)sizeof rx.m || info->msglen != (ssize_t)sizeof rx.m ||
             rx.m.h.channels != LAB_CHANNELS || rx.m.h.frames != LAB_PERIOD) {
             MsgError(rcvid, EINVAL);
-            drop_client("sent a malformed block");
+            drop_client(i, "sent a malformed block");
             return 0;
         }
-        set_pending(rcvid);
-        replied_at = 0;
-        starved_said = 0;
-        if (awaiting && rx.m.h.seq == await_seq) {
-            memcpy(proc_f, rx.m.data, sizeof proc_f);
-            awaiting = 0;
+        set_pending(c, rcvid);
+        c->replied_at = 0;
+        c->starved_said = 0;
+        if (c->awaiting && rx.m.h.seq == c->await_seq) {
+            memcpy(c->out, rx.m.data, sizeof c->out);
+            c->awaiting = 0;
+            c->got = 1;
             return 1;
         }
-        ++st.late; /* too late for its block, which was already played from the fallback */
+        if (i == active)
+            ++st.late; /* too late for its block, which was already played from something else */
+        else if (played_slot >= 0 && played_slot != i && rx.m.h.seq == played_seq && !c->warmup &&
+                 cl[played_slot].scoid)
+            compare(played_out, rx.m.data, &cl[played_slot], c); /* the standby's answer, after the fact */
         return 0;
     }
     MsgError(rcvid, ENOSYS);
     return 0;
 }
 
-/* Receives until the awaited block arrives or timeout_ms passes; 0 handles what is queued, but at most
- * POLL_MAX messages, so a sender that keeps the queue full cannot hold the audio thread: a wait ends at
- * its deadline, a poll after POLL_MAX messages, and the block is played either way.
- * Returns early (0) if the client goes away while it waits: nothing more can arrive for this block. */
+/* The block's wait is over when the active client answered, or no client still owes an answer. */
+static int block_done(void)
+{
+    if (cl[active].got)
+        return 1;
+    for (int i = 0; i < MAXC; ++i)
+        if (cl[i].awaiting)
+            return 0;
+    return 1;
+}
+
+/* Receives until the block's wait is over (block_done) or timeout_ms passes; 0 handles what is queued,
+ * but at most POLL_MAX messages, so a sender that keeps the queue full cannot hold the audio thread: a
+ * wait ends at its deadline, a poll after POLL_MAX messages, and the block is played either way. */
 #define POLL_MAX 16
-static int receive(double timeout_ms)
+static void receive(double timeout_ms)
 {
     int waiting = timeout_ms > 0, polled = 0;
     double end = now() + timeout_ms / 1000.0;
     for (;;) {
+        if (waiting && block_done())
+            return;
         if (!waiting && polled++ >= POLL_MAX)
-            return 0;
+            return;
         double left = end - now();
         uint64_t ns = left > 0 ? (uint64_t)(left * 1e9) : 0;
         TimerTimeout(CLOCK_MONOTONIC, _NTO_TIMEOUT_RECEIVE, NULL, &ns, NULL);
@@ -425,29 +558,95 @@ static int receive(double timeout_ms)
         if (rcvid == -1) {
             if (errno == EINTR)
                 continue;
-            return 0; /* ETIMEDOUT */
+            return; /* ETIMEDOUT */
         }
-        if (handle(rcvid, &info))
-            return 1;
-        if (waiting && !awaiting)
-            return 0;
+        handle(rcvid, &info);
     }
 }
 
-static void give_input(void)
+static void give_input(struct client *c)
 {
     struct guard_hdr h = { GUARD_MSG_BLOCK, LAB_CHANNELS, LAB_PERIOD, (uint32_t)st.blocks, GUARD_MAGIC };
     iov_t iov[2];
     SETIOV(&iov[0], &h, sizeof h);
     SETIOV(&iov[1], in_f, sizeof in_f);
-    int rcvid = pending;
-    pending = 0;
+    int rcvid = c->pending;
+    c->pending = 0;
     if (MsgReplyv(rcvid, EOK, iov, 2) == -1)
         return; /* the client is gone; its disconnect pulse follows */
-    awaiting = 1;
-    await_seq = (uint32_t)st.blocks;
-    replied_at = now();
-    watch_at = 0;
+    c->awaiting = 1;
+    c->await_seq = (uint32_t)st.blocks;
+    c->replied_at = now();
+    c->watch_at = 0;
+}
+
+/* Both clients answered this block: compare their outputs. A new client "matches" once no sample
+ * differs by more than MATCH_TOL; after that, a block that does not match starts a mismatch episode. */
+static int was_matching = 1;
+static void compare(const float *x, const float *y, struct client *a, struct client *b)
+{
+    float d = 0;
+    for (int k = 0; k < N; ++k) {
+        float e = fabsf(x[k] - y[k]);
+        if (e > d)
+            d = e;
+    }
+    ++st.compared;
+    int match = d <= MATCH_TOL;
+    if (match)
+        ++st.matching;
+    for (int i = 0; i < 2; ++i) {
+        struct client *c = i ? b : a, *o = i ? a : b;
+        if (match && !c->matched && c->since >= o->since) { /* the newer one has caught up */
+            c->matched = o->matched = 1;
+            st.last_match_ms = (double)(st.blocks - c->since) * BLOCK_MS;
+            say("openMHA pid %d matches pid %d sample for sample, %.0f ms after it connected", (int)c->pid,
+                (int)o->pid, st.last_match_ms);
+            was_matching = 1;
+        }
+    }
+    if (a->matched && b->matched) {
+        double db = d > 0 ? 20.0 * log10((double)d) : -200.0;
+        if (!match && db > st.max_diff_db)
+            st.max_diff_db = db;
+        if (!match && was_matching) {
+            ++st.mismatch_episodes;
+            say("openMHA pids %d and %d no longer match (largest difference %.1f dB re full scale)", (int)a->pid,
+                (int)b->pid, db);
+        } else if (match && !was_matching)
+            say("openMHA pids %d and %d match again", (int)a->pid, (int)b->pid);
+        was_matching = match;
+    }
+}
+
+/* Picks what to play for this block: the active client's output, else the standby's. Returns the slot,
+ * or -1 for the fallback. */
+static int choose(void)
+{
+    for (int i = 0; i < MAXC; ++i)
+        if (cl[i].got && cl[i].warmup > 0) {
+            --cl[i].warmup; /* in time, but still the new client's start-up silence */
+            cl[i].got = 0;
+        }
+    if (cl[0].got && cl[1].got)
+        compare(cl[0].out, cl[1].out, &cl[0], &cl[1]);
+    if (cl[active].got)
+        return active;
+    int o = other(active);
+    if (cl[o].got) {
+        ++st.covered;
+        /* A late block of a running client is only counted (under load that is every few seconds);
+         * a client that is gone or hung is worth a line. */
+        if (!cl[active].scoid || (cl[active].replied_at > 0 && (now() - cl[active].replied_at) * 1000.0 > 4 * BLOCK_MS))
+            say("openMHA pid %d is not answering; pid %d's output is played from block %ld, in the same block",
+                (int)cl[active].pid, (int)cl[o].pid, st.blocks);
+        active = o;
+        ++st.switches;
+        count_clients();
+        atomic_store(&status_now, 1);
+        return o;
+    }
+    return -1;
 }
 
 static void set_mode(int got)
@@ -471,13 +670,13 @@ static void set_mode(int got)
         ++st.fb_blocks;
 }
 
-/* The client thread's state and CPU time, from the kernel (procfs). */
-static enum guard_thread_state client_state(uint64_t *cpu_ns)
+/* A client thread's state and CPU time, from the kernel (procfs). */
+static enum guard_thread_state client_state(const struct client *c, uint64_t *cpu_ns)
 {
     procfs_status ts;
     memset(&ts, 0, sizeof ts);
-    ts.tid = client_tid;
-    if (client_ctl == -1 || devctl(client_ctl, DCMD_PROC_TIDSTATUS, &ts, sizeof ts, NULL) != EOK)
+    ts.tid = c->tid;
+    if (c->ctl == -1 || devctl(c->ctl, DCMD_PROC_TIDSTATUS, &ts, sizeof ts, NULL) != EOK)
         return GUARD_TH_GONE;
     *cpu_ns = ts.sutime;
     switch (ts.state) {
@@ -489,42 +688,42 @@ static enum guard_thread_state client_state(uint64_t *cpu_ns)
     }
 }
 
-static void watchdog(void)
+static void watchdog(struct client *c)
 {
-    if (client_pid <= 0 || replied_at <= 0)
+    if (!c->scoid || c->pid <= 0 || c->replied_at <= 0)
         return;
     double t = now();
-    if ((t - replied_at) * 1000.0 <= watchdog_ms || (watch_at > 0 && (t - watch_at) * 1000.0 < watchdog_ms))
+    if ((t - c->replied_at) * 1000.0 <= watchdog_ms || (c->watch_at > 0 && (t - c->watch_at) * 1000.0 < watchdog_ms))
         return;
     uint64_t cpu = 0;
-    enum guard_thread_state s = client_state(&cpu);
-    uint64_t interval = watch_at > 0 ? (uint64_t)((t - watch_at) * 1e9) : (uint64_t)((t - replied_at) * 1e9);
-    uint64_t used = watch_at > 0 && cpu >= watch_cpu ? cpu - watch_cpu : 0;
-    if (watch_at == 0 && (s == GUARD_TH_READY || s == GUARD_TH_RUNNING)) {
+    enum guard_thread_state s = client_state(c, &cpu);
+    uint64_t interval = c->watch_at > 0 ? (uint64_t)((t - c->watch_at) * 1e9) : (uint64_t)((t - c->replied_at) * 1e9);
+    uint64_t used = c->watch_at > 0 && cpu >= c->watch_cpu ? cpu - c->watch_cpu : 0;
+    if (c->watch_at == 0 && (s == GUARD_TH_READY || s == GUARD_TH_RUNNING)) {
         /* First look at a runnable client: measure its CPU use over the next interval before judging. */
-        watch_at = t;
-        watch_cpu = cpu;
+        c->watch_at = t;
+        c->watch_cpu = cpu;
         return;
     }
-    watch_at = t;
-    watch_cpu = cpu;
+    c->watch_at = t;
+    c->watch_cpu = cpu;
     enum guard_verdict v = guard_judge(s, used, interval);
     if (v == GUARD_STARVED) {
         ++st.starved;
-        if (!starved_said)
+        if (!c->starved_said)
             say("openMHA (pid %d) is ready to run but gets no CPU (higher-priority work): starved, not hung; "
-                "waiting for it", (int)client_pid);
-        starved_said = 1;
+                "waiting for it", (int)c->pid);
+        c->starved_said = 1;
         return;
     }
     if (v == GUARD_WAIT)
         return;
     say("openMHA (pid %d) has not answered for %.0f ms and is %s: stopping it so SLM starts a new one",
-        (int)client_pid, (t - replied_at) * 1000.0,
+        (int)c->pid, (t - c->replied_at) * 1000.0,
         v == GUARD_LIVELOCK ? "running without answering" : s == GUARD_TH_STOPPED ? "stopped" : "blocked");
-    kill(client_pid, SIGKILL);
+    kill(c->pid, SIGKILL);
     ++st.kills;
-    replied_at = 0; /* its disconnect pulse follows */
+    c->replied_at = 0; /* its disconnect pulse follows */
     atomic_store(&status_now, 1);
 }
 
@@ -582,7 +781,7 @@ static void measure_click(int got, int clicked)
 int main(int argc, char **argv)
 {
     int c;
-    while ((c = getopt(argc, argv, "n:c:g:k:d:w:u:p:s:l:D:t:r:U:")) != -1) {
+    while ((c = getopt(argc, argv, "n:c:g:k:d:w:u:p:s:l:D:t:r:U:o:")) != -1) {
         switch (c) {
         case 'n': name = optarg; break;
         case 'c': ceiling = strtof(optarg, NULL); break;
@@ -601,15 +800,18 @@ int main(int argc, char **argv)
         case 'l': log_path = optarg; break;
         case 'D': dev = optarg; break;
         case 'r': record_path = optarg; break;
+        case 'o': out_path = optarg; break;
         case 'U': run_uid = (uid_t)atoi(optarg); break;
         case 't': {
             const char *colon = strchr(optarg, ':');
             if (!strncmp(optarg, "tone", 4))
                 guard_test_init(&test, GUARD_TEST_TONE, colon ? strtof(colon + 1, NULL) : -20.0f, LAB_RATE);
+            else if (!strncmp(optarg, "file:", 5))
+                file_path = optarg + 5;
             else if (!strncmp(optarg, "click", 5))
                 guard_test_init(&test, GUARD_TEST_CLICK, colon ? strtof(colon + 1, NULL) : -6.0f, LAB_RATE);
             else {
-                fprintf(stderr, "hearing-guard: -t tone[:dB] or click[:dB]\n");
+                fprintf(stderr, "hearing-guard: -t tone[:dB], click[:dB] or file:PATH\n");
                 return 1;
             }
             break;
@@ -617,7 +819,7 @@ int main(int argc, char **argv)
         default:
             fprintf(stderr, "usage: %s [-n name] [-c ceiling] [-g fallback dB] [-d deadline ms] [-w watchdog ms] "
                             "[-u uid] [-p priority] [-s status] [-l log] [-D device] [-t tone|click[:dB]] "
-                            "[-r level record] [-U run as uid] [-k threshold:ratio]\n", argv[0]);
+                            "[-r level record] [-U run as uid] [-k threshold:ratio] [-o output record]\n", argv[0]);
             return 1;
         }
     }
@@ -634,6 +836,20 @@ int main(int argc, char **argv)
         return 1;
     }
     guard_comp_init(&comp, comp_thr_db, comp_ratio, LAB_RATE);
+    if (file_path) { /* loaded now, so the audio thread never reads a file */
+        FILE *f = fopen(file_path, "rb");
+        long bytes = f && fseek(f, 0, SEEK_END) == 0 ? ftell(f) : -1;
+        file_len = bytes / 2 / N * N; /* whole blocks */
+        int16_t *raw = file_len > 0 ? malloc((size_t)file_len * 2) : NULL;
+        file_in = raw ? malloc((size_t)file_len * sizeof *file_in) : NULL;
+        if (!file_in || fseek(f, 0, SEEK_SET) != 0 || fread(raw, 2, (size_t)file_len, f) != (size_t)file_len) {
+            fprintf(stderr, "hearing-guard: cannot load %s (raw 48 kHz stereo 16-bit)\n", file_path);
+            return 1;
+        }
+        guard_from_s16(raw, file_in, file_len);
+        free(raw);
+        fclose(f);
+    }
     signal(SIGPIPE, SIG_IGN);
     if (run_uid != (uid_t)-1) {
         /* openMHA's user must not be able to signal the guard: never the same user, never root. */
@@ -685,7 +901,11 @@ int main(int argc, char **argv)
         "SCHED_FIFO %d, client uid %d, running as uid %d%s", getpid(), LAB_PERIOD, deadline_ms, watchdog_ms,
         (double)ceiling, (double)fb_gain_db, prio, (int)client_uid, (int)geteuid(),
         test.kind == GUARD_TEST_TONE ? ", test signal: tone in place of the microphone"
-        : test.kind == GUARD_TEST_CLICK ? ", test signal: clicks in place of the microphone" : "");
+        : test.kind == GUARD_TEST_CLICK ? ", test signal: clicks in place of the microphone"
+        : file_in ? ", test signal: a file in place of the microphone" : "");
+    for (int i = 0; i < MAXC; ++i)
+        cl[i].ctl = -1;
+    st.max_diff_db = -200.0; /* none seen yet */
     publish();
     atomic_store(&status_now, 1);
 
@@ -700,26 +920,39 @@ int main(int argc, char **argv)
             guard_from_s16(s16_in, in_f, N);
             int clicked = test.kind != GUARD_TEST_NONE
                               ? guard_test_block(&test, in_f, LAB_PERIOD, LAB_CHANNELS, st.blocks) : 0;
+            if (file_in) {
+                memcpy(in_f, file_in + file_pos, sizeof in_f);
+                file_pos = (file_pos + N) % file_len;
+            }
             receive(0); /* connects, pulses, hellos and late answers that are already queued */
-            int got = 0;
-            if (pending)
-                give_input();
+            for (int i = 0; i < MAXC; ++i)
+                cl[i].got = 0;
+            if (cl[active].pending) /* the active client first: its answer is the one played */
+                give_input(&cl[active]);
+            if (cl[other(active)].pending)
+                give_input(&cl[other(active)]);
             /* Audio captured but not yet read, asked every 8th block while openMHA works, so the
              * question to io-snd is never between the microphone and openMHA. (QNX's libasound
              * has snd_pcm_delay, not snd_pcm_avail.) */
             snd_pcm_sframes_t backlog = -1;
             if (st.blocks % TIMING_EVERY == 0 && snd_pcm_delay(in, &backlog) != 0)
                 backlog = -1;
-            if (awaiting)
-                got = receive(deadline_ms - (now() - t0) * 1000.0);
-            if (got && warmup > 0) {
-                --warmup; /* in time, but still the new client's start-up silence */
-                got = 0;
-            }
-            awaiting = 0; /* an answer for this block from now on is late */
+            if (cl[0].awaiting || cl[1].awaiting)
+                receive(deadline_ms - (now() - t0) * 1000.0);
+            long covered0 = st.covered;
+            int use = choose();
+            int got = use >= 0;
+            for (int i = 0; i < MAXC; ++i)
+                cl[i].awaiting = 0; /* an answer for this block from now on is late */
+            played_slot = -1;
             if (got) {
-                memcpy(out_f, proc_f, sizeof out_f);
+                memcpy(out_f, cl[use].out, sizeof out_f);
                 ++st.processed;
+                if (!cl[other(use)].got) { /* keep it for the other client's late answer */
+                    memcpy(played_out, out_f, sizeof played_out);
+                    played_seq = (uint32_t)st.blocks;
+                    played_slot = use;
+                }
             } else {
                 guard_fallback(in_f, out_f, N, fb_gain);
                 guard_compress(&comp, out_f, LAB_PERIOD, LAB_CHANNELS);
@@ -744,8 +977,10 @@ int main(int argc, char **argv)
                     ++st.timed;
                 }
                 record_level(got ? 'P' : 'F', in_db, out_db);
+                record_out(!got ? 'F' : st.covered > covered0 ? 'S' : 'P', s16_out);
             }
-            watchdog();
+            for (int i = 0; i < MAXC; ++i)
+                watchdog(&cl[i]);
             publish();
         }
         if (err) {

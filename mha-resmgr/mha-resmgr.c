@@ -22,10 +22,16 @@
  * with no abilities beyond an ordinary user's, and setuid locked off (procmgr_ability): from then on a
  * bug in the manager cannot do more than that user can.
  *
- * Usage: mha-resmgr [-p path] [-H host] [-P port] [-t tokenfile] [-l var:min:max]... [-a prefix]...
+ * Two openMHA processes can run the same chain at once, the second a hot standby for the first
+ * (hearing-guard plays whichever answers): give -P twice. A write is checked once, applied as a whole to
+ * the first openMHA that answers (with the undo below), then sent line for line to the other. Whenever
+ * the manager connects to an openMHA, which is again after that openMHA restarted, it first replays the
+ * wearer's kept settings to it, so the two never run with different settings for longer than a restart.
+ *
+ * Usage: mha-resmgr [-p path] [-H host] [-P port [-P port]] [-t tokenfile] [-l var:min:max]... [-a prefix]...
  *                   [-x prefix]... [-m mode] [-s statefile] [-U uid] [-d]
  *   -p  pathname to register (default /dev/mha)
- *   -H  openMHA host (default 127.0.0.1), -P port (default 33337)
+ *   -H  openMHA host (default 127.0.0.1), -P port (default 33337; twice for an active and a standby openMHA)
  *   -t  file holding openMHA's control token (openMHA --token-file, patch 0007)
  *   -l  limit rule, e.g. -l mha.gain.gains:-20:20 (repeatable, up to 32)
  *   -a  allowed prefix; once any is given, settings without a limit rule or allow prefix are read-only
@@ -41,6 +47,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later (same licence as openMHA)
  */
 #include <errno.h>
+#include <signal.h>
 #include <limits.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -73,8 +80,15 @@ struct mha_ocb {
 
 static struct policy pol;
 static const char *mha_host = "127.0.0.1";
-static int mha_port = 33337;
-static int mha_fd = -1;
+#define MAX_MHA 2
+static int mha_ports[MAX_MHA] = { 33337, 0 }, n_mha;
+static int mha_fds[MAX_MHA] = { -1, -1 };
+static int mi; /* the openMHA that the functions below talk to */
+#define mha_port mha_ports[mi]
+#define mha_fd mha_fds[mi]
+static int resync_on_connect; /* set once the kept settings are loaded */
+static unsigned long n_mirrored, n_mirror_errors, n_resyncs;
+static void resync(void);
 /* Control token (-t tokenfile): openMHA started with --token-file answers only connections whose first
  * line is this token (patch 0007). The file is readable by root only, so other users' processes cannot
  * use openMHA's TCP port and have to come through /dev/mha. */
@@ -144,6 +158,8 @@ static int mha_connect(void)
     }
     mha_fd = fd;
     ++n_reconnects;
+    if (resync_on_connect)
+        resync(); /* a new connection may be a restarted openMHA: give it the wearer's settings first */
     return 0;
 }
 
@@ -238,6 +254,34 @@ static int undo_line(const char *canon, char *undo, size_t cap)
 
 /* ---------- kept settings ---------- */
 
+/* Sends every kept setting to the current openMHA (connected just now). */
+static void resync(void)
+{
+    resync_on_connect = 0; /* mha_command() below must not start another one */
+    for (int i = 0; i < pol.nrules; ++i) {
+        if (!kept[i][0])
+            continue;
+        char out[1024];
+        size_t len = 0;
+        if (mha_command(kept[i], out, &len, sizeof out) != 1) {
+            ++n_replay_refused;
+            fprintf(stderr, "mha-resmgr: openMHA at port %d did not accept: %s\n", mha_port, kept[i]);
+        }
+    }
+    ++n_resyncs;
+    resync_on_connect = 1;
+}
+
+/* Makes the first openMHA that answers the current one. Returns -1 if none does. */
+static int connect_any(void)
+{
+    for (mi = 0; mi < n_mha; ++mi)
+        if (mha_connect() == 0)
+            return 0;
+    mi = 0;
+    return -1;
+}
+
 /* Writes the kept settings to a temporary file and renames it over the state file, so a crash or power
  * loss leaves either the old or the new file, never a partial one. */
 static void save_state(void)
@@ -265,41 +309,42 @@ static void save_state(void)
  * cannot carry a value the rules refuse. Waits up to 15 s for openMHA's control port. */
 static void replay_state(void)
 {
-    /* Wait for openMHA's control port even without a state file, so /dev/mha appears only once openMHA
-     * answers (SLM starts the manager right after openMHA). 0.1 s steps, up to 15 s. */
-    for (int t = 0; t < 150 && mha_connect() != 0; ++t)
+    /* Wait for an openMHA's control port even without a state file, so /dev/mha appears only once
+     * openMHA answers (SLM starts the manager right after openMHA). 0.1 s steps, up to 15 s. */
+    for (int t = 0; t < 150 && connect_any() != 0; ++t)
         usleep(100000);
-    if (!state_path)
-        return;
-    FILE *f = fopen(state_path, "r");
-    if (!f)
-        return;
-    char line[LINE_MAX_LEN];
-    while (fgets(line, sizeof line, f)) {
-        line[strcspn(line, "\n")] = '\0';
-        trim(line);
-        if (!*line || *line == '#')
-            continue;
-        int r;
-        char canon[POLICY_LINE_MAX];
-        const char *why = check_line(line, canon, &r);
-        if (why || r < 0) {
-            ++n_replay_refused;
-            fprintf(stderr, "mha-resmgr: not replayed: %s (%s)\n", line, why ? why : "no limit rule");
-            continue;
-        }
-        char out[1024];
-        size_t len = 0;
-        if (mha_command(canon, out, &len, sizeof out) == 1) {
+    FILE *f = state_path ? fopen(state_path, "r") : NULL;
+    if (f) {
+        char line[LINE_MAX_LEN];
+        while (fgets(line, sizeof line, f)) {
+            line[strcspn(line, "\n")] = '\0';
+            trim(line);
+            if (!*line || *line == '#')
+                continue;
+            int r;
+            char canon[POLICY_LINE_MAX];
+            const char *why = check_line(line, canon, &r);
+            if (why || r < 0) {
+                ++n_replay_refused;
+                fprintf(stderr, "mha-resmgr: not replayed: %s (%s)\n", line, why ? why : "no limit rule");
+                continue;
+            }
             snprintf(kept[r], sizeof kept[r], "%s", canon);
             ++n_replayed;
-        } else {
-            ++n_replay_refused;
-            fprintf(stderr, "mha-resmgr: openMHA did not accept: %s\n", line);
         }
+        fclose(f);
     }
-    fclose(f);
-    fprintf(stderr, "mha-resmgr: replayed %lu kept setting(s), %lu refused\n", n_replayed, n_replay_refused);
+    /* Every openMHA gets the kept settings: the ones connected now at once, the others when they are. */
+    for (mi = 0; mi < n_mha; ++mi) {
+        if (mha_fd >= 0)
+            resync();
+        else
+            resync_on_connect = 1, mha_connect();
+    }
+    mi = 0;
+    resync_on_connect = 1;
+    fprintf(stderr, "mha-resmgr: replayed %lu kept setting(s) into %d openMHA(s), %lu refused\n", n_replayed, n_mha,
+            n_replay_refused);
 }
 
 /* -C: prints the lines of a kept-settings file that the rules accept, in canonical form, and nothing
@@ -338,8 +383,13 @@ static void status_text(struct mha_ocb *ocb)
     int n = snprintf(ocb->reply, sizeof ocb->reply,
                      "mha-resmgr: openMHA at %s:%d (%s)\n"
                      "lines sent %lu, refused %lu, openMHA errors %lu, connections %lu\n",
-                     mha_host, mha_port, mha_fd >= 0 ? "connected" : "not connected",
+                     mha_host, mha_ports[0], mha_fds[0] >= 0 ? "connected" : "not connected",
                      n_sent, n_refused, n_errors, n_reconnects);
+    for (int b = 1; b < n_mha && n < (int)sizeof ocb->reply; ++b)
+        n += snprintf(ocb->reply + n, sizeof ocb->reply - n,
+                      "standby openMHA at %s:%d (%s): lines mirrored %lu, refused %lu, settings replays %lu\n",
+                      mha_host, mha_ports[b], mha_fds[b] >= 0 ? "connected" : "not connected", n_mirrored,
+                      n_mirror_errors, n_resyncs);
     for (int i = 0; i < pol.nrules && n < (int)sizeof ocb->reply; ++i)
         n += snprintf(ocb->reply + n, sizeof ocb->reply - n, "limit %s [%g, %g]\n",
                       pol.rules[i].var, pol.rules[i].min, pol.rules[i].max);
@@ -476,6 +526,17 @@ static int io_write(resmgr_context_t *ctp, io_write_t *msg, RESMGR_OCB_T *ocb)
         free(text);
         return ENOMEM;
     }
+    char **mirror = calloc((size_t)nlines + 1, sizeof *mirror);
+    int nmirror = 0;
+    if (!mirror) {
+        free(undo);
+        free(keep);
+        free(keep_rule);
+        free(text);
+        return ENOMEM;
+    }
+    connect_any(); /* the whole write goes to the first openMHA that answers */
+    int primary = mi;
     save = NULL;
     for (char *line = strtok_r(text, "\n", &save); line; line = strtok_r(NULL, "\n", &save)) {
         trim(line);
@@ -530,6 +591,8 @@ static int io_write(resmgr_context_t *ctp, io_write_t *msg, RESMGR_OCB_T *ocb)
             keep_rule[nkeep] = r;
             keep[nkeep++] = kc;
         }
+        if (canon[nl] == '=')
+            mirror[nmirror++] = strdup(canon);
     }
     if (result != EOK && result != EHOSTUNREACH && nundo) {
         /* The failed line was not applied (or not sent); undo the ones before it, newest first. */
@@ -549,10 +612,34 @@ static int io_write(resmgr_context_t *ctp, io_write_t *msg, RESMGR_OCB_T *ocb)
                 snprintf(kept[keep_rule[i]], sizeof kept[keep_rule[i]], "%s", keep[i]);
         save_state();
     }
+    /* The whole write was applied: send the same lines to the other openMHA(s). One that cannot be
+     * reached gets the kept settings when it is connected again. */
+    for (int b = 0; result == EOK && b < n_mha; ++b) {
+        if (b == primary)
+            continue;
+        mi = b;
+        for (int i = 0; i < nmirror; ++i) {
+            char scratch[LINE_MAX_LEN * 2];
+            size_t sl = 0;
+            int ok = mirror[i] ? mha_command(mirror[i], scratch, &sl, sizeof scratch) : -1;
+            if (ok < 0)
+                break;
+            if (ok == 1)
+                ++n_mirrored;
+            else {
+                ++n_mirror_errors;
+                ocb->len += (size_t)snprintf(ocb->reply + ocb->len, sizeof ocb->reply - ocb->len,
+                                             "the standby openMHA (port %d) refused: %s\n", mha_port, mirror[i]);
+            }
+        }
+    }
+    mi = primary;
     for (int i = 0; i < nlines; ++i) {
         free(undo[i]);
         free(keep[i]);
+        free(mirror[i]);
     }
+    free(mirror);
     free(undo);
     free(keep);
     free(keep_rule);
@@ -593,7 +680,13 @@ int main(int argc, char **argv)
         switch (c) {
         case 'p': path = optarg; break;
         case 'H': mha_host = optarg; break;
-        case 'P': mha_port = atoi(optarg); break;
+        case 'P':
+            if (n_mha >= MAX_MHA) {
+                fprintf(stderr, "mha-resmgr: at most %d openMHA ports\n", MAX_MHA);
+                return 1;
+            }
+            mha_ports[n_mha++] = atoi(optarg);
+            break;
         case 'm': mode = (mode_t)strtol(optarg, NULL, 8); break;
         case 's': state_path = optarg; break;
         case 'd': break;
@@ -631,6 +724,9 @@ int main(int argc, char **argv)
 
     if (check_path)
         return check_file(check_path);
+    if (n_mha == 0)
+        n_mha = 1; /* the default port */
+    signal(SIGPIPE, SIG_IGN); /* an openMHA that went away is a failed write, not the end of the manager */
 
     if (token_path) {
         FILE *f = fopen(token_path, "r");
@@ -666,8 +762,8 @@ int main(int argc, char **argv)
         fprintf(stderr, "mha-resmgr: -U needs a user other than root\n");
         return 1;
     }
-    fprintf(stderr, "mha-resmgr: %s -> openMHA %s:%d, %d limit rule(s), %d allowed and %d denied prefix(es)%s, "
-            "uid %d\n", path, mha_host, mha_port, pol.nrules, pol.nallow, pol.ndeny,
+    fprintf(stderr, "mha-resmgr: %s -> openMHA %s:%d%s, %d limit rule(s), %d allowed and %d denied prefix(es)%s, "
+            "uid %d\n", path, mha_host, mha_ports[0], n_mha > 1 ? " and a standby" : "", pol.nrules, pol.nallow, pol.ndeny,
             token[0] ? ", control token" : "", (int)geteuid());
 
     dispatch_context_t *ctp = dispatch_context_alloc(dpp);
