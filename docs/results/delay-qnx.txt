@@ -1,0 +1,5 @@
+# target/delay-test.sh 20 (clicks in place of the microphone) - 2026-12-09T19:55Z - QNX qnxmha 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+test signal: click; 1233 blocks, 1216 from openMHA
+capture backlog 0.0 ms, answer 11.0 ms, playback queue 47.9 ms (averages per block)
+openMHA's delay 21.3 ms (range 21.3-21.3 ms over 19 clicks)
+end to end: 80.2 ms

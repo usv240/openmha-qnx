@@ -1,0 +1,2 @@
+# 60 s of the running chain, no faults: blocks openMHA missed its deadline in - 2026-12-09T19:48Z - QNX qnxmha 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+3779 blocks, 33 played from the fallback (24 of them answered late by openMHA), 0 silent

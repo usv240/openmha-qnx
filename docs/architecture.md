@@ -77,7 +77,7 @@ For every block the guard:
 2. replies to openMHA (reply-blocked since its last send) with that block;
 3. waits for openMHA's output for it, with `TimerTimeout` on `MsgReceive`, until the deadline: 14 ms after
    the input arrived, of the 16 ms period;
-4. plays openMHA's block if it came in time, or else the input itself at a fixed gain (the **fallback**);
+4. plays openMHA's block if it came in time, or else the input itself at a fixed gain through a broadband compressor (`-k`, 3:1 above -20 dBFS; the **fallback**);
 5. limits every sample to the ceiling (0.2 full scale; NaN becomes 0) and writes the block to io-snd.
 
 So a late, missing or broken block from openMHA costs that block its processing, never its sound. A
@@ -292,7 +292,7 @@ starts. So:
 | openMHA hangs | the guard (deadline, then 500 ms watchdog, which asks the kernel for its thread state) | the fallback; no gap | the guard kills it, SLM restarts it |
 | openMHA is starved of CPU | the guard (deadline; the watchdog sees a ready thread that gets no CPU) | the fallback; no gap | nothing: openMHA answers again when the load ends |
 | openMHA sends a late or broken block | the guard (deadline; NaN, size) | that block from the fallback; every sample limited | none needed |
-| the guard crashes | SLM | a short gap (0.17-0.26 s measured) | SLM restarts the guard; openMHA reconnects by itself |
+| the guard crashes | SLM | a short gap (0.3-1.2 s measured) | SLM restarts the guard; openMHA reconnects by itself |
 | io-snd crashes | `io-snd-run.sh` sees `/dev/snd/pcmC0D1c` disappear and exits | a gap until io-snd is back (see the [results](results/)) | SLM restarts io-snd, then the guard (session); openMHA reconnects by itself |
 | mha-resmgr crashes | SLM | nothing | restart; audio is unaffected |
 | A component keeps crashing | SLM | — | restarted up to 10 times a minute (`slm -R 10/min`), then left stopped |
