@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """trace_blocks.py - how long openMHA takes per block, from a QNX kernel trace (tracelogger + traceprinter).
 
 openMHA's audio thread (MHAIOqnxmsg) spends each block like this:
