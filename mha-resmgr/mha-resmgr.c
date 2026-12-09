@@ -202,6 +202,30 @@ static const char *check_line(const char *line, char *canon, int *rule)
     return policy_check(&pol, line, canon, rule, why, sizeof why);
 }
 
+/* For a checked assignment "name=value", fills undo with "name=<openMHA's current value>", so a write
+ * whose later line openMHA rejects can be put back. Returns -1 if the current value cannot be read. */
+static int undo_line(const char *canon, char *undo, size_t cap)
+{
+    size_t nl = strcspn(canon, "=?");
+    if (canon[nl] != '=' || nl + 6 >= cap)
+        return -1;
+    char q[POLICY_LINE_MAX + 8], out[LINE_MAX_LEN * 2];
+    size_t len = 0;
+    memcpy(q, canon, nl);
+    memcpy(q + nl, "?val", 5);
+    out[0] = '\0';
+    if (mha_command(q, out, &len, sizeof out) != 1)
+        return -1;
+    size_t vl = strcspn(out, "\n");
+    if (strncmp(out, "(MHA:", 5) == 0 || nl + 1 + vl >= cap)
+        return -1;
+    memcpy(undo, canon, nl);
+    undo[nl] = '=';
+    memcpy(undo + nl + 1, out, vl);
+    undo[nl + 1 + vl] = '\0';
+    return 0;
+}
+
 /* ---------- kept settings ---------- */
 
 /* Writes the kept settings to a temporary file and renames it over the state file, so a crash or power
@@ -400,10 +424,12 @@ static int io_write(resmgr_context_t *ctp, io_write_t *msg, RESMGR_OCB_T *ocb)
     ocb->len = 0;
     ocb->reply[0] = '\0';
     char *save = NULL, *copy = strdup(text);
+    int nlines = 0;
     for (char *line = strtok_r(copy, "\n", &save); line; line = strtok_r(NULL, "\n", &save)) {
         trim(line);
         if (!*line || *line == '#')
             continue;
+        ++nlines;
         int r;
         char canon[POLICY_LINE_MAX];
         const char *why = check_line(line, canon, &r);
@@ -419,8 +445,20 @@ static int io_write(resmgr_context_t *ctp, io_write_t *msg, RESMGR_OCB_T *ocb)
     }
     free(copy);
 
-    /* Pass 2: send, collecting openMHA's replies for the next read() on this open. */
-    int result = EOK, changed = 0;
+    /* Pass 2: send, collecting openMHA's replies for the next read() on this open. Each assignment first
+     * records openMHA's current value; if openMHA rejects a later line, the earlier ones are put back,
+     * so a write is applied whole or not at all. Kept settings change only when the whole write did. */
+    int result = EOK, nundo = 0, nkeep = 0;
+    char **undo = calloc((size_t)nlines + 1, sizeof *undo);
+    char **keep = calloc((size_t)nlines + 1, sizeof *keep);
+    int *keep_rule = calloc((size_t)nlines + 1, sizeof *keep_rule);
+    if (!undo || !keep || !keep_rule) {
+        free(undo);
+        free(keep);
+        free(keep_rule);
+        free(text);
+        return ENOMEM;
+    }
     save = NULL;
     for (char *line = strtok_r(text, "\n", &save); line; line = strtok_r(NULL, "\n", &save)) {
         trim(line);
@@ -433,7 +471,11 @@ static int io_write(resmgr_context_t *ctp, io_write_t *msg, RESMGR_OCB_T *ocb)
             result = EPERM; /* cannot happen: pass 1 checked the same text */
             break;
         }
+        char before[POLICY_LINE_MAX];
+        int have_before = undo_line(canon, before, sizeof before) == 0;
         int ok = mha_command(canon, ocb->reply, &ocb->len, sizeof ocb->reply);
+        if (ok == 1 && have_before && nundo < nlines)
+            undo[nundo++] = strdup(before);
         if (ok < 0) {
             ++n_errors;
             ocb->len += (size_t)snprintf(ocb->reply + ocb->len, sizeof ocb->reply - ocb->len,
@@ -447,13 +489,36 @@ static int io_write(resmgr_context_t *ctp, io_write_t *msg, RESMGR_OCB_T *ocb)
             result = EINVAL;
             break;
         }
-        if (r >= 0 && state_path) {
-            snprintf(kept[r], sizeof kept[r], "%s", canon);
-            ++changed;
+        if (r >= 0 && state_path && nkeep < nlines) {
+            keep_rule[nkeep] = r;
+            keep[nkeep++] = strdup(canon);
         }
     }
-    if (changed)
+    if (result == EINVAL && nundo) {
+        /* The failed line was not applied; undo the ones before it, newest first. */
+        char scratch[LINE_MAX_LEN * 2];
+        int restored = 0;
+        for (int i = nundo - 1; i >= 0; --i) {
+            size_t sl = 0;
+            if (undo[i] && mha_command(undo[i], scratch, &sl, sizeof scratch) == 1)
+                ++restored;
+        }
+        ocb->len += (size_t)snprintf(ocb->reply + ocb->len, sizeof ocb->reply - ocb->len,
+                                     "nothing applied: %d earlier setting(s) put back\n", restored);
+    }
+    if (result == EOK && nkeep) {
+        for (int i = 0; i < nkeep; ++i)
+            if (keep[i])
+                snprintf(kept[keep_rule[i]], sizeof kept[keep_rule[i]], "%s", keep[i]);
         save_state();
+    }
+    for (int i = 0; i < nlines; ++i) {
+        free(undo[i]);
+        free(keep[i]);
+    }
+    free(undo);
+    free(keep);
+    free(keep_rule);
     free(text);
     ocb->hdr.offset = 0;
     remember(ocb);

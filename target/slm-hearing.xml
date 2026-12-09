@@ -1,14 +1,19 @@
 <?xml version="1.0"?>
 <!-- QNX System Launch and Monitor (SLM) configuration for the hearing-aid chain.
      Start:  slm -V -R 10/min /data/slm-hearing.xml &   (hearing-up.sh)      Control: slmctl
-     Order:  io-snd (sound service) -> openMHA (processing) -> mha-resmgr (/dev/mha)
+     Order:  io-snd (sound service) -> hearing-guard (owns the device) -> openMHA (processing)
+             -> mha-resmgr (/dev/mha)
      Repair: a component killed by a signal is restarted at once (backoff 0; SLM's back-off grows with
              every restart, which made the third recovery in a minute 2 s slower than the first).
              -R 10/min stops a component that keeps crashing.
-             Each depends on the one before with state="session": when io-snd restarts, openMHA
-             restarts with it (its PCM handles died), and when openMHA restarts, mha-resmgr restarts
-             too. openMHA itself starts with the wearer's kept settings (openmha-run.sh), and
-             mha-resmgr replays them through its rules before /dev/mha reappears.
+             hearing-guard depends on io-snd with state="session": its PCM handles die with io-snd, so
+             it restarts with it. openMHA has no dependency: it gets its audio from the guard by message
+             passing and connects (and reconnects) by name on its own, so neither a sound-service crash
+             nor a guard restart restarts openMHA. While openMHA is gone, the guard plays the input itself, limited,
+             so the wearer never hears silence; if openMHA hangs, the guard's watchdog kills it and SLM
+             starts a new one. mha-resmgr depends on openMHA (session). openMHA starts with the
+             wearer's kept settings (openmha-run.sh), and mha-resmgr replays them through its rules
+             before /dev/mha reappears.
      Rules of /dev/mha (mha-rules.args): the wearer's volume (-40 ... 0 dB) and compression table
      (-10 ... 30 dB) may change within limits, recording may be switched on and off, and every
      other setting is read-only. openMHA's TCP control port listens on 127.0.0.1 only and answers
@@ -26,11 +31,23 @@
     <SLM:repair backoff="0">restart</SLM:repair>
   </SLM:component>
 
+  <SLM:component name="hearing-guard">
+    <!-- guard-run.sh sets the library path and exec's hearing-guard (same pid). -->
+    <SLM:command>/bin/sh</SLM:command>
+    <SLM:args>/data/guard-run.sh</SLM:args>
+    <SLM:depend state="session">io-snd</SLM:depend>
+    <SLM:stdout iomode="a">/tmp/hearing-guard.out</SLM:stdout>
+    <SLM:stderr iomode="a">/tmp/hearing-guard.out</SLM:stderr>
+    <SLM:waitfor wait="pathname" polltime="50:10000">/dev/name/local/hearing-guard</SLM:waitfor>
+    <SLM:repair backoff="0">restart</SLM:repair>
+  </SLM:component>
+
   <SLM:component name="openmha">
     <!-- openmha-run.sh sets the environment and exec's mha (same pid). -->
     <SLM:command>/bin/sh</SLM:command>
     <SLM:args>/data/openmha-run.sh</SLM:args>
-    <SLM:depend state="session">io-snd</SLM:depend>
+    <!-- No dependency on hearing-guard: a dependency makes SLM restart openMHA with the guard, and
+         openMHA does not need it. Its IO library connects to the guard by name and keeps trying. -->
     <SLM:stdout iomode="a">/tmp/mha.log</SLM:stdout>
     <SLM:stderr iomode="a">/tmp/mha.log</SLM:stderr>
     <SLM:repair backoff="0">restart</SLM:repair>

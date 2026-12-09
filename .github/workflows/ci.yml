@@ -11,17 +11,25 @@ jobs:
     name: /dev/mha policy (unit, property and fuzz tests)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Table and property tests (gcc, AddressSanitizer + UBSan)
         run: make -C mha-resmgr/tests test CC=gcc ITERATIONS=2000000
       - name: Fuzz (clang libFuzzer, 120 s)
         run: make -C mha-resmgr/tests fuzz FUZZ_SECONDS=120
 
+  guard:
+    name: hearing-guard output stage (table and property tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Every sample finite and within the ceiling (gcc, AddressSanitizer + UBSan)
+        run: make -C guard/tests test CC=gcc SAMPLES=5000000
+
   scripts:
     name: Shell and Python syntax
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: sh -n on every shell script
         run: |
           set -e

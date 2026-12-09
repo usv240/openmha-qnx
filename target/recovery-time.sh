@@ -1,46 +1,76 @@
 #!/bin/sh
-# recovery-time.sh: how long the sound stops when a component of the hearing chain dies, and where that
-# time goes. Usage: sh recovery-time.sh [rounds]. Needs the chain from hearing-up.sh.
-# For each kill, times (seconds after the kill; one poll takes ~0.3 s under QEMU, so that is the resolution):
-#   proc   the killed component is running again (new pid, started by SLM)
-#   mha    a new openMHA process exists
-#   audio  the virtio driver's playback byte counter grows again (read from the driver, so it does not
-#          depend on /dev/mha or on openMHA answering)
-#   dev    /dev/mha is back (mha-resmgr has replayed the wearer's settings)
+# recovery-time.sh: what the wearer hears when a part of the hearing chain fails, and for how long.
+# Usage: sh recovery-time.sh [rounds]. Needs the chain from hearing-up.sh.
+# For each fault:
+#   missing    audio that did not play, in ms: over a window from just before the fault to 3 s after
+#              recovery, the bytes the virtio driver played (its own counter, so independent of the parts
+#              under test) against 48 kHz x 2 ch x 2 bytes of wall time. A run with no fault first shows
+#              the error of this method (the counter is read by a separate program, ~0.15 s each).
+#   fallback   how long hearing-guard played the input itself (unprocessed, limited) before openMHA's
+#              output was back. Counted by the guard in 16 ms blocks, so exact to one block.
+#   openMHA    whether openMHA had to restart (it reconnects to a restarted guard instead).
+#   /dev/mha   when the control path is back, if it went away (only an openMHA restart takes it away).
 export LD_LIBRARY_PATH=/data/snd/lib:/data/snd/dll:$LD_LIBRARY_PATH
 played() { /data/snd/vsnd/vsnd-info 2>/dev/null | sed -n 's/.*bytes_submitted=\([0-9]*\).*/\1/p'; }
-pid() { pidin -p "$1" -F '%a' 2>/dev/null | tail -n +2 | head -1 | tr -d ' '; }
+pid() { pidin -F '%a %N' 2>/dev/null | awk -v n="$1" '$2 == n { print $1; exit }'; }
+gs() { sed -n "s/^$1 //p" /tmp/hearing-guard.status 2>/dev/null; }
 now() { date +%s.%N; }
+RATE=192000 # bytes per second: 48 kHz, 2 channels, 16 bit
+# stamp: "time bytes", the time taken half-way through reading the counter
+stamp() { a=$(now); b=$(played); c=$(now); echo "$a $c $b" | awk '{printf "%.4f %s", ($1 + $2) / 2, $3}'; }
+# missing <stamp before> <stamp after>: ms of audio not played in between
+missing() { echo "$1 $2" | awk -v r=$RATE '{printf "%.0f", (($3 - $1) * r - ($4 - $2)) / r * 1000}'; }
 since() { echo "$1 $(now)" | awk '{printf "%.1f", $2 - $1}'; }
 
 measure() { # $1 = label, $2 = signal, $3 = process name
     waitfor /dev/mha 30 >/dev/null 2>&1; sleep 4
-    p0=$(pid $3); m0=$(pid mha); last=$(played)
-    t0=$(now); slay -s $2 $3 >/dev/null
-    tp=""; tm=""; ta=""; td=""; gone=""
+    m0=$(pid mha); g0=$(pid hearing-guard); fb0=$(gs fallback); k0=$(gs watchdog_kills); last=$(played)
+    s0=$(stamp); t0=$(now); slay -s $2 $3 >/dev/null
+    stopped=""; ta=""; tp=""; td=""; gone=""
     while :; do
         el=$(since $t0)
-        [ "${el%.*}" -ge 60 ] && { echo "$1: not recovered after 60 s (proc ${tp:--} mha ${tm:--} audio ${ta:--} dev ${td:--})"; return; }
-        p=$(pid $3); m=$(pid mha); b=$(played)
-        [ -z "$tp" ] && [ -n "$p" ] && [ "$p" != "$p0" ] && tp=$el
-        [ -z "$tm" ] && [ -n "$m" ] && [ "$m" != "$m0" ] && tm=$el
+        [ "${el%.*}" -ge 60 ] && { echo "$1: not recovered after 60 s"; return; }
+        b=$(played)
+        if [ -n "$b" ] && [ -n "$last" ] && [ "$b" -gt "$last" ]; then
+            [ -n "$stopped" ] && [ -z "$ta" ] && ta=$el
+        elif [ -z "$ta" ]; then
+            stopped=1
+        fi
+        [ -n "$b" ] && last=$b
         [ -e /dev/mha ] || gone=1
         [ -z "$td" ] && [ -n "$gone" ] && [ -e /dev/mha ] && td=$el
-        # audio back: counter grows after the new openMHA exists (or after the io-snd restart)
-        [ -z "$ta" ] && [ -n "$tm" ] && [ -n "$b" ] && [ -n "$last" ] && [ "$b" -gt "$last" ] && ta=$el
-        [ -n "$b" ] && last=$b
-        [ -n "$ta" ] && [ -n "$td" ] && break
+        g=$(pid hearing-guard)
+        if [ -z "$tp" ] && [ "$(gs mode)" = processing ]; then
+            # openMHA's output is playing again: through a new guard, or after a fallback of this one
+            if [ -n "$g" ] && [ "$g" != "$g0" ]; then tp=$el
+            elif [ "$(gs fallback)" -gt "$fb0" ]; then tp=$el; fi
+        fi
+        [ -n "$tp" ] && { [ -z "$gone" ] || [ -n "$td" ]; } && { [ -z "$stopped" ] || [ -n "$ta" ]; } && break
         sleep 0.1
     done
-    echo "$1: $3 running again ${tp}s, openMHA ${tm}s, audio ${ta}s, /dev/mha ${td}s"
+    sleep 3; s1=$(stamp)
+    if [ "${s1#* }" -lt "${s0#* }" ]; then
+        # io-snd restarted, and the driver's counter with it: only the poll can say when sound was back.
+        s="silent until ${ta} s (driver restarted; poll resolution ~0.3 s)"
+    else
+        s="missing $(missing "$s0" "$s1") ms"
+    fi
+    # Blocks the guard played from its fallback in this window (a restarted guard counts from 0).
+    [ "$(pid hearing-guard)" = "$g0" ] && fb=$(( $(gs fallback) - fb0 )) || fb=$(gs fallback)
+    [ "$(pid mha)" = "$m0" ] && m="openMHA kept running" || m="openMHA restarted, /dev/mha back after ${td} s"
+    w=""; [ "$(gs watchdog_kills)" != "$k0" ] && [ "$(pid hearing-guard)" = "$g0" ] && w=", stopped by the guard's watchdog"
+    echo "$1: $s; unprocessed (fallback) $(( fb * 16 )) ms, openMHA output at ${tp} s; $m$w"
 }
 
-# Killing mha-resmgr must not touch audio: the counter keeps growing during its restart.
 waitfor /dev/mha 30 >/dev/null 2>&1; sleep 2
+for i in 1 2 3; do s0=$(stamp); sleep 6; s1=$(stamp); echo "no fault, 6 s: missing $(missing "$s0" "$s1") ms"; done
+# Killing mha-resmgr must not touch audio: the counter keeps growing during its restart.
 a=$(played); slay -s KILL mha-resmgr >/dev/null; sleep 1; b=$(played); sleep 1; c=$(played)
-[ "$b" -gt "$a" ] && [ "$c" -gt "$b" ] && echo "kill -9 mha-resmgr: audio did not stop ($a -> $b -> $c bytes)" \
+[ "$b" -gt "$a" ] && [ "$c" -gt "$b" ] && echo "kill -9 mha-resmgr: sound never stopped ($a -> $b -> $c bytes)" \
     || echo "kill -9 mha-resmgr: audio stopped ($a $b $c)"
 for r in $(seq 1 ${1:-3}); do
     measure "kill -9 openMHA" KILL mha
+    measure "SIGSTOP openMHA (hang)" STOP mha
+    measure "kill -9 hearing-guard" KILL hearing-guard
     measure "SIGABRT io-snd" ABRT io-snd
 done
