@@ -14,8 +14,9 @@ send()  { echo "$1" > /dev/mha 2>/dev/null; }                 # write()'s status
 value() { echo "$1?val" > /dev/mha 2>/dev/null; cat /dev/mha 2>/dev/null | grep -v -E '^\(MHA|^$' | tail -1; }
 blocks() { value io.processed_blocks; }
 gs() { sed -n "s/^$1 //p" /tmp/hearing-guard.status 2>/dev/null; }
-# The guard is "processing" unless a block just came late; under QEMU a block in 25-50 can, so wait up to 2 s
-processing() { i=0; while [ "$(gs mode)" != processing ] && [ $i -lt 20 ]; do sleep 0.1; i=$((i+1)); done; [ "$(gs mode)" = processing ]; }
+# openMHA's output is playing: the guard's count of blocks it played from openMHA grows (its status is written
+# every 500 ms). A single look at the mode is not enough: under QEMU a block in 25-50 comes late.
+processing() { p0=$(gs processed); sleep 1.2; [ "$(gs processed)" -gt "${p0:-0}" ]; }
 pids()  { pidin -p "$1" -F '%a' 2>/dev/null | tail -n +2 | head -1 | tr -d ' '; }
 # flowing: the virtio driver's playback byte counter grows over 2 s. Read from the driver, so it does
 # not depend on /dev/mha or on openMHA answering.
@@ -133,6 +134,7 @@ gp=$(pidin -p hearing-guard -F '%b %p' 2>/dev/null | awk '$1 == 1 { print $2 }')
 wp=$(pidin -p hearing-guard -F '%b %p' 2>/dev/null | awk '$1 == 2 { print $2 }')
 [ "$gp" = "53f" ] && ok "hearing-guard's audio thread runs at SCHED_FIFO 53, above openMHA's audio thread (50)" || bad "guard priority $gp"
 [ "$wp" = "10r" ] && ok "its log and status writer runs at 10: no file I/O at the audio thread's priority" || bad "writer priority $wp"
+[ "$(gs fallback_compression)" = "-20:3.0" ] && ok "the guard compresses its fallback (above -20 dB, ratio 3), so a fault keeps loud sounds down" || bad "fallback compression $(gs fallback_compression)"
 [ "$(gs ceiling)" = "0.2" ] && ok "the guard limits every block to 0.2 full scale itself, whatever openMHA sends" || bad "guard ceiling $(gs ceiling)"
 processing && [ "$(gs client_pid)" = "$(pids mha)" ] \
     && ok "openMHA (pid $(pids mha)) is the guard's client, and its output is playing" || bad "guard mode $(gs mode) client $(gs client_pid)"
@@ -152,6 +154,10 @@ n=$(( $(gs blocks) - b0 )); b=$(played)
 [ "$n" -ge 250 ] && [ "$b" -gt "$a" ] \
     && ok "20 threads flooding the guard with refused messages for 5 s did not stop the sound ($n blocks played)" \
     || bad "flood: $n blocks in 5 s, bytes $a -> $b"
+on -u 1500:1500 sleep 30 & sleep 1; sp=$(pidin -F '%a %U %N' | awk '$2 == 1500 && $3 == "sleep" { print $1; exit }')
+/data/priv-probe 1501 "$sp" > /tmp/priv-probe.txt 2>&1 \
+    && ok "the guard's privileges, applied by priv-probe: openMHA's thread state readable, SIGKILL allowed, SIGTERM, SIGSTOP and setuid(0) refused" \
+    || bad "priv-probe: $(tr '\n' ';' < /tmp/priv-probe.txt)"
 gpid=$(pids hearing-guard)
 [ "$(pidin -p hearing-guard -F '%U' 2>/dev/null | tail -1 | tr -d ' ')" = 1501 ] \
     && ok "the guard runs as its own user (1501), not root and not openMHA's" || bad "guard uid $(pidin -p hearing-guard -F '%U' | tail -1)"

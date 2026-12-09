@@ -4,7 +4,7 @@
 #   host/run-qemu.sh none   (or host\run-qemu.ps1 -Audio silent)   then:   host/collect-results.sh
 # Env: QNX_SSH_KEY (default ~/.ssh/qnx_vm), QNX_SSH_PORT (2222), WORK (for the build summary, default
 # ~/openmha-qnx-work; skipped if absent, e.g. when the image was built in WSL and this runs on Windows).
-# Takes about 20 minutes. Restarts parts of the hearing chain on purpose (recovery tests).
+# Takes about 25 minutes. Restarts parts of the hearing chain on purpose (recovery tests).
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; REPO="$(cd "$HERE/.." && pwd)"; R="$REPO/docs/results"
 KEY=${QNX_SSH_KEY:-$HOME/.ssh/qnx_vm}; PORT=${QNX_SSH_PORT:-2222}
@@ -28,6 +28,10 @@ echo "steady state";   { stamp "60 s of the running chain, no faults: blocks ope
 echo "recovery, tone"; { stamp "target/recovery-time.sh -t 3 (test tone in place of the microphone)"; q 'sh /data/recovery-time.sh -t 3 2>&1'; } > "$R/recovery-tone-qnx.txt"
 scp "${O[@]}" -P "$PORT" -O root@127.0.0.1:/tmp/guard-levels.txt root@127.0.0.1:/tmp/guard-faults.txt "$R/" >/dev/null
 $PY "$HERE/plot-levels.py" "$R/guard-levels.txt" "$R/guard-faults.txt" "$R/guard-levels.png" > "$R/guard-levels-summary.txt"   || echo "plot-levels.py failed (needs matplotlib); the raw record is in $R/guard-levels.txt"
+echo "chaos";          { stamp "target/chaos.sh 120 (random faults, test tone in place of the microphone)"; q 'sh /data/chaos.sh 120 2>&1'; } > "$R/chaos-qnx.txt"
+scp "${O[@]}" -P "$PORT" -O root@127.0.0.1:/tmp/guard-levels.txt "$R/chaos-levels.txt" >/dev/null
+scp "${O[@]}" -P "$PORT" -O root@127.0.0.1:/tmp/guard-faults.txt "$R/chaos-faults.txt" >/dev/null
+$PY "$HERE/plot-levels.py" "$R/chaos-levels.txt" "$R/chaos-faults.txt" "$R/chaos-levels.png" > "$R/chaos-levels-summary.txt" || true
 echo "delay";          { stamp "target/delay-test.sh 20 (clicks in place of the microphone)"; q 'sh /data/delay-test.sh 20 2>&1'; } > "$R/delay-qnx.txt"
 { stamp "/tmp/hearing-guard.log after the recovery and load tests"; q 'cat /tmp/hearing-guard.log'; } > "$R/guard-log-qnx.txt"
 echo "unit tests";     { stamp "target/run-unit-tests.sh"; q 'sh /data/run-unit-tests.sh 2>&1'; } > "$R/unit-tests-qnx.txt"
@@ -40,7 +44,7 @@ rm -rf "$T"
 W=${WORK:-$HOME/openmha-qnx-work}
 [ -f "$W/out/build-summary.txt" ] && cp "$W/out/build-summary.txt" "$W/out/unit-test-dirs.txt" "$R/"
 grep -h -E '^summary|^runners|^total tests' "$R/test-hearing-qnx.txt" "$R/unit-tests-qnx.txt"
-cat "$R/steady-state-qnx.txt" "$R/recovery-time-qnx.txt" "$R/load-test-qnx.txt" "$R/guard-levels-summary.txt" "$R/delay-qnx.txt"
+cat "$R/steady-state-qnx.txt" "$R/recovery-time-qnx.txt" "$R/load-test-qnx.txt" "$R/guard-levels-summary.txt" "$R/chaos-qnx.txt" "$R/delay-qnx.txt"
 # openMHA's answer time per block from a kernel trace (needs traceprinter: source ~/qnx800/qnxsdp-env.sh).
 if command -v "${TRACEPRINTER:-traceprinter}" >/dev/null; then
   echo "trace-blocks"; { for i in 1 2 3; do bash "$HERE/trace-blocks.sh" 10; echo; done; } > "$R/trace-blocks-qnx.txt"

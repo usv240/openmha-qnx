@@ -27,6 +27,9 @@
  * Usage: hearing-guard [-n name] [-c ceiling] [-g fallback gain dB] [-d deadline ms] [-w watchdog ms]
  *                      [-u client uid] [-p priority] [-s status file] [-l log file] [-D device]
  *                      [-t tone[:dB] | click[:dB]] [-r level record file] [-U run as uid]
+ *                      [-k threshold dB[:ratio]]
+ *   -k compresses the fallback (guard_dsp.h: 5 ms attack, 100 ms release, default ratio 3), so a fault
+ *      does not also take the protection from loud sounds away; off by default.
  *   -t replaces the microphone with a test signal (guard_dsp.h), to check the output for gaps and to
  *      measure the delay when the real input is silent; -r writes one line per block: time, block,
  *      what was played, input and output level.
@@ -40,6 +43,7 @@
 #include "guard_dsp.h"
 #include "guard_msg.h"
 #include "guard_watch.h"
+#include "guard_priv.h"
 
 #include <devctl.h>
 #include <fcntl.h>
@@ -68,6 +72,8 @@ static double deadline_ms = 12.0, watchdog_ms = 500.0;
 static uid_t client_uid = 0, run_uid = (uid_t)-1;
 static int prio = 53;
 static struct guard_test test;
+static struct guard_comp comp; /* -k: the fallback's compressor */
+static float comp_thr_db = -20.0f, comp_ratio = 1.0f;
 
 static int chid;
 static int client_scoid; /* the one client (openMHA), 0 if none */
@@ -215,12 +221,14 @@ static void write_status(const struct stats *s)
             "mode %s\nclient_pid %d\nblocks %ld\nprocessed %ld\nfallback %ld\nlate %ld\nclamped_samples %ld\n"
             "watchdog_kills %ld\nstarved_waits %ld\ndevice_restarts %ld\nclients %ld\nsilent_blocks %ld\n"
             "log_lines_lost %ld\nlast_fallback_ms %.0f\nlongest_fallback_ms %.0f\nceiling %g\n"
-            "fallback_gain_db %.1f\ndeadline_ms %.1f\nwatchdog_ms %.0f\nblock_ms %.1f\ntest_signal %s\n"
+            "fallback_gain_db %.1f\nfallback_compression %.0f:%.1f\ndeadline_ms %.1f\nwatchdog_ms %.0f\n"
+            "block_ms %.1f\ntest_signal %s\n"
             "capture_backlog_ms %.1f\nanswer_ms %.1f\nplayback_queue_ms %.1f\nopenmha_delay_ms %.1f\n"
             "openmha_delay_range_ms %.1f-%.1f\ndelay_measurements %ld\nend_to_end_ms %.1f\n",
             s->processing ? "processing" : "fallback", (int)s->client_pid, s->blocks, s->processed, s->fallback,
             s->late, s->clamped, s->kills, s->starved, s->dev_restarts, s->clients, s->silent, s->log_lost,
-            s->last_fb_ms, s->longest_fb_ms, (double)ceiling, (double)fb_gain_db, deadline_ms, watchdog_ms,
+            s->last_fb_ms, s->longest_fb_ms, (double)ceiling, (double)fb_gain_db,
+            (double)comp_thr_db, (double)comp_ratio, deadline_ms, watchdog_ms,
             BLOCK_MS, test.kind == GUARD_TEST_TONE ? "tone" : test.kind == GUARD_TEST_CLICK ? "click" : "none",
             s->backlog_ms / n, s->answer_ms / n, s->queue_ms / n, delay, s->delays ? s->delay_min_ms : 0,
             s->delays ? s->delay_max_ms : 0, s->delays,
@@ -571,34 +579,20 @@ static void measure_click(int got, int clicked)
     }
 }
 
-/* Become uid (and gid) `uid`, keeping only what the watchdog needs from root; see the top of the file. */
-static int drop_root(uid_t uid)
-{
-    int err = procmgr_ability(0,
-        PROCMGR_ADN_NONROOT | PROCMGR_AOP_ALLOW | PROCMGR_AOP_LOCK | PROCMGR_AID_XPROCESS_QUERY,
-        PROCMGR_ADN_NONROOT | PROCMGR_AOP_ALLOW | PROCMGR_AOP_LOCK | PROCMGR_AOP_SUBRANGE | PROCMGR_AID_SIGNAL,
-        (uint64_t)SIGKILL, (uint64_t)SIGKILL,
-        PROCMGR_ADN_NONROOT | PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK | PROCMGR_AID_SETUID,
-        PROCMGR_AID_EOL);
-    if (err != EOK) {
-        fprintf(stderr, "hearing-guard: procmgr_ability: %s\n", strerror(err));
-        return -1;
-    }
-    if (setgroups(0, NULL) != 0 || setgid((gid_t)uid) != 0 || setuid(uid) != 0) {
-        fprintf(stderr, "hearing-guard: cannot become uid %d: %s\n", (int)uid, strerror(errno));
-        return -1;
-    }
-    return 0;
-}
-
 int main(int argc, char **argv)
 {
     int c;
-    while ((c = getopt(argc, argv, "n:c:g:d:w:u:p:s:l:D:t:r:U:")) != -1) {
+    while ((c = getopt(argc, argv, "n:c:g:k:d:w:u:p:s:l:D:t:r:U:")) != -1) {
         switch (c) {
         case 'n': name = optarg; break;
         case 'c': ceiling = strtof(optarg, NULL); break;
         case 'g': fb_gain_db = strtof(optarg, NULL); break;
+        case 'k': {
+            char *colon = strchr(optarg, ':');
+            comp_thr_db = strtof(optarg, NULL);
+            comp_ratio = colon ? strtof(colon + 1, NULL) : 3.0f;
+            break;
+        }
         case 'd': deadline_ms = atof(optarg); break;
         case 'w': watchdog_ms = atof(optarg); break;
         case 'u': client_uid = (uid_t)atoi(optarg); break;
@@ -623,7 +617,7 @@ int main(int argc, char **argv)
         default:
             fprintf(stderr, "usage: %s [-n name] [-c ceiling] [-g fallback dB] [-d deadline ms] [-w watchdog ms] "
                             "[-u uid] [-p priority] [-s status] [-l log] [-D device] [-t tone|click[:dB]] "
-                            "[-r level record] [-U run as uid]\n", argv[0]);
+                            "[-r level record] [-U run as uid] [-k threshold:ratio]\n", argv[0]);
             return 1;
         }
     }
@@ -635,6 +629,11 @@ int main(int argc, char **argv)
         return 1;
     }
     fb_gain = powf(10.0f, fb_gain_db / 20.0f);
+    if (!(comp_thr_db >= -60.0f && comp_thr_db <= 0.0f) || !(comp_ratio >= 1.0f && comp_ratio <= 20.0f)) {
+        fprintf(stderr, "hearing-guard: -k threshold:ratio needs -60 <= threshold <= 0 dB, 1 <= ratio <= 20\n");
+        return 1;
+    }
+    guard_comp_init(&comp, comp_thr_db, comp_ratio, LAB_RATE);
     signal(SIGPIPE, SIG_IGN);
     if (run_uid != (uid_t)-1) {
         /* openMHA's user must not be able to signal the guard: never the same user, never root. */
@@ -642,7 +641,7 @@ int main(int argc, char **argv)
             fprintf(stderr, "hearing-guard: -U must be a user other than root and the client (-u)\n");
             return 1;
         }
-        if (drop_root(run_uid) != 0)
+        if (guard_drop_root("hearing-guard", run_uid) != 0)
             return 1;
     }
 
@@ -723,6 +722,7 @@ int main(int argc, char **argv)
                 ++st.processed;
             } else {
                 guard_fallback(in_f, out_f, N, fb_gain);
+                guard_compress(&comp, out_f, LAB_PERIOD, LAB_CHANNELS);
                 ++st.fallback;
             }
             set_mode(got);

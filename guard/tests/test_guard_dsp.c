@@ -173,11 +173,57 @@ static void signals_and_watchdog(void)
     printf("test signals, level meter, peak finder, watchdog decision: checked\n");
 }
 
+/* The fallback's compressor: below the threshold nothing changes, above it the level grows 1/ratio dB
+ * per dB once the envelope has settled, and it never makes anything louder or non-finite. */
+static void compressor(void)
+{
+    enum { F = 768, C = 2 };
+    static float b[F * C];
+    struct guard_comp c;
+    const float levels[] = { -40, -30, -20, -10, -6 };
+    for (unsigned li = 0; li < sizeof levels / sizeof *levels; ++li) {
+        guard_comp_init(&c, -20.0f, 3.0f, 48000);
+        double ph = 0;
+        float amp = powf(10.0f, levels[li] / 20.0f), out_peak = 0;
+        for (int k = 0; k < 40; ++k) { /* 640 ms: the 100 ms release has long settled */
+            for (int f = 0; f < F; ++f, ph += 2 * M_PI * 1000.0 / 48000)
+                b[f * C] = b[f * C + 1] = amp * (float)sin(ph);
+            guard_compress(&c, b, F, C);
+            if (k == 39)
+                for (int i = 0; i < F * C; ++i)
+                    out_peak = fabsf(b[i]) > out_peak ? fabsf(b[i]) : out_peak;
+        }
+        float want = levels[li] <= -20 ? levels[li] : -20.0f + (levels[li] + 20.0f) / 3.0f;
+        float got = 20.0f * log10f(out_peak);
+        CHECK(fabsf(got - want) < 0.6f, "1 kHz at %g dB peak: out %.2f dB, want %.2f", (double)levels[li],
+              (double)got, (double)want);
+    }
+    /* any input: output finite where the input was, and never louder than the input */
+    guard_comp_init(&c, -30.0f, 4.0f, 48000);
+    for (int k = 0; k < 200; ++k) {
+        static float in[F * C];
+        for (int i = 0; i < F * C; ++i)
+            b[i] = in[i] = (next32() & 7) ? (float)((int32_t)next32()) / 2147483648.0f : any_float();
+        guard_compress(&c, b, F, C);
+        for (int i = 0; i < F * C; ++i) {
+            if (isfinite(in[i]))
+                CHECK(isfinite(b[i]) && fabsf(b[i]) <= fabsf(in[i]), "sample %g became %g", (double)in[i], (double)b[i]);
+        }
+    }
+    /* ratio 1: off */
+    guard_comp_init(&c, -40.0f, 1.0f, 48000);
+    b[0] = 0.9f;
+    guard_compress(&c, b, 1, 1);
+    CHECK(b[0] == 0.9f, "ratio 1 changed a sample");
+    printf("fallback compressor: checked\n");
+}
+
 int main(int argc, char **argv)
 {
     long samples = argc > 1 ? atol(argv[1]) : 1000000;
     table();
     signals_and_watchdog();
+    compressor();
     properties(samples);
     printf("%ld checks, %ld failed\n", checks, failed);
     return failed != 0;
