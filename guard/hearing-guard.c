@@ -322,7 +322,12 @@ static int handle(int rcvid, const struct _msg_info *info)
         }
         return 0;
     }
-    if (rx.type == _IO_CONNECT) { /* name_open() */
+    if (rx.type == _IO_CONNECT) { /* name_open(): only openMHA's user gets a connection at all */
+        struct _client_info ci;
+        if (ConnectClientInfo(info->scoid, &ci, 0) == -1 || ci.cred.euid != client_uid) {
+            MsgError(rcvid, EPERM);
+            return 0;
+        }
         MsgReply(rcvid, EOK, NULL, 0);
         return 0;
     }
@@ -392,13 +397,18 @@ static int handle(int rcvid, const struct _msg_info *info)
     return 0;
 }
 
-/* Receives until the awaited block arrives or timeout_ms passes; 0 handles only what is queued.
+/* Receives until the awaited block arrives or timeout_ms passes; 0 handles what is queued, but at most
+ * POLL_MAX messages, so a sender that keeps the queue full cannot hold the audio thread: a wait ends at
+ * its deadline, a poll after POLL_MAX messages, and the block is played either way.
  * Returns early (0) if the client goes away while it waits: nothing more can arrive for this block. */
+#define POLL_MAX 16
 static int receive(double timeout_ms)
 {
-    int waiting = timeout_ms > 0;
+    int waiting = timeout_ms > 0, polled = 0;
     double end = now() + timeout_ms / 1000.0;
     for (;;) {
+        if (!waiting && polled++ >= POLL_MAX)
+            return 0;
         double left = end - now();
         uint64_t ns = left > 0 ? (uint64_t)(left * 1e9) : 0;
         TimerTimeout(CLOCK_MONOTONIC, _NTO_TIMEOUT_RECEIVE, NULL, &ns, NULL);
@@ -574,7 +584,7 @@ static int drop_root(uid_t uid)
         fprintf(stderr, "hearing-guard: procmgr_ability: %s\n", strerror(err));
         return -1;
     }
-    if (setgid((gid_t)uid) != 0 || setuid(uid) != 0) {
+    if (setgroups(0, NULL) != 0 || setgid((gid_t)uid) != 0 || setuid(uid) != 0) {
         fprintf(stderr, "hearing-guard: cannot become uid %d: %s\n", (int)uid, strerror(errno));
         return -1;
     }
