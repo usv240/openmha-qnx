@@ -1,6 +1,6 @@
 id: qnx-audio-qemu
 title: Sound on QNX 8.0 in QEMU: from a Silent VM to a Supervised Real-Time Audio App
-summary: Give a QNX 8.0 QEMU guest a sound card, play and loop back audio with libasound, keep it running under CPU load with SCHED_FIFO, restart it with SLM, and guard a setting with a resource manager.
+summary: Give a QNX 8.0 QEMU guest a sound card, play and loop back audio with libasound, keep it running under CPU load with SCHED_FIFO, restart it with SLM, guard a setting with a resource manager, and keep sound playing through a crash with message passing.
 categories: Audio, Porting & Open Source
 tags: intermediate
 platforms: QEMU
@@ -22,9 +22,12 @@ QEMU virtio-sound-pci ─► virtio-snd driver ─► io-snd (no software mixer)
                                                                                           (SCHED_FIFO)
                                                /dev/tone (your resource manager) ─────────────┘
            QNX System Launch and Monitor (SLM) starts io-snd and your program, and restarts them
+
+and at the end, a guard that keeps sound playing while the processing crashes:
+libasound ─► guard (owns the device, SCHED_FIFO 53) ◄── MsgSend / MsgReply ──► proc (the processing, 50)
 ```
 
-Everything here comes from [openmha-qnx](https://github.com/usv240/openmha-qnx), a port of the openMHA hearing-aid library to QNX 8.0. You do not build openMHA in this codelab. You build only the small pieces, so you can finish in about an hour.
+Everything here comes from [openmha-qnx](https://github.com/usv240/openmha-qnx), a port of the openMHA hearing-aid library to QNX 8.0. You do not build openMHA in this codelab. You build only the small pieces, so you can finish in about 75 minutes.
 
 **What you will learn:**
 
@@ -34,6 +37,7 @@ Everything here comes from [openmha-qnx](https://github.com/usv240/openmha-qnx),
 * How a `SCHED_FIFO` audio thread keeps sound flowing while other software loads the CPU, and how to measure it
 * How to make QNX SLM restart io-snd and your program, including the wrapper io-snd needs
 * How to write a resource manager that refuses unsafe settings with `EPERM`
+* How to keep sound playing while the processing crashes, with `MsgSend()`, `MsgReply()` and a deadline on `MsgReceive()`
 
 **What you will need:**
 
@@ -184,7 +188,7 @@ You should see the list of `~/qnx-audio-lab/out`:
 | `qnx-snd.tar` | io-snd, `libasound.so.5`, `aplay`/`arecord`, the mixer DLLs, the driver, `vsnd-info` and the driver's config |
 | `slm-pkg.tar` | `slm`, `slmctl` and the two libraries SLM needs (step 7) |
 | `snd-start.sh` | Unpacks `qnx-snd.tar` to `/data/snd` and starts io-snd with the mixer off |
-| `tone`, `loopback`, `toned`, `hog` | Programs for steps 5 to 8 |
+| `tone`, `loopback`, `toned`, `guard`, `proc`, `hog` | Programs for steps 5 to 9 |
 | `io-snd-run.sh`, `loopback-run.sh`, `slm-audio.xml`, `hog.sh` | Scripts for steps 6 and 7 |
 
 Copy them to the guest:
@@ -464,7 +468,7 @@ slay -s ABRT io-snd; sleep 8; tail -4 /tmp/io-snd.log; grep pid /tmp/loopback.lo
 vsnd-info | tail -1; sleep 2; vsnd-info | tail -1
 ```
 
-You should see `io-snd-run: /dev/snd/pcmC0D1c is gone, io-snd has died`, then `io-snd-run: io-snd up (...)`, a third `loopback` pid, and a `bytes_submitted` value that grows between the two `vsnd-info` lines: audio flows again. In the full openMHA chain, sound came back about 2.1 s after `kill -9` of the audio program and about 3 s after an io-snd crash.
+You should see `io-snd-run: /dev/snd/pcmC0D1c is gone, io-snd has died`, then `io-snd-run: io-snd up (...)`, a third `loopback` pid, and a `bytes_submitted` value that grows between the two `vsnd-info` lines: audio flows again. SLM restarts the program, but the restart is silence. Step 9 removes that silence for crashes of the processing.
 
 Stop everything before the next step:
 
@@ -580,6 +584,115 @@ A rule at `/dev/tone` only helps if nothing can change the level another way. In
 
 ---
 
+## Never silent: a guard process over message passing
+Duration: 10:00
+
+SLM restarts a crashed audio program, but the restart takes time, and in step 7 that time is silence. For a hearing aid a second of silence is the failure that matters most. A process cannot avoid crashing, but you can make sure its crash does not reach the speaker.
+
+Split the program in two:
+
+```text
+                         MsgSend(output of block n) ─►
+io-snd ◄─► guard (SCHED_FIFO 53)                        proc (SCHED_FIFO 50): the processing
+  owns the device       ◄─ MsgReply(input of block n+1)   owns no device
+```
+
+`guard.c` owns the sound device and is small enough to read in a few minutes. `proc.c` is the "processing", a stand-in for a real algorithm: it lowers the level. Every 16 ms block the guard reads the input, replies to `proc` with it, and waits up to 12 ms for the processed block. If the block came in time, it plays that. If not (`proc` crashed, hung or was late), it plays the input itself. Either way it limits every sample to half of full scale. So a crash in the processing costs processing, never sound.
+
+### One message, a reply as the next input
+
+`labmsg.h` defines the only message: a 16-bit type, a sequence number and one block of samples. `proc` sends its output and stays blocked until the guard replies with the next input, so one `MsgSend()` per block both delivers a result and fetches the next job. The data is copied once each way by the kernel, with no shared memory and no locks:
+
+```c
+int coid = name_open("lab-guard", 0);              /* finds /dev/name/local/lab-guard */
+while (MsgSend(coid, &b, sizeof b, &b, sizeof b) != -1) {
+    for (int i = 0; i < LAB_MSG_SAMPLES; ++i)       /* b now holds the next input block */
+        b.pcm[i] = (int16_t)(b.pcm[i] * gain);
+}                                                   /* the guard has gone: connect again */
+```
+
+### A deadline on MsgReceive
+
+The guard creates its own channel and gives it a name:
+
+```c
+int chid = ChannelCreate(_NTO_CHF_FIXED_PRIORITY | _NTO_CHF_UNBLOCK | _NTO_CHF_DISCONNECT);
+dispatch_t *dpp = dispatch_create_channel(chid, DISPATCH_FLAG_NOLOCK);
+name_attach(dpp, "lab-guard", 0);
+```
+
+* `_NTO_CHF_FIXED_PRIORITY`: normally a server thread that receives a message runs at the sender's priority (priority inheritance). Here the sender is the lower-priority `proc`, and the guard must keep its own priority.
+* `_NTO_CHF_UNBLOCK`: if `proc` is killed while it waits for a reply, the kernel sends the guard a pulse rather than unblocking `proc` behind its back. The guard answers with `MsgError()`.
+* `_NTO_CHF_DISCONNECT`: when `proc` goes away, the guard gets a pulse and stops waiting for it at once.
+
+Waiting with a deadline is one kernel call before `MsgReceive()`:
+
+```c
+uint64_t ns = left > 0 ? (uint64_t)(left * 1e9) : 0;          /* time left before the deadline */
+TimerTimeout(CLOCK_MONOTONIC, _NTO_TIMEOUT_RECEIVE, NULL, &ns, NULL);
+int rcvid = MsgReceive(chid, &m, sizeof m, NULL);              /* -1 with ETIMEDOUT: too late */
+```
+
+`TimerTimeout()` arms a timeout for the next blocking kernel call only. A timeout of 0 means "take only what is already queued": the guard uses it to collect a late answer without waiting for it.
+
+### Try it (target)
+
+`snd-start.sh` starts io-snd, if it is not still running from the previous step:
+
+```sh
+sh /data/snd-start.sh
+export LD_LIBRARY_PATH=/data/snd/lib:$LD_LIBRARY_PATH
+/data/guard > /tmp/guard.log 2>&1 & G=$!
+sleep 1; /data/proc > /tmp/proc.log 2>&1 & P=$!
+sleep 4; kill -9 $P                                    # the processing crashes
+sleep 2; /data/proc >> /tmp/proc.log 2>&1 & P=$!       # ... and is back 2 s later
+sleep 3; kill -STOP $P; sleep 1; kill -CONT $P         # the processing hangs for 1 s
+sleep 3; kill -9 $G                                    # the guard itself crashes
+sleep 2; /data/guard >> /tmp/guard.log 2>&1 & G=$!
+sleep 12; cat /tmp/guard.log /tmp/proc.log
+```
+
+From a run on QNX 8.0 in QEMU:
+
+```text
+guard: pid 156164118, deadline 12 ms of each 16 ms block
+guard: block 54: processed audio again after 53 blocks (848 ms) of fallback, none silent
+guard: block 304: no answer in time, playing the input itself
+guard: block 433: processed audio again after 129 blocks (2064 ms) of fallback, none silent
+guard: block 621: no answer in time, playing the input itself
+guard: 622 blocks played: 438 processed, 184 fallback
+guard: block 686: processed audio again after 65 blocks (1040 ms) of fallback, none silent
+guard: pid 156266518, deadline 12 ms of each 16 ms block
+guard: 622 blocks played: 622 processed, 0 fallback
+proc: pid 156176408 connected to the guard
+proc: pid 156200984 connected to the guard
+proc: guard gone (No such process) after 381 blocks, reconnecting
+proc: pid 156200984 connected to the guard
+```
+
+Read it from the top:
+
+* The first 53 blocks are the second before `proc` started: the input played as it was.
+* `kill -9` of `proc` at block 304: 2064 ms of fallback, which is the 2 s until it was started again. No block was silent.
+* The 1 s `SIGSTOP`: 1040 ms of fallback, and processing resumed by itself after `SIGCONT`.
+* The guard's own crash: `proc` saw `MsgSend()` fail, kept its pid, and connected to the new guard, which then played 622 of 622 blocks processed.
+
+The guard's crash is the one fault that does cost sound, so keep the guard small. Here it is under 170 lines and does nothing but move, check and limit samples.
+
+Stop both with `kill $G $P`.
+
+### In the full chain
+
+`hearing-guard` in [`guard/`](https://github.com/usv240/openmha-qnx/tree/main/guard) is the same design with more care:
+* openMHA reaches it through `MHAIOqnxmsg`, a new openMHA sound plugin (patch 0008).
+* It serves one client, and only one with the right user id, which it checks with `ConnectClientInfo()`.
+* A watchdog sends `SIGKILL` to a client that holds a block for more than 500 ms.
+* SLM starts it in its own session after io-snd, so a restart of the guard does not restart openMHA.
+
+With it, `kill -9` of openMHA cost no measurable sound: the byte counters showed under 30 ms missing, within their noise. The test suite checks this on every run.
+
+---
+
 ## Where to go next
 Duration: 2:00
 
@@ -591,8 +704,9 @@ You now have every QNX piece of the openmha-qnx hearing-aid chain in small form:
 | `SCHED_FIFO` 50 audio thread | `io.priority = 50` in `target/hearing-live.cfg` |
 | `slm-audio.xml` | `target/slm-hearing.xml`: io-snd, openMHA and `/dev/mha` in a session chain |
 | `toned` and `/dev/tone` | `mha-resmgr` and `/dev/mha`: limit rules, read-only by default, kept settings, control token |
+| `guard` and `proc` | `hearing-guard` and openMHA's `MHAIOqnxmsg` plugin (patch 0008): deadline, fallback, ceiling, watchdog |
 
-To build and run the whole chain (it builds openMHA, so it takes longer: about 9 minutes with 4 compiler jobs):
+To build and run the whole chain (it builds openMHA, so it takes longer: 6 to 8 minutes with 4 compiler jobs):
 
 ```bash
 source ~/qnx800/qnxsdp-env.sh

@@ -1,0 +1,21 @@
+# host/trace-blocks.sh 10 - 2026-12-09T16:22Z - QNX qnxmha 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+# on the target: tracelogger -w -s 10 -f /tmp/blocks.kev ; on the host: traceprinter -f blocks.kev
+openMHA pid 36700185, audio thread tid 2, 10.00 s of trace, 624 blocks answered
+answer time per block (ms): median 4.28, 99th percentile 7.42, longest 8.81; deadline 14 ms of each 16 ms block
+blocks answered after the deadline: 0
+hearing-guard fallback blocks during the trace: 0
+
+# host/trace-blocks.sh 10 - 2026-12-09T16:23Z - QNX qnxmha 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+# on the target: tracelogger -w -s 10 -f /tmp/blocks.kev ; on the host: traceprinter -f blocks.kev
+openMHA pid 36700185, audio thread tid 2, 9.99 s of trace, 618 blocks answered
+answer time per block (ms): median 4.19, 99th percentile 8.20, longest 11.05; deadline 14 ms of each 16 ms block
+blocks answered after the deadline: 0
+hearing-guard fallback blocks during the trace: 0
+
+# host/trace-blocks.sh 10 - 2026-12-09T16:23Z - QNX qnxmha 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+# on the target: tracelogger -w -s 10 -f /tmp/blocks.kev ; on the host: traceprinter -f blocks.kev
+openMHA pid 36700185, audio thread tid 2, 10.00 s of trace, 616 blocks answered
+answer time per block (ms): median 4.12, 99th percentile 8.56, longest 98.40; deadline 14 ms of each 16 ms block
+blocks answered after the deadline: 1
+hearing-guard fallback blocks during the trace: 1
+

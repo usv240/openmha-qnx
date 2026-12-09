@@ -1,0 +1,7 @@
+# target/load-test.sh 10 (3 rounds) - 2026-12-09T16:07Z - QNX qnxmha 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+2 hogs at priority 20 for 10 s: missing 76 ms; openMHA output 1348 blocks, guard fallback 2 blocks (32 ms); watchdog stops 0; openMHA kept running
+2 hogs at priority 51 for 10 s: missing 53 ms; openMHA output 693 blocks, guard fallback 672 blocks (10752 ms); watchdog stops 1; openMHA restarted by SLM after the load
+2 hogs at priority 20 for 10 s: missing 97 ms; openMHA output 1349 blocks, guard fallback 1 blocks (16 ms); watchdog stops 0; openMHA kept running
+2 hogs at priority 51 for 10 s: missing 108 ms; openMHA output 659 blocks, guard fallback 691 blocks (11056 ms); watchdog stops 1; openMHA restarted by SLM after the load
+2 hogs at priority 20 for 10 s: missing 149 ms; openMHA output 1350 blocks, guard fallback 0 blocks (0 ms); watchdog stops 0; openMHA kept running
+2 hogs at priority 51 for 10 s: missing 224 ms; openMHA output 680 blocks, guard fallback 670 blocks (10720 ms); watchdog stops 1; openMHA restarted by SLM after the load

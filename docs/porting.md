@@ -62,6 +62,21 @@ Without the option nothing changes. This is not QNX-specific either. On QNX the 
 boot, readable by root only, and `mha-resmgr` is the one client that reads it
 ([architecture](architecture.md#the-control-token)).
 
+### 0008 `MHAIOqnxmsg`: sound IO through QNX message passing (+438, new IO library, QNX only)
+
+An IO library that opens no sound device. It finds an audio server by name (`name_open`) and exchanges
+one block per period with it using `MsgSendv`: the send carries openMHA's output for block n, and the
+reply carries input block n+1. The server decides what to play if an answer is late or openMHA is gone.
+In this repository the server is [`hearing-guard`](../guard/hearing-guard.c), which plays a limited
+fallback in that case, so a crash or hang of openMHA costs no silence
+([architecture](architecture.md#hearing-guard)).
+
+- Variables: `name` (the server's name, default `hearing-guard`) and `priority` (SCHED_FIFO of the
+  processing thread). Monitors: `processed_blocks`, `connects`, `send_errors`, `last_error`.
+- If the server goes away (`MsgSendv` fails with `ESRCH` or `EBADF`) or refuses the connection, the
+  library reconnects by itself. A restarted server costs openMHA no restart and no settings.
+- Built only on QNX (`PLATFORM=QNX`), with `-D_QNX_SOURCE` for `SETIOV` and the Neutrino calls.
+
 ## qnx-virtio-snd patches (`patches/qnx-virtio-snd`)
 
 Upstream: https://github.com/Midknight56/qnx-virtio-snd at `109716e` (Apache-2.0), an io-snd driver for
@@ -70,7 +85,7 @@ virtio-sound devices. Without it QEMU gives QNX no working sound card (see below
 | Patch | Problem | Fix |
 |---|---|---|
 | 0001 | QEMU 11.1 reports a nonzero `latency_bytes` in every completed playback period; the driver treated that as an error, so playback stalled | Judge a returned period by its status only |
-| 0002 | All driver threads ran at priority 10 (inherited), below a SCHED_FIFO 50 client and below ordinary CPU load. Under load, openMHA processed 283 of 1527 blocks even at FIFO 50 | Create threads with io-snd's `ado_thread_create()` at the configured `data_thread_prio` (25) and `intr_thread_prio` (50); the IRQ pulse uses the interrupt priority. Afterwards: 1511 of 1510 |
+| 0002 | All driver threads ran at priority 10 (inherited), below a SCHED_FIFO 50 client and below ordinary CPU load. Under load, openMHA processed 283 of 1527 blocks even at FIFO 50 | Create threads with io-snd's `ado_thread_create()` at the configured `data_thread_prio` (25) and `intr_thread_prio` (50); the IRQ pulse uses the interrupt priority. Afterwards: 1511 of 1510 (the expected count comes from the wall clock, so it is good to about one block). The image sets these in io-snd's `[global]` section to 60 and 56, above the guard and openMHA; io-snd refuses a data priority only one or two below the interrupt priority (55 and 54 fail) |
 
 ## Things that did not work (so others need not repeat them)
 

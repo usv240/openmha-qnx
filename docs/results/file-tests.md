@@ -13,7 +13,7 @@ At every block size:
 
 | block | samples | window / FFT | processing delay | output peak, max over all steps | processing speed on the QNX VM |
 |---|---|---|---|---|---|
-| 16.0 ms | 768 | 1536 / 2048 | 21.3 ms | 0.2000 | 2.6x real time |
-| 5.3 ms | 256 | 512 / 1024 | 10.7 ms | 0.2000 | 1.4x real time |
-| 2.0 ms | 96 | 192 / 512 | 5.3 ms | 0.2000 | 1.5x real time |
-| 1.0 ms | 48 | 96 / 256 | 2.7 ms | 0.2000 | 0.9x real time |
+| 16.0 ms | 768 | 1536 / 2048 | 21.3 ms | 0.2000 | 3.7x real time |
+| 5.3 ms | 256 | 512 / 1024 | 10.7 ms | 0.2000 | 2.9x real time |
+| 2.0 ms | 96 | 192 / 512 | 5.3 ms | 0.2000 | 1.7x real time |
+| 1.0 ms | 48 | 96 / 256 | 2.7 ms | 0.2000 | 1.1x real time |

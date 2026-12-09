@@ -112,6 +112,8 @@ and 0 dB RMS (peak 0.99). Last 1.5 s of each step:
 | -1.9 | -17.6 | -15.7 | 0.2000 |
 
 Output never exceeds 0.2 (the hard limit), and the same result was reproduced on the rebuilt image.
+(These peaks are from the configuration of that day. The current chain's figures, 0.0176 and 0.0992 at
+-40 and -20 dB, are in [results/file-tests.md](results/file-tests.md).)
 
 ## Startup and recovery under QNX SLM (2026-12-09)
 
@@ -120,14 +122,18 @@ mha-resmgr. io-snd always daemonizes, so `io-snd-run.sh` keeps a foreground proc
 when /dev/snd/pcmC0D1c disappears. openMHA's control port listens on 127.0.0.1, so settings arrive only
 through /dev/mha. SLM's default restart limit (2/min) gave up during repeated kill tests; 10/min used.
 
-`test-hearing.sh`: 27/27 pass. It checks the rules (volume cap, compression-gain range, locked ceiling,
-mixed write refused as a whole, ?read and ?save refused, structure locked, quit refused) and recovery.
+`test-hearing.sh` (first version): 27/27 pass. It checks the rules (volume cap, compression-gain range,
+locked ceiling, mixed write refused as a whole, ?read and ?save refused, structure locked, quit refused)
+and recovery. It has 52 checks now; see "Rule bypasses found and closed" below.
 
-`recovery-time.sh`. Audio flow is read from the virtio driver's playback byte counter, not via /dev/mha.
-1 s resolution; 5 rounds over two runs:
+`recovery-time.sh` (first version). Audio flow is read from the virtio driver's playback byte counter,
+not via /dev/mha. 1 s resolution; 5 rounds over two runs:
 - kill -9 mha-resmgr: audio does not stop
 - kill -9 openMHA: audio back after 4-5 s
 - SIGABRT io-snd: audio back after 7-10 s
+
+These were the figures before tuning. "Recovery profiled and cut" below brings them to 2.1-2.5 s and
+2.8-3.7 s.
 
 ## Image with the chain built in
 
@@ -148,7 +154,7 @@ failed first, and each failure was fixed in the scripts or as an openMHA patch:
 - `testalsadevice.c` needed `-D_QNX_SOURCE` (openMHA patch 0006; an incremental build had hidden it);
 - the error grep matched `-Werror` on every command line and hid the real error;
 - `make -j22` ran the 4 GB WSL VM out of memory. It now uses `JOBS=4`, and a full build takes about
-  9 minutes.
+  9 minutes (6.5 minutes in the latest clean build).
 
 The unit-test directories are now found by searching for `*_unit_tests.cpp` instead of being listed
 by hand. The two directories skipped are recorded with the reason: `lsl2ac` is disabled upstream and
@@ -209,12 +215,14 @@ Changes:
   `mha-resmgr -C`, with the rules in one file, `mha-rules.args`;
 - `io-snd-run.sh` polls every 0.2 s instead of every 1 s.
 
-After:
+After (first run; the 5-round run on the clean image gave 2.1-2.5 s and 2.8-3.7 s):
 
 ```
 kill -9 openMHA:  audio 2.1 / 2.1 / 2.2      /dev/mha 2.1 / 2.1 / 2.2
 SIGABRT io-snd:   audio 3.8 / 2.9 / 3.2      /dev/mha 3.8 / 2.9 / 3.2
 ```
+
+These were still seconds of silence. "No silence at all" below replaces them.
 
 A new check in `test-hearing.sh` asks the restarted openMHA directly, as soon as it answers, and
 requires the wearer's volume.
@@ -237,3 +245,64 @@ Speed on the VM (with the live chain running alongside) varied between runs:
 
 Under TCG, 1 ms blocks sit at the edge of real time. The output peak stays at or below 0.2 at every
 block size.
+
+## No silence at all: hearing-guard (2026-12-09)
+
+The recovery work above shortened the silence after a crash to 2-4 s, but a crash of openMHA still
+meant silence, because openMHA held the sound device. A judge's review asked what it would take for a
+crash to cost the wearer milliseconds instead. The answer was to take the device away from openMHA.
+
+`hearing-guard` now owns the device. openMHA's new IO library, `MHAIOqnxmsg` (openMHA patch 0008),
+exchanges one block per period with it over QNX message passing. The guard plays openMHA's block if it
+arrives within 14 ms of the input, otherwise the input itself, and it limits every block to 0.2. A
+watchdog kills an openMHA that holds a block for 500 ms. Design notes are in the
+[architecture](architecture.md#hearing-guard).
+
+Found along the way:
+- **QNX message passing raises or lowers the server's priority to the client's** unless the channel
+  has `_NTO_CHF_FIXED_PRIORITY`. `name_attach()` creates its own channel and has no flag for that, so
+  the guard creates the channel itself and hands it to `dispatch_create_channel()` before
+  `name_attach()`.
+- **A plain SLM `<SLM:depend>` restarts the dependent component too**, not only `state="session"`.
+  With openMHA depending on the guard, a guard restart restarted openMHA (and its settings). openMHA
+  now has no dependency: its IO library reconnects by name.
+- **The first load test failed for a reason outside openMHA.** Two CPU hogs at priority 51, above
+  openMHA (50) but below the guard (52), stopped all sound for 10 s: io-snd's driver threads ran at
+  25 and 50, so the hogs starved them, and the guard's device read timed out. The sound path now runs
+  above everything: io-snd interrupt 60, data 56 (`[global]` in its configuration; driver patch 0002
+  honours these), guard 53. io-snd refuses a data priority one or two below the interrupt priority
+  (55/54 fails; 55/51, 60/54 and 60/56 work).
+- **Missed deadlines in steady state.** At a 12 ms deadline, about 1 block in 2000-4000 came late under
+  QEMU and was played from the fallback; most were in the first seconds after openMHA connected. 14 ms
+  leaves 2 ms for the write, with two periods already queued in the device. On the clean-build image,
+  about 1 block in 1000-4000 is late at 14 ms.
+- **How much of the deadline openMHA uses.** A kernel trace (`tracelogger`, then `traceprinter` on the
+  host; `host/trace-blocks.sh`) times each block from openMHA's thread-state events: from leaving the
+  REPLY-blocked state (the guard's reply is the input) to entering it again (its `MsgSend` of the
+  output). Three 10 s traces: median 4.1-4.3 ms, 99th percentile 7.4-8.6 ms, of the 14 ms deadline.
+  One block of 1858 took 98 ms, and the guard played one block of fallback for it. The trace also
+  showed that tracing itself costs the device a few restarts while `tracelogger` writes its buffers, so
+  these traces are kept short and away from the other measurements.
+
+Measured on the image of a clean build from a fresh clone, 5 rounds of each fault and 3 of each load
+(raw output in `results/`; the method: the driver's byte counter against 48 kHz x 2 ch x 16 bit of wall
+time, over a window around the fault; with no fault it reads 33-93 ms over 6 s):
+
+```
+fault                         missing audio    unprocessed (fallback)   openMHA output back
+kill -9 openMHA               0-90 ms          0.9-1.3 s                0.6-1.5 s
+SIGSTOP openMHA (hang)        -7-143 ms        1.3-1.7 s (500 ms watchdog included)
+kill -9 hearing-guard         174-264 ms       0                        0.1-0.2 s (same openMHA)
+SIGABRT io-snd                silent 1.1-1.4 s 0                        0.7-0.9 s (same openMHA)
+2 hogs at priority 20, 10 s   76-149 ms        0-32 ms
+2 hogs at priority 51, 10 s   53-224 ms        10.7-11.1 s (openMHA cannot run)
+```
+
+The one SIGSTOP round at 143 ms is above the no-fault readings; the other four are within them. A
+first, smaller run on an incrementally built image gave the same picture (kill -9 openMHA 28-29 ms,
+the guard 0.35-0.39 s).
+
+Before the guard, the first two rows were 2.1-2.5 s of silence, and the io-snd row 2.8-3.7 s.
+
+Also new: a `/dev/mha` write that openMHA rejects part-way is now rolled back (the manager reads each
+value before setting it), so a write is applied whole or not at all.

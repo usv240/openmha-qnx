@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # build.sh: build everything the codelab "Sound on QNX 8.0 in QEMU" puts on the target, into $LAB/out.
-# It runs the build commands of steps 4 to 8 of the codelab (codelab/qnx-audio-qemu.md) in one go.
+# It runs the build commands of steps 4 to 9 of the codelab (codelab/qnx-audio-qemu.md) in one go.
 #   source ~/qnx800/qnxsdp-env.sh
 #   codelab/src/build.sh                 # LAB defaults to ~/qnx-audio-lab
 # Then copy the result to the target:  scp -O -P 2222 ~/qnx-audio-lab/out/* root@127.0.0.1:/data/
@@ -42,10 +42,11 @@ cp -L "$T"/usr/lib/libexpat.so.2 "$T"/lib/libqh.so.1 "$S"/lib/
 tar -C "$S" -cf "$OUT"/slm-pkg.tar .
 rm -rf "$S"
 
-echo "==> codelab programs: tone, loopback, toned, hog"
-for p in tone loopback toned; do
+echo "==> codelab programs: tone, loopback, toned, guard, proc, hog"
+for p in tone loopback toned guard; do
     qcc -Vgcc_ntox86_64 -Wall -Wextra -Werror -o "$OUT/$p" "$SRC/$p.c" -lasound -lm
 done
+qcc -Vgcc_ntox86_64 -Wall -Wextra -Werror -o "$OUT/proc" "$SRC/proc.c"
 qcc -Vgcc_ntox86_64 -O2 -Wall -Wextra -Werror -o "$OUT/hog" "$REPO/target/src/hog.c"
 
 echo "==> target scripts (line endings made Unix, in case the repo was checked out on Windows)"
@@ -53,5 +54,5 @@ for f in "$REPO"/target/snd-start.sh "$REPO"/target/io-snd-run.sh "$REPO"/target
          "$SRC"/loopback-run.sh "$SRC"/slm-audio.xml; do
     sed 's/\r$//' "$f" > "$OUT/$(basename "$f")"
 done
-chmod 755 "$OUT"/*.sh "$OUT"/tone "$OUT"/loopback "$OUT"/toned "$OUT"/hog
+chmod 755 "$OUT"/*.sh "$OUT"/tone "$OUT"/loopback "$OUT"/toned "$OUT"/guard "$OUT"/proc "$OUT"/hog
 ls -l "$OUT"
