@@ -424,7 +424,8 @@ Windows. Use headphones: laptop speakers next to the laptop microphone can howl.
   listening test about 4 dB louder than the fitted output. With one openMHA, about 1 block in 100 missed
   its deadline under QEMU and was played that way; with the standby, none did in 60 s.
 - The two openMHAs run the same code, settings and input, so a fault that is in the input or a setting
-  (a common-mode fault) can stop both at once. The standby does not cover that; the guard's fallback
+  (a common-mode fault) can stop both at once. Settings, the likeliest shared path, reach both only
+  through `/dev/mha`'s range checks; the standby does not cover the rest, and the guard's fallback
   does, as in the "both killed" row: 1.6-2.6 s of unprocessed but limited sound.
 - The guard itself is the one part whose crash costs sound: 0.56-0.85 s of silence while SLM restarts
   it. That is why it is kept small, runs at a fixed priority and has no dependency besides io-snd.
