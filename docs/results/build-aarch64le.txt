@@ -1,6 +1,6 @@
-# ARCH=aarch64le scripts/20-deps.sh, 30-openmha.sh, 40-sound.sh - 2026-12-10T08:34Z
-# cross build only, not run: the QEMU virt board's startup (startup-qemu-virt) is not in this SDP install
-openMHA 4.18.1 at 3b326a97 io: MHAIOqnxmsg: bounded exchange, configuration errors stop, unit tests (9 patches)
+# ARCH=aarch64le scripts/20-deps.sh, 30-openmha.sh, 40-sound.sh - 2026-12-10T16:34Z
+# run on QEMU virt (Cortex-A76): see unit-tests-aarch64le.txt, test-hearing-aarch64le.txt and boot-aarch64le.txt
+openMHA 4.18.1 at a1e50a63 overlapadd test: allow for fused multiply-add in the noise level check (10 patches)
 compiler: aarch64-unknown-nto-qnx8.0.0-gcc (QNX8.0.0-ra7e8d3cd2255b7b0fd7ed75b5fd7082edd813c9d-1008) 12.2.0
 plugins built: 109
 mha: ELF 64-bit LSB pie executable, ARM aarch64

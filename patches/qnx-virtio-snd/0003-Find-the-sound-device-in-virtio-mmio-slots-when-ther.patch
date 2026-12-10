@@ -1,0 +1,66 @@
+From a6556609d889d8a3d75f1e8a7f54bf3a3b082d33 Mon Sep 17 00:00:00 2001
+From: usv240 <51437409+usv240@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 11:27:39 -0500
+Subject: [PATCH] Find the sound device in virtio-mmio slots when there is no
+ PCI
+
+QNX has no PCI support for QEMU's ARM virt board, whose virtio devices sit in memory-mapped slots.
+When no PCI sound device is found, VSND_MMIO="base:irq[:count]" names the first slot's address
+and interrupt and how many slots (0x200 bytes and one interrupt apart) to search with
+viod_find_mmio. On QEMU virt: VSND_MMIO=0x0a000000:48:32 with
+-global virtio-mmio.force-legacy=false -device virtio-sound-device.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/qnx/transport_hyp.c | 31 +++++++++++++++++++++++++++++++
+ 1 file changed, 31 insertions(+)
+
+diff --git a/src/qnx/transport_hyp.c b/src/qnx/transport_hyp.c
+index 60075db..7289e90 100644
+--- a/src/qnx/transport_hyp.c
++++ b/src/qnx/transport_hyp.c
+@@ -50,10 +50,41 @@ static int io_permission(void)
+     return 0;
+ }
+ 
++/* Boards without PCI, such as QEMU's ARM virt board, put virtio devices in memory-mapped slots.
++ * VSND_MMIO="base:irq[:count]" names the first slot's address and interrupt and how many slots
++ * (0x200 bytes and one interrupt apart) to search for the sound device. */
++static struct viod *find_mmio(void)
++{
++    const char *spec = getenv("VSND_MMIO");
++    if (!spec)
++        return NULL;
++    char *end;
++    unsigned long long base = strtoull(spec, &end, 0);
++    if (*end != ':')
++        return NULL;
++    unsigned long irq = strtoul(end + 1, &end, 0);
++    unsigned long count = 1;
++    if (*end == ':')
++        count = strtoul(end + 1, &end, 0);
++    if (*end || count == 0 || count > 64)
++        return NULL;
++    for (unsigned long i = 0; i < count; i++) {
++        struct viod *device = viod_find_mmio(VIRTIO_DT_SOUND, base + i * 0x200, VFF_VERSION_100,
++                                             sizeof(struct vsnd_config), (unsigned)(irq + i));
++        if (device)
++            return device;
++    }
++    return NULL;
++}
++
+ static int open_device(struct vsnd_transport *t)
+ {
+     errno = 0;
+     t->device = viod_find_pci(VIRTIO_DT_SOUND, t->instance, VFF_VERSION_100);
++    if (!t->device && t->instance == 0) {
++        errno = 0;
++        t->device = find_mmio();
++    }
+     return t->device ? 0 : (errno ? errno : ENODEV);
+ }
+ 
+-- 
+2.34.1
+

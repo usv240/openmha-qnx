@@ -65,7 +65,10 @@ if ($Audio -ne "none") {
   elseif ($Audio -eq "silent") { $qargs += @("-audiodev", "none,id=snd0") }
   else                  { $qargs += @("-audiodev", "dsound,id=snd0") }
   if ($AudioOpts) { $qargs[-1] += ",$AudioOpts" }
-  if ($Card -eq "virtio") { $qargs += @("-device", "virtio-sound-pci,audiodev=snd0") }
+  # QNX has no PCI support for the virt board: there the sound card is a modern (virtio 1.0) virtio-mmio
+  # device, found by the driver through VSND_MMIO (target/io-snd-run.sh).
+  if ($Card -eq "virtio" -and $Arch -eq "aarch64le") { $qargs += @("-global", "virtio-mmio.force-legacy=false", "-device", "virtio-sound-device,audiodev=snd0") }
+  elseif ($Card -eq "virtio") { $qargs += @("-device", "virtio-sound-pci,audiodev=snd0") }
   elseif ($Card -eq "usb") { $qargs += @("-device", "piix3-usb-uhci,id=uhci", "-device", "usb-audio,audiodev=snd0,bus=uhci.0") }
   else                 { $qargs += @("-device", "ich9-intel-hda,msi=off", "-device", "hda-duplex,audiodev=snd0") }
 }

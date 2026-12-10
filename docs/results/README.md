@@ -10,7 +10,7 @@ secure-image files (`test-hearing-secure-qnx.txt`, `secpol-qnx.txt`) come from
 
 | File | What it is | README claim |
 |---|---|---|
-| [`build-summary.txt`](build-summary.txt) | openMHA version, patches, compiler, plugin count | 110 plugins, 9 patches, built from scratch |
+| [`build-summary.txt`](build-summary.txt) | openMHA version, patches, compiler, plugin count | 110 plugins, 9 patches, built from scratch (the x86_64 records predate openMHA patch 0010, which only widens one unit test's tolerance for ARM) |
 | [`unit-test-dirs.txt`](unit-test-dirs.txt) | Unit-test directories built, and those skipped with the reason | which tests run |
 | [`unit-tests-qnx.txt`](unit-tests-qnx.txt) | openMHA's googletest runners on QNX | 233 tests in 14 runners pass |
 | [`boot-qnx.txt`](boot-qnx.txt) | Boot log, the processes SLM started with their priorities and policies, the control token's permissions | chain starts at boot; priorities 60/56/53/50 |
@@ -18,7 +18,10 @@ secure-image files (`test-hearing-secure-qnx.txt`, `secpol-qnx.txt`) come from
 | [`test-hearing-qnx.txt`](test-hearing-qnx.txt) | `target/test-hearing.sh` on the normal image | 132 of 132 checks pass |
 | [`test-hearing-secure-qnx.txt`](test-hearing-secure-qnx.txt) | `target/test-hearing.sh` on the `SECPOL=secure` image | 138 of 138 checks pass under the security policy |
 | [`secpol-qnx.txt`](secpol-qnx.txt) | The loaded policy, each service's type (`pidin %_`), and the abilities of each type (`mha_t`, `hearing_guard_t`, `mha_resmgr_t`, `scene_t`, `panel_t`), and what openMHA's, the classifier's and the panel's types are refused even as uid 0 | the security-policy row and section |
-| [`build-aarch64le.txt`](build-aarch64le.txt) | `ARCH=aarch64le` scripts 20-40: what the 64-bit ARM cross build produced, as `file` sees it (built, not run) | openMHA's 109 plugins, 14 unit-test runners, the chain and the driver as aarch64 ELF |
+| [`build-aarch64le.txt`](build-aarch64le.txt) | `ARCH=aarch64le` scripts 20-40: what the 64-bit ARM cross build produced, as `file` sees it | openMHA's 109 plugins, 14 unit-test runners, the chain and the driver as aarch64 ELF |
+| [`unit-tests-aarch64le.txt`](unit-tests-aarch64le.txt) | `target/run-unit-tests.sh` on the ARM image (QEMU `virt`, Cortex-A76, emulated) | 14 of 14 runners, 233 tests |
+| [`test-hearing-aarch64le.txt`](test-hearing-aarch64le.txt) | `target/test-hearing.sh` on the ARM image | 132 passed, 0 failed |
+| [`boot-aarch64le.txt`](boot-aarch64le.txt) | the ARM image's first boot: when each part started, the guard's first blocks, the chain's users | sound path first, then openMHA A and B; timings are emulated, not ARM hardware |
 | [`guard-gap-qnx.txt`](guard-gap-qnx.txt) | `target/guard-gap.sh 10`: the guard killed 10 times with nothing polling during its restart (the sound driver's byte counter read before and 4 s after) | the guard row's first figure, 0.15-0.27 s |
 | [`recovery-time-qnx.txt`](recovery-time-qnx.txt) | `target/recovery-time.sh 5`: missing audio, fallback time and recovery for each fault, after a no-fault baseline | the fault table (5 of its 8 rounds); `tools/fault_table.py` works out every figure in the table from this file and the next, and CI checks the README against it |
 | [`recovery-tone-qnx.txt`](recovery-tone-qnx.txt) | `target/recovery-time.sh -t 3`: the same with a test tone, and silent blocks counted per fault | the fault table (3 of its 8 rounds); 13,745 blocks played over 18 faults, none silent |
