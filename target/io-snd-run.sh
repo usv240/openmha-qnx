@@ -9,8 +9,10 @@ DEV=/dev/snd/pcmC0D1c
 export LD_LIBRARY_PATH=/data/snd/lib:/data/snd/dll:$LD_LIBRARY_PATH
 trap 'slay -f io-snd 2>/dev/null; exit 0' TERM INT
 slay -f io-snd 2>/dev/null
+/data/since-boot "io-snd starting" >> /tmp/hearing-boot-steps.log 2>/dev/null
 /data/snd/bin/io-snd -c /data/snd/vsnd/run.conf || exit 1
 waitfor $DEV 10 >/dev/null 2>&1 || { echo "io-snd-run: $DEV did not appear"; slay -f io-snd; exit 1; }
+/data/since-boot "io-snd: capture device up" >> /tmp/hearing-boot-steps.log 2>/dev/null
 echo "io-snd-run: io-snd up ($(ls /dev/snd | tr '\n' ' '))"
 while [ -e $DEV ]; do
     sleep 0.2

@@ -40,6 +40,9 @@
  *      measure the delay when the real input is silent; -t file:PATH plays a raw 48 kHz stereo 16-bit
  *      file (loaded at start, looped) in place of the microphone; -r writes one line per block: time,
  *      block, what was played, input and output level.
+ *   -a UID accepts safety alerts (guard_msg.h GUARD_MSG_ALERT) from that user only: the guard plays a
+ *      chime itself (guard_dsp.h), mixed into whatever block it plays, before the output ceiling, so the
+ *      alert sounds whether openMHA is processing, hung or gone. openMHA's user can never send one.
  *   -o PATH records every block played, as it was sent to io-snd (time, block, source, samples; see
  *      host/listen.py), so what the wearer heard can be listened to afterwards.
  * Every input block is also copied, as mono, into the shared memory object /hearing-input (mode 0644,
@@ -84,7 +87,9 @@
 static const char *name = "hearing-guard", *status_path, *log_path, *record_path, *dev = "default";
 static float ceiling = 0.2f, fb_gain_db = 0.0f;
 static double deadline_ms = 12.0, watchdog_ms = 500.0;
-static uid_t client_uid = 0, run_uid = (uid_t)-1;
+static uid_t client_uid = 0, run_uid = (uid_t)-1, alert_uid = (uid_t)-1;
+static struct guard_chime chime; /* -a: a safety alert being played */
+#define CHIME_DB -20.0f          /* the chime's peak, under any ceiling the guard accepts above 0.1 */
 static int prio = 53;
 static struct guard_test test;
 static const char *file_path, *out_path;
@@ -206,6 +211,11 @@ struct stats {
     double max_diff_db;       /* largest sample difference seen between matched clients, dB re full scale */
     double last_match_ms;     /* how long the last new client took to match the running one */
     float fb_gain_now_db;     /* the fallback gain now: matched to the wearer's loudness, at most -g */
+    long broken;              /* blocks from openMHA not played: NaN, infinity or beyond full scale */
+    long alerts, alerts_refused; /* safety alerts accepted, and refused (wrong user or malformed) */
+    long alert_blocks, alert_fallback_blocks; /* blocks with the chime in them; of those, in the fallback */
+    double first_block_s, first_processed_s; /* CLOCK_MONOTONIC (on QNX: since the kernel started) at this
+                                              * guard's first block played, and first openMHA block played */
 };
 static struct stats st, pub;
 static atomic_uint pub_seq;
@@ -331,9 +341,16 @@ static void write_status(const struct stats *s)
     char tmp[PATH_MAX];
     if (snprintf(tmp, sizeof tmp, "%s.tmp", status_path) >= (int)sizeof tmp)
         return;
-    FILE *f = fopen(tmp, "w");
-    if (!f)
+    /* Not through a symbolic link someone left in /tmp, and never writable by another user: the panel
+     * and the tests believe what this file says. */
+    int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, 0644);
+    FILE *f = fd == -1 ? NULL : fdopen(fd, "w");
+    if (!f) {
+        if (fd != -1)
+            close(fd);
         return;
+    }
+    fchmod(fd, 0644);
     double n = s->timed > 0 ? (double)s->timed : 1;
     double delay = s->delays ? s->delay_ms : 0;
     fprintf(f,
@@ -346,7 +363,9 @@ static void write_status(const struct stats *s)
             "openmha_delay_range_ms %.1f-%.1f\ndelay_measurements %ld\nend_to_end_ms %.1f\n"
             "openmha_connected %d\nstandby_pid %d\ncovered_by_standby %ld\nswitches %ld\n"
             "compared_blocks %ld\nmatching_blocks %ld\nmismatch_episodes %ld\nmax_diff_db %.1f\n"
-            "last_match_ms %.0f\nfallback_gain_max_db %.1f\n",
+            "last_match_ms %.0f\nfallback_gain_max_db %.1f\nbroken_blocks %ld\n"
+            "alerts %ld\nalerts_refused %ld\nalert_blocks %ld\nalert_fallback_blocks %ld\n"
+            "first_block_s %.3f\nfirst_processed_s %.3f\n",
             s->processing ? "processing" : "fallback", (int)s->client_pid, s->blocks, s->processed, s->fallback,
             s->late, s->clamped, s->kills, s->starved, s->dev_restarts, s->clients, s->silent, s->log_lost,
             s->last_fb_ms, s->longest_fb_ms, (double)ceiling, (double)s->fb_gain_now_db,
@@ -356,7 +375,8 @@ static void write_status(const struct stats *s)
             s->delays ? s->delay_max_ms : 0, s->delays,
             s->backlog_ms / n + s->answer_ms / n + s->queue_ms / n + delay, s->connected, (int)s->standby_pid,
             s->covered, s->switches, s->compared, s->matching, s->mismatch_episodes, s->max_diff_db,
-            s->last_match_ms, (double)fb_gain_db);
+            s->last_match_ms, (double)fb_gain_db, s->broken, s->alerts, s->alerts_refused, s->alert_blocks,
+            s->alert_fallback_blocks, s->first_block_s, s->first_processed_s);
     fclose(f);
     rename(tmp, status_path);
 }
@@ -487,9 +507,10 @@ static int handle(int rcvid, const struct _msg_info *info)
         }
         return 0;
     }
-    if (rx.type == _IO_CONNECT) { /* name_open(): only openMHA's user gets a connection at all */
+    if (rx.type == _IO_CONNECT) { /* name_open(): only openMHA's user and the alert user get a connection */
         struct _client_info ci;
-        if (ConnectClientInfo(info->scoid, &ci, 0) == -1 || ci.cred.euid != client_uid) {
+        if (ConnectClientInfo(info->scoid, &ci, 0) == -1 ||
+            (ci.cred.euid != client_uid && (alert_uid == (uid_t)-1 || ci.cred.euid != alert_uid))) {
             MsgError(rcvid, EPERM);
             return 0;
         }
@@ -499,6 +520,25 @@ static int handle(int rcvid, const struct _msg_info *info)
     if ((rx.type >= _IO_BASE && rx.type <= _IO_MAX) || info->msglen < (ssize_t)sizeof(struct guard_hdr) ||
         rx.m.h.magic != GUARD_MAGIC) {
         MsgError(rcvid, ENOSYS);
+        return 0;
+    }
+    if (rx.type == GUARD_MSG_ALERT) {
+        struct _client_info ci;
+        if (alert_uid == (uid_t)-1 || ConnectClientInfo(info->scoid, &ci, 0) == -1 || ci.cred.euid != alert_uid) {
+            ++st.alerts_refused;
+            say("refused an alert (pid %d): only user %d may sound one", (int)info->pid, (int)alert_uid);
+            MsgError(rcvid, EPERM);
+            return 0;
+        }
+        if (guard_chime_start(&chime, (int)rx.m.h.frames, CHIME_DB, LAB_RATE) != 0) {
+            ++st.alerts_refused;
+            MsgError(rcvid, EINVAL);
+            return 0;
+        }
+        ++st.alerts;
+        MsgReply(rcvid, EOK, NULL, 0);
+        say("alert from pid %d: chime x%u, while %s", (int)info->pid, rx.m.h.frames,
+            st.processing ? "openMHA is played" : "the fallback is played");
         return 0;
     }
     if (rx.type == GUARD_MSG_HELLO) {
@@ -562,8 +602,15 @@ static int handle(int rcvid, const struct _msg_info *info)
         c->replied_at = 0;
         c->starved_said = 0;
         if (c->awaiting && rx.m.h.seq == c->await_seq) {
-            memcpy(c->out, rx.m.data, sizeof c->out);
             c->awaiting = 0;
+            if (guard_block_broken(rx.m.data, LAB_PERIOD * LAB_CHANNELS)) {
+                /* Not played: the other openMHA's block or the fallback is (guard_dsp.h). */
+                if (st.broken++ % 64 == 0)
+                    say("openMHA pid %d sent a broken block (NaN, infinity or beyond full scale): not played "
+                        "(%ld so far)", (int)c->pid, st.broken);
+                return 1;
+            }
+            memcpy(c->out, rx.m.data, sizeof c->out);
             c->got = 1;
             return 1;
         }
@@ -722,13 +769,28 @@ static void set_mode(int got)
         ++st.fb_blocks;
 }
 
+/* Is another thread of the client's process ready to run, but not running? DCMD_PROC_TIDSTATUS gives
+ * the first thread whose id is at least the one asked for, so this walks all of them. */
+static int sibling_starved(const struct client *c)
+{
+    procfs_status ts;
+    for (pthread_t tid = 1;; tid = ts.tid + 1) {
+        memset(&ts, 0, sizeof ts);
+        ts.tid = tid;
+        if (devctl(c->ctl, DCMD_PROC_TIDSTATUS, &ts, sizeof ts, NULL) != EOK || ts.tid < tid)
+            return 0;
+        if (ts.tid != c->tid && ts.state == STATE_READY)
+            return 1;
+    }
+}
+
 /* A client thread's state and CPU time, from the kernel (procfs). */
 static enum guard_thread_state client_state(const struct client *c, uint64_t *cpu_ns)
 {
     procfs_status ts;
     memset(&ts, 0, sizeof ts);
     ts.tid = c->tid;
-    if (c->ctl == -1 || devctl(c->ctl, DCMD_PROC_TIDSTATUS, &ts, sizeof ts, NULL) != EOK)
+    if (c->ctl == -1 || devctl(c->ctl, DCMD_PROC_TIDSTATUS, &ts, sizeof ts, NULL) != EOK || ts.tid != c->tid)
         return GUARD_TH_GONE;
     *cpu_ns = ts.sutime;
     switch (ts.state) {
@@ -736,7 +798,12 @@ static enum guard_thread_state client_state(const struct client *c, uint64_t *cp
     case STATE_READY: return GUARD_TH_READY;
     case STATE_STOPPED: return GUARD_TH_STOPPED;
     case STATE_DEAD: return GUARD_TH_GONE;
-    default: return GUARD_TH_BLOCKED;
+    case STATE_SEND:
+    case STATE_REPLY:
+        if (ts.blocked.connect.pid == getpid())
+            return GUARD_TH_ON_GUARD; /* its block is waiting for us, or it waits for our reply */
+        /* fall through */
+    default: return sibling_starved(c) ? GUARD_TH_ON_STARVED : GUARD_TH_BLOCKED;
     }
 }
 
@@ -833,7 +900,10 @@ static void measure_click(int got, int clicked)
 int main(int argc, char **argv)
 {
     int c;
-    while ((c = getopt(argc, argv, "n:c:g:k:d:w:u:p:s:l:D:t:r:U:o:")) != -1) {
+    /* SLM starts components with whatever umask the boot had (0 at early boot): the files this process
+     * makes are its own to write and everyone else's only to read. */
+    umask(022);
+    while ((c = getopt(argc, argv, "n:c:g:k:d:w:u:p:s:l:D:t:r:U:o:a:")) != -1) {
         switch (c) {
         case 'n': name = optarg; break;
         case 'c': ceiling = strtof(optarg, NULL); break;
@@ -847,6 +917,7 @@ int main(int argc, char **argv)
         case 'd': deadline_ms = atof(optarg); break;
         case 'w': watchdog_ms = atof(optarg); break;
         case 'u': client_uid = (uid_t)atoi(optarg); break;
+        case 'a': alert_uid = (uid_t)atoi(optarg); break;
         case 'p': prio = atoi(optarg); break;
         case 's': status_path = optarg; break;
         case 'l': log_path = optarg; break;
@@ -871,7 +942,7 @@ int main(int argc, char **argv)
         default:
             fprintf(stderr, "usage: %s [-n name] [-c ceiling] [-g fallback dB] [-d deadline ms] [-w watchdog ms] "
                             "[-u uid] [-p priority] [-s status] [-l log] [-D device] [-t tone|click[:dB]] "
-                            "[-r level record] [-U run as uid] [-k threshold:ratio] [-o output record]\n", argv[0]);
+                            "[-r level record] [-U run as uid] [-k threshold:ratio] [-o output record] [-a alert uid]\n", argv[0]);
             return 1;
         }
     }
@@ -880,6 +951,10 @@ int main(int argc, char **argv)
         !(deadline_ms > 0 && deadline_ms < BLOCK_MS) || !(watchdog_ms >= BLOCK_MS)) {
         fprintf(stderr, "hearing-guard: need 0 < ceiling <= 1, -40 <= fallback gain <= 30 dB, "
                         "0 < deadline < one block, watchdog >= one block\n");
+        return 1;
+    }
+    if (alert_uid != (uid_t)-1 && alert_uid == client_uid) {
+        fprintf(stderr, "hearing-guard: -a must be a user other than openMHA's (-u)\n");
         return 1;
     }
     st.fb_gain_now_db = fb_gain_db; /* until openMHA's loudness has been seen */
@@ -905,8 +980,8 @@ int main(int argc, char **argv)
     signal(SIGPIPE, SIG_IGN);
     if (run_uid != (uid_t)-1) {
         /* openMHA's user must not be able to signal the guard: never the same user, never root. */
-        if (run_uid == 0 || run_uid == client_uid) {
-            fprintf(stderr, "hearing-guard: -U must be a user other than root and the client (-u)\n");
+        if (run_uid == 0 || run_uid == client_uid || (alert_uid != (uid_t)-1 && run_uid == alert_uid)) {
+            fprintf(stderr, "hearing-guard: -U must be a user other than root, the client (-u) and the alert user (-a)\n");
             return 1;
         }
         if (guard_drop_root("hearing-guard", run_uid) != 0)
@@ -952,8 +1027,8 @@ int main(int argc, char **argv)
     if (!out)
         return 1;
     say("pid %d: %d-frame blocks, deadline %.1f ms, watchdog %.0f ms, ceiling %g, fallback %.1f dB, "
-        "SCHED_FIFO %d, client uid %d, running as uid %d%s", getpid(), LAB_PERIOD, deadline_ms, watchdog_ms,
-        (double)ceiling, (double)fb_gain_db, prio, (int)client_uid, (int)geteuid(),
+        "SCHED_FIFO %d, client uid %d, alert uid %d, running as uid %d%s", getpid(), LAB_PERIOD, deadline_ms, watchdog_ms,
+        (double)ceiling, (double)fb_gain_db, prio, (int)client_uid, (int)alert_uid, (int)geteuid(),
         test.kind == GUARD_TEST_TONE ? ", test signal: tone in place of the microphone"
         : test.kind == GUARD_TEST_CLICK ? ", test signal: clicks in place of the microphone"
         : file_in ? ", test signal: a file in place of the microphone" : "");
@@ -1015,6 +1090,10 @@ int main(int argc, char **argv)
                 ++st.fallback;
             }
             set_mode(got);
+            if (guard_chime_mix(&chime, out_f, LAB_PERIOD, LAB_CHANNELS)) { /* after the source, before the ceiling */
+                ++st.alert_blocks;
+                st.alert_fallback_blocks += !got;
+            }
             st.clamped += guard_limit_block(out_f, N, ceiling);
             if (test.kind == GUARD_TEST_CLICK)
                 measure_click(got, clicked);
@@ -1036,6 +1115,10 @@ int main(int argc, char **argv)
                     st.queue_ms += 1000.0 * (double)queued / LAB_RATE;
                     ++st.timed;
                 }
+                if (st.first_block_s == 0)
+                    st.first_block_s = t1;
+                if (got && st.first_processed_s == 0)
+                    st.first_processed_s = t1;
                 record_level(got ? 'P' : 'F', in_db, out_db);
                 record_out(!got ? 'F' : st.covered > covered0 ? 'S' : 'P', s16_out);
             }

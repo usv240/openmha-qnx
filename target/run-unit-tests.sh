@@ -3,7 +3,7 @@
 . /data/openmha/env.sh
 cd /data && tar xf mha-unit-tests.tar && cd ut-stage
 # The libmha runner records libopenmha.so by its relative build path.
-mkdir -p x86_64-QNX-gcc && ln -sf /data/openmha/lib/libopenmha.so x86_64-QNX-gcc/libopenmha.so
+for b in x86_64-QNX-gcc aarch64le-QNX-gcc; do mkdir -p $b && ln -sf /data/openmha/lib/libopenmha.so $b/libopenmha.so; done
 export GCOV_PREFIX=/tmp/gcov GCOV_PREFIX_STRIP=10
 pass=0; fail=0
 for t in mha_*; do

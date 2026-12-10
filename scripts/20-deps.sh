@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Cross-compile openMHA's two external dependencies for QNX 8.0 x86_64 into openMHA's external_libs:
+# Cross-compile openMHA's two external dependencies for QNX 8.0 ($ARCH, scripts/env.sh) into openMHA's external_libs:
 #   libsndfile (static, WAV only: openMHA reads and writes WAV files) and googletest (unit tests).
 set -euo pipefail
 source "$(dirname "$0")/env.sh"

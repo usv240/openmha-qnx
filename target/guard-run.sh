@@ -19,8 +19,13 @@ E=/tmp/guard-test.env
 if [ -f $E ] && [ ! -L $E ] && [ "$(ls -ln $E | awk '{print $3 substr($1, 6, 1) substr($1, 9, 1)}')" = "0--" ]; then
     . $E
 fi
+# Every process this script starts delays the guard's first block after a crash (each spawn costs
+# 20-30 ms on QEMU): one chown for all the files, and the boot-log stamp in the background.
+own=""
 for f in /tmp/hearing-guard.status /tmp/hearing-guard.status.tmp /tmp/hearing-guard.log /tmp/guard-levels.txt /tmp/guard-out.bin; do
-    [ -e $f ] || [ -L $f ] && chown -h 1501:1501 $f
+    { [ -e $f ] || [ -L $f ]; } && own="$own $f"
 done
-exec /data/hearing-guard -c 0.2 -g 0 -k -20:3 -d 14 -w 500 -u 1500 -U 1501 -p 53 \
+[ -n "$own" ] && chown -h 1501:1501 $own
+/data/since-boot "hearing-guard starting" >> /tmp/hearing-boot-steps.log 2>/dev/null &
+exec /data/hearing-guard -c 0.2 -g 0 -k -20:3 -d 14 -w 500 -u 1500 -a 1505 -U 1501 -p 53 \
     -s /tmp/hearing-guard.status -l /tmp/hearing-guard.log $GUARD_TEST

@@ -98,4 +98,16 @@
     <SLM:repair backoff="0">restart</SLM:repair>
   </SLM:component>
 
+  <SLM:component name="hearing-panel">
+    <!-- The wearer's and the lab's web page (panel/hearing-panel.c) on port 8080: reads the status files
+         and writes to /dev/mha like any other client. Its own user (1504), priority 10, no dependency:
+         nothing waits for it, and if it crashes the sound does not notice. -->
+    <SLM:command>/bin/sh</SLM:command>
+    <SLM:args>/data/hearing-panel-run.sh</SLM:args>
+    <SLM:type>panel_t</SLM:type>
+    <SLM:stdout iomode="a">/tmp/hearing-panel.log</SLM:stdout>
+    <SLM:stderr iomode="a">/tmp/hearing-panel.log</SLM:stderr>
+    <SLM:repair backoff="0">restart</SLM:repair>
+  </SLM:component>
+
 </SLM:system>

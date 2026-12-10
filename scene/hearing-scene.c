@@ -395,6 +395,7 @@ int main(int argc, char **argv)
 {
     const char *file = NULL, *once = NULL;
     int c;
+    umask(022); /* its status file: readable by all, written by this user only */
     while ((c = getopt(argc, argv, "d:s:o:H:c:m:P:n1:f:u:")) != -1) {
         switch (c) {
         case 'u': guard_uid = atoi(optarg); break;

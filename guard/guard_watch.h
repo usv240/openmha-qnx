@@ -8,7 +8,11 @@
  *   - ready to run but given no CPU: starved by higher-priority work. Killing it would not help (its
  *     replacement would starve too) and its teardown would also wait for the CPU; wait instead;
  *   - running, and using most of the CPU time since the last look, without answering: a livelock,
- *     stop it.
+ *     stop it;
+ *   - blocked on the guard itself (sending it the block, or waiting for its reply): the wait is the
+ *     guard's, for instance while it restarts the sound device, not openMHA's; wait;
+ *   - blocked (on a mutex, a condition variable, another thread's reply) while another thread of the
+ *     same openMHA is ready to run and gets no CPU: it waits for a starved thread, so it is starved too.
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
@@ -17,7 +21,15 @@
 
 #include <stdint.h>
 
-enum guard_thread_state { GUARD_TH_RUNNING, GUARD_TH_READY, GUARD_TH_STOPPED, GUARD_TH_BLOCKED, GUARD_TH_GONE };
+enum guard_thread_state {
+    GUARD_TH_RUNNING,
+    GUARD_TH_READY,
+    GUARD_TH_STOPPED,
+    GUARD_TH_BLOCKED,
+    GUARD_TH_GONE,
+    GUARD_TH_ON_GUARD,     /* send- or reply-blocked on the guard's own process */
+    GUARD_TH_ON_STARVED,   /* blocked while another of its threads is ready and gets no CPU */
+};
 enum guard_verdict { GUARD_WAIT, GUARD_STARVED, GUARD_HUNG, GUARD_LIVELOCK };
 
 /* cpu_ns: CPU time the thread used during the last interval_ns. */
@@ -26,6 +38,10 @@ static inline enum guard_verdict guard_judge(enum guard_thread_state s, uint64_t
     switch (s) {
     case GUARD_TH_GONE:
         return GUARD_WAIT; /* its disconnect pulse follows */
+    case GUARD_TH_ON_GUARD:
+        return GUARD_WAIT;
+    case GUARD_TH_ON_STARVED:
+        return GUARD_STARVED;
     case GUARD_TH_STOPPED:
     case GUARD_TH_BLOCKED:
         return GUARD_HUNG;

@@ -18,6 +18,6 @@ ACCEL=tcg,thread=multi,tb-size=256
 [ -w /dev/kvm ] && ACCEL=kvm
 exec qemu-system-x86_64 -accel $ACCEL -machine pc -cpu max -smp 2 -m 512M \
   -kernel "$IMG/ifs.bin" -drive file="$IMG/disk-qemu",format=raw,if=ide,id=drv0 \
-  -netdev user,id=net0,hostfwd=tcp:127.0.0.1:2222-:22,hostfwd=tcp:127.0.0.1:33337-:33337 -device virtio-net-pci,netdev=net0 \
+  -netdev user,id=net0,hostfwd=tcp:127.0.0.1:2222-:22,hostfwd=tcp:127.0.0.1:33337-:33337,hostfwd=tcp:127.0.0.1:8080-:8080 -device virtio-net-pci,netdev=net0 \
   -device virtio-rng-pci -audiodev "$AD" -device virtio-sound-pci,audiodev=snd0 \
   -display none -serial file:console.log -monitor none

@@ -28,6 +28,7 @@ tar -C $S -cf "$OUT/slm-pkg.tar" .; rm -rf $S
 
 step "hog (CPU load generator for target/hog.sh)"
 qcc -Vgcc_nto$ARCH -O2 -Wall -Wextra -Werror -o "$OUT/hog" "$REPO/target/src/hog.c"
+qcc -Vgcc_nto$ARCH -O2 -Wall -Wextra -Werror -o "$OUT/since-boot" "$REPO/target/src/since-boot.c"
 
 step "mhatalk (minimal openMHA control client for the tests)"
 qcc -Vgcc_nto$ARCH -std=gnu11 -O2 -Wall -Wextra -Werror -o "$OUT/mhatalk" "$REPO/target/src/mhatalk.c" -lsocket
@@ -35,12 +36,16 @@ qcc -Vgcc_nto$ARCH -std=gnu11 -O2 -Wall -Wextra -Werror -o "$OUT/mhatalk" "$REPO
 step "mha-resmgr (/dev/mha)"
 qcc -Vgcc_nto$ARCH -std=gnu11 -O2 -Wall -Wextra -Werror -o "$OUT/mha-resmgr" "$REPO/mha-resmgr/mha-resmgr.c" "$REPO/mha-resmgr/policy.c" -lsocket
 
-step "hearing-guard (owns the sound device; openMHA reaches it by message passing), guard-probe and priv-probe"
+step "hearing-guard (owns the sound device; openMHA reaches it by message passing), hearing-alert, guard-probe and priv-probe"
 qcc -Vgcc_nto$ARCH -std=gnu11 -O2 -Wall -Wextra -Werror -I"$REPO/codelab/src" \
     -o "$OUT/hearing-guard" "$REPO/guard/hearing-guard.c" -lasound -lm
+qcc -Vgcc_nto$ARCH -std=gnu11 -O2 -Wall -Wextra -Werror -o "$OUT/hearing-alert" "$REPO/guard/hearing-alert.c"
 qcc -Vgcc_nto$ARCH -std=gnu11 -O2 -Wall -Wextra -Werror -o "$OUT/guard-probe" "$REPO/guard/guard-probe.c"
 qcc -Vgcc_nto$ARCH -std=gnu11 -O2 -Wall -Wextra -Werror -o "$OUT/priv-probe" "$REPO/guard/priv-probe.c"
 
 step "hearing-scene (scene classifier: reads the guard's input from shared memory, writes programs to /dev/mha)"
 qcc -Vgcc_nto$ARCH -std=gnu11 -O2 -Wall -Wextra -Werror -o "$OUT/hearing-scene" "$REPO/scene/hearing-scene.c" -lm
+
+step "hearing-panel (the wearer's and the lab's web page on port 8080; a client of /dev/mha like any other)"
+qcc -Vgcc_nto$ARCH -std=gnu11 -O2 -Wall -Wextra -Werror -o "$OUT/hearing-panel" "$REPO/panel/hearing-panel.c" -lsocket
 ls -la "$OUT"

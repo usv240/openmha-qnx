@@ -1,20 +1,21 @@
-# QNX security policy on the SECPOL=secure image - 2026-12-09T23:20Z - QNX qnxmha 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
-## loaded policy: -r-xr-xr-x  1 root root 9536 2026-12-09 23:19 /proc/boot/secpol.bin
+# QNX security policy on the SECPOL=secure image - 2026-12-10T08:15Z - QNX qnxmha 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+## loaded policy: -r-xr-xr-x  1 root root 9744 2026-12-10 07:35 /proc/boot/secpol.bin
 
 ## the hearing chain and its types (pidin %_)
-  786458 hearing-guard            1501 hearing_guard_t 
-  704539 hearing-scene            1503 scene_t         
-  725015 io-snd                      0 io_snd_t__run   
-  700438 mha                      1500 mha_t           
-  700441 mha-b                    1500 mha_t           
-  704536 mha-resmgr               1502 mha_resmgr_t    
-  688130 slm                         0 slm_t           
-  319503 sshd                       47 sshd_t          
- 2416659 sshd-session               47 user_root_t     
+11059231 hearing-guard            1501 hearing_guard_t 
+15683613 hearing-panel            1504 panel_t         
+13897762 hearing-scene            1503 scene_t         
+ 6160408 io-snd                      0 io_snd_t__run   
+10784800 mha                      1500 mha_t           
+10420245 mha-b                    1500 mha_t           
+11309081 mha-resmgr               1502 mha_resmgr_t    
+  827395 slm                         0 slm_t           
+  376850 sshd                       47 sshd_t          
+18214926 sshd-session               47 user_root_t     
 
 ## secpol -t mha_t -f capability
 SECPOL_BLOB_PMR
-mha_t  crc:63a09ec6
+mha_t  crc:93e8a947
     SPAWN_SETUID allow root inherit lock subrange 1500-1500
     SPAWN_SETGID allow root inherit lock subrange 1500-1500
     SETGID allow root inherit lock subrange 0-0
@@ -24,10 +25,10 @@ mha_t  crc:63a09ec6
     FORK allow root inherit lock
     PROT_EXEC allow root non-root inherit lock
     MAP_FIXED allow root non-root inherit lock
-    CHANNEL_CONNECT allow root subrange 24-24 (pipe_t)
+    CHANNEL_CONNECT allow root subrange 25-25 (pipe_t)
     CHANNEL_CONNECT allow root non-root subrange 13-13 (hearing_guard_t)
     CHANNEL_CONNECT allow root non-root subrange 16-16 (io_sock_t)
-    CHANNEL_CONNECT allow root non-root inherit lock subrange 24-24 (pipe_t)
+    CHANNEL_CONNECT allow root non-root inherit lock subrange 25-25 (pipe_t)
     network/jailroot allow root non-root inherit lock
     EOL deny root non-root inherit lock
 
@@ -55,7 +56,7 @@ hearing_guard_t  crc:19b1c828
 
 ## secpol -t mha_resmgr_t -f capability
 SECPOL_BLOB_PMR
-mha_resmgr_t  crc:ed9416b8
+mha_resmgr_t  crc:705a692d
     SETUID allow root inherit lock subrange 1502-1502
     SETGID allow root subrange 0-0
     SETGID allow root inherit lock subrange 1502-1502
@@ -71,7 +72,7 @@ mha_resmgr_t  crc:ed9416b8
     PUBLIC_CHANNEL deny non-root
     PUBLIC_CHANNEL allow root inherit lock
     CHANNEL_CONNECT allow root subrange 16-16 (io_sock_t)
-    CHANNEL_CONNECT allow root subrange 24-24 (pipe_t)
+    CHANNEL_CONNECT allow root subrange 25-25 (pipe_t)
     CHANNEL_CONNECT allow root non-root inherit lock subrange 16-16 (io_sock_t)
     network/jailroot allow root non-root inherit lock
     EOL deny root non-root inherit lock
@@ -89,10 +90,25 @@ scene_t  crc:bbebc07a
     CHANNEL_CONNECT allow root non-root inherit lock subrange 19-19 (mha_resmgr_t)
     EOL deny root non-root inherit lock
 
+## secpol -t panel_t -f capability
+SECPOL_BLOB_PMR
+panel_t  crc:c203c4cd
+    SPAWN_SETUID allow root inherit lock subrange 1504-1504
+    SPAWN_SETGID allow root inherit lock subrange 1504-1504
+    SETGID allow root inherit lock subrange 0-0
+    SPAWN deny non-root
+    SPAWN allow root inherit lock
+    PROT_EXEC allow root non-root inherit lock
+    MAP_FIXED allow root non-root inherit lock
+    CHANNEL_CONNECT allow root non-root subrange 16-16 (io_sock_t)
+    CHANNEL_CONNECT allow root non-root inherit lock subrange 19-19 (mha_resmgr_t)
+    network/jailroot allow root non-root inherit lock
+    EOL deny root non-root inherit lock
+
 ## openMHA type, uid 0: open the sound card, stop the guard
 /bin/sh: cannot open /dev/snd/pcmC0D0p: Operation not permitted
 open: exit 1
-/bin/sh: kill: 786458: Operation not permitted
+/bin/sh: kill: 11059231: Operation not permitted
 kill -STOP guard: exit 1
 
 ## the classifier's type: open the sound card, reach openMHA's control port, stop the guard
@@ -100,7 +116,16 @@ kill -STOP guard: exit 1
 open: exit 1
 mhatalk: connect: Bad file descriptor
 TCP to openMHA: exit 2
-/bin/sh: kill: 786458: Operation not permitted
+/bin/sh: kill: 11059231: Operation not permitted
+kill -STOP guard: exit 1
+
+## the web panel's type: open the sound card, reach openMHA's control port, stop the guard
+/bin/sh: cannot open /dev/snd/pcmC0D0p: Operation not permitted
+open: exit 1
+control token required
+(MHA:failure)
+TCP to openMHA without the token: exit 2
+/bin/sh: kill: 11059231: Operation not permitted
 kill -STOP guard: exit 1
 
 ## root (user_root_t), for comparison

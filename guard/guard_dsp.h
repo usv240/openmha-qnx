@@ -46,6 +46,19 @@ static inline void guard_fallback(const float *in, float *out, long n, float gai
         out[i] = in[i] * gain;
 }
 
+/* A block from openMHA that cannot be meant: a NaN or infinity, or a sample beyond full scale (openMHA's
+ * own output stage limits far below that). Limiting it would play silence or noise, so the guard does
+ * not play it at all: the other openMHA's block, or the fallback, is played instead. Since both
+ * openMHAs run the same code and settings, a bad input or setting can break both at once (a common-mode
+ * fault); this check is what keeps that from reaching the wearer as silence. */
+static inline int guard_block_broken(const float *b, long n)
+{
+    for (long i = 0; i < n; ++i)
+        if (!(fabsf(b[i]) <= 1.0f)) /* also true for NaN */
+            return 1;
+    return 0;
+}
+
 /* The fallback's gain, matched to the wearer's loudness: the average of (output - input) dB over the
  * last ~2 s of openMHA's blocks that had sound in them (input above -60 dB). While openMHA plays, every
  * block updates it; in a fallback nothing does, so it stays what the wearer was getting just before.
@@ -186,6 +199,87 @@ static inline int guard_test_block(struct guard_test *t, float *b, long frames, 
             b[i * channels + c] = v;
     }
     return click;
+}
+
+/* A safety alert (a car's seat-belt or door chime) that the guard itself plays, mixed into whatever
+ * block it plays (openMHA's, the standby's or the fallback) before the output ceiling, so it sounds
+ * whether the processing is running, hung or gone. Each repeat is two notes, 880 Hz then 660 Hz, of
+ * GUARD_CHIME_NOTE_MS each with 5 ms fades, then a pause; while it plays, the rest of the sound is
+ * ducked by GUARD_CHIME_DUCK_DB, with a 5 ms ramp so the duck itself makes no click. */
+#define GUARD_CHIME_NOTE_MS 160
+#define GUARD_CHIME_PERIOD_MS 500
+#define GUARD_CHIME_FADE_MS 5
+#define GUARD_CHIME_DUCK_DB -12.0f
+#define GUARD_CHIME_MAX_REPEATS 8
+struct guard_chime {
+    long pos, len;   /* frames played, frames in the whole chime (0: not playing) */
+    long note, period, fade;
+    double rate;
+    float amp, duck; /* the notes' peak; the duck gain now */
+};
+
+/* Starts (or restarts) a chime of `repeats` (1..GUARD_CHIME_MAX_REPEATS) at peak level `db` dB re full
+ * scale. Returns 0, or -1 if the request is out of range (nothing changes). */
+static inline int guard_chime_start(struct guard_chime *c, int repeats, float db, double rate)
+{
+    if (repeats < 1 || repeats > GUARD_CHIME_MAX_REPEATS || !(db <= 0.0f && db >= -60.0f) || !(rate > 0))
+        return -1;
+    c->rate = rate;
+    c->note = (long)(rate * GUARD_CHIME_NOTE_MS / 1000.0);
+    c->period = (long)(rate * GUARD_CHIME_PERIOD_MS / 1000.0);
+    c->fade = (long)(rate * GUARD_CHIME_FADE_MS / 1000.0);
+    c->amp = powf(10.0f, db / 20.0f);
+    c->len = c->period * repeats;
+    c->pos = 0;
+    if (!(c->duck > 0.0f))
+        c->duck = 1.0f;
+    return 0;
+}
+
+static inline int guard_chime_active(const struct guard_chime *c)
+{
+    return c->len > 0 && c->pos < c->len;
+}
+
+/* Mixes the next `frames` of the chime into an interleaved block: b = b * duck + note, every channel
+ * the same. The caller limits the block afterwards. Returns 1 if any of the chime was in this block. */
+static inline int guard_chime_mix(struct guard_chime *c, float *b, long frames, int channels)
+{
+    if (!(c->duck > 0.0f))
+        c->duck = 1.0f;
+    int on = guard_chime_active(c);
+    if (!on && c->duck >= 1.0f)
+        return 0;
+    const float low = powf(10.0f, GUARD_CHIME_DUCK_DB / 20.0f);
+    const float step = c->fade > 0 ? (1.0f - low) / (float)c->fade : 1.0f;
+    for (long i = 0; i < frames; ++i) {
+        float v = 0.0f;
+        int playing = c->len > 0 && c->pos < c->len;
+        if (playing) {
+            long p = c->pos % c->period;
+            if (p < 2 * c->note) {
+                long k = p < c->note ? p : p - c->note; /* frame within the note */
+                double f = p < c->note ? 880.0 : 660.0;
+                float env = 1.0f;
+                if (k < c->fade)
+                    env = (float)k / (float)c->fade;
+                else if (k >= c->note - c->fade)
+                    env = (float)(c->note - 1 - k) / (float)c->fade;
+                v = c->amp * env * (float)sin(2 * 3.14159265358979323846 * f * (double)k / c->rate);
+            }
+            ++c->pos;
+        }
+        float target = playing ? low : 1.0f;
+        if (c->duck > target)
+            c->duck = c->duck - step < target ? target : c->duck - step;
+        else if (c->duck < target)
+            c->duck = c->duck + step > target ? target : c->duck + step;
+        for (int ch = 0; ch < channels; ++ch)
+            b[i * channels + ch] = b[i * channels + ch] * c->duck + v;
+    }
+    if (!guard_chime_active(c) && c->len > 0 && c->pos >= c->len)
+        c->len = c->pos = 0;
+    return on;
 }
 
 /* The frame of the largest magnitude in channel 0 of an interleaved block, and that magnitude. */

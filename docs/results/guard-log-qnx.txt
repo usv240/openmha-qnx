@@ -1,533 +1,605 @@
-# /tmp/hearing-guard.log after the recovery and load tests - 2026-12-09T23:44Z - QNX qnxmha 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
-23:23:27.256 hearing-guard: pid 684061: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, running as uid 1501
-23:23:27.291 hearing-guard: openMHA connected (pid 602135, thread 2) as the active one
-23:23:27.291 hearing-guard: openMHA connected (pid 602134, thread 2) as the standby
-23:23:27.324 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
-23:23:27.332 hearing-guard: openMHA pid 602135 matches pid 602134 sample for sample, 48 ms after it connected
-23:24:10.831 hearing-guard: no output from openMHA for block 2717: playing the input at 0.0 dB, limited to 0.2
-23:24:10.842 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
-23:24:16.855 hearing-guard: no output from openMHA for block 3094: playing the input at 0.0 dB, limited to 0.2
-23:24:16.864 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
-23:24:20.333 hearing-guard: openMHA (pid 602134) disconnected
-23:24:21.158 hearing-guard: no output from openMHA for block 3362: playing the input at 0.0 dB, limited to 0.2
-23:24:21.167 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
-23:24:21.225 hearing-guard: openMHA connected (pid 3854358, thread 2) as the standby
-23:24:21.262 hearing-guard: openMHA pid 3854358 matches pid 602135 sample for sample, 48 ms after it connected
-23:24:25.910 hearing-guard: openMHA (pid 602135) disconnected
-23:24:26.989 hearing-guard: openMHA connected (pid 4435991, thread 2) as the standby
-23:24:27.102 hearing-guard: openMHA pid 4435991 matches pid 3854358 sample for sample, 112 ms after it connected
-23:24:36.808 hearing-guard: openMHA (pid 3854358) disconnected
-23:24:36.827 hearing-guard: no output from openMHA for block 4341: playing the input at 0.0 dB, limited to 0.2
-23:24:36.850 hearing-guard: openMHA (pid 4435991) disconnected
-23:24:38.103 hearing-guard: openMHA connected (pid 5271574, thread 2) as the active one
-23:24:38.134 hearing-guard: openMHA output again after 1296 ms of fallback (81 blocks); no block was silent
-23:24:38.171 hearing-guard: openMHA connected (pid 5283863, thread 2) as the standby
-23:24:38.233 hearing-guard: openMHA pid 5283863 matches pid 5271574 sample for sample, 64 ms after it connected
-23:24:40.809 hearing-guard: no output from openMHA for block 4589: playing the input at 0.0 dB, limited to 0.2
-23:24:40.818 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
-23:24:47.230 hearing-guard: sound device: No such process, restarting it
-23:24:47.684 hearing-guard: pid 6119453: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, running as uid 1501
-23:24:47.695 hearing-guard: openMHA connected (pid 5271574, thread 2) as the active one
-23:24:47.695 hearing-guard: openMHA connected (pid 5283863, thread 2) as the standby
-23:24:47.719 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
-23:24:47.817 hearing-guard: openMHA pid 5271574 matches pid 5283863 sample for sample, 112 ms after it connected
-23:25:01.322 hearing-guard: refused a client (pid 6991891): only user 1500 may feed the speaker
-23:25:01.442 hearing-guard: refused a client (pid 7020563): only user 1500 may feed the speaker
-23:25:10.416 hearing-guard: no output from openMHA for block 1417: playing the input at 0.0 dB, limited to 0.2
-23:25:11.426 hearing-guard: openMHA (pid 5271574) is ready to run but gets no CPU (higher-priority work): starved, not hung; waiting for it
-23:25:11.426 hearing-guard: openMHA (pid 5283863) is ready to run but gets no CPU (higher-priority work): starved, not hung; waiting for it
-23:25:13.416 hearing-guard: openMHA output again after 3008 ms of fallback (188 blocks); no block was silent
-23:25:20.336 hearing-guard: openMHA (pid 5271574) has not answered for 517 ms and is stopped: stopping it so SLM starts a new one
-23:25:20.363 hearing-guard: openMHA (pid 5271574) disconnected
-23:25:21.307 hearing-guard: openMHA connected (pid 8208406, thread 2) as the standby
-23:25:21.375 hearing-guard: openMHA pid 8208406 matches pid 5283863 sample for sample, 64 ms after it connected
-23:25:24.247 hearing-guard: pid 8552477: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, running as uid 1501
-23:25:24.274 hearing-guard: openMHA connected (pid 5283863, thread 2) as the active one
-23:25:24.274 hearing-guard: openMHA connected (pid 8208406, thread 2) as the standby
-23:25:24.311 hearing-guard: openMHA pid 5283863 matches pid 8208406 sample for sample, 32 ms after it connected
-23:25:24.311 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
-23:25:28.866 hearing-guard: no output from openMHA for block 286: playing the input at 0.0 dB, limited to 0.2
-23:25:28.877 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
-23:26:37.284 hearing-guard: openMHA (pid 8208406) disconnected
-23:26:38.805 hearing-guard: openMHA connected (pid 14553110, thread 2) as the standby
-23:26:38.919 hearing-guard: openMHA pid 14553110 matches pid 5283863 sample for sample, 112 ms after it connected
-23:26:49.050 hearing-guard: openMHA (pid 14553110) has not answered for 511 ms and is stopped: stopping it so SLM starts a new one
-23:26:49.076 hearing-guard: openMHA (pid 14553110) disconnected
-23:26:49.924 hearing-guard: openMHA connected (pid 15675414, thread 2) as the standby
-23:26:49.989 hearing-guard: openMHA pid 15675414 matches pid 5283863 sample for sample, 64 ms after it connected
-23:26:59.331 hearing-guard: openMHA (pid 5283863) disconnected
-23:27:00.402 hearing-guard: openMHA connected (pid 16601111, thread 2) as the standby
-23:27:00.510 hearing-guard: openMHA pid 16601111 matches pid 15675414 sample for sample, 128 ms after it connected
-23:27:11.026 hearing-guard: openMHA (pid 15675414) disconnected
-23:27:11.060 hearing-guard: no output from openMHA for block 6660: playing the input at 0.0 dB, limited to 0.2
-23:27:11.091 hearing-guard: openMHA (pid 16601111) disconnected
-23:27:12.543 hearing-guard: openMHA connected (pid 17707030, thread 2) as the active one
-23:27:12.543 hearing-guard: openMHA connected (pid 17715223, thread 2) as the standby
-23:27:12.580 hearing-guard: openMHA output again after 1520 ms of fallback (95 blocks); no block was silent
-23:27:12.598 hearing-guard: openMHA pid 17707030 matches pid 17715223 sample for sample, 48 ms after it connected
-23:27:23.192 hearing-guard: pid 18784286: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, running as uid 1501
-23:27:23.217 hearing-guard: openMHA connected (pid 17707030, thread 2) as the active one
-23:27:23.217 hearing-guard: openMHA connected (pid 17715223, thread 2) as the standby
-23:27:23.252 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
-23:27:23.348 hearing-guard: openMHA pid 17707030 matches pid 17715223 sample for sample, 128 ms after it connected
-23:27:35.208 hearing-guard: pid 20000803: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, running as uid 1501
-23:27:35.218 hearing-guard: openMHA connected (pid 17715223, thread 2) as the active one
-23:27:35.218 hearing-guard: openMHA connected (pid 17707030, thread 2) as the standby
-23:27:35.242 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
-23:27:35.287 hearing-guard: openMHA pid 17715223 matches pid 17707030 sample for sample, 96 ms after it connected
-23:27:46.252 hearing-guard: openMHA (pid 17707030) disconnected
-23:27:47.566 hearing-guard: openMHA connected (pid 21069854, thread 2) as the standby
-23:27:47.643 hearing-guard: openMHA pid 21069854 matches pid 17715223 sample for sample, 80 ms after it connected
-23:27:58.669 hearing-guard: openMHA (pid 21069854) has not answered for 501 ms and is stopped: stopping it so SLM starts a new one
-23:27:58.681 hearing-guard: openMHA (pid 21069854) disconnected
-23:27:59.641 hearing-guard: openMHA connected (pid 22257694, thread 2) as the standby
-23:27:59.742 hearing-guard: openMHA pid 22257694 matches pid 17715223 sample for sample, 96 ms after it connected
-23:28:09.154 hearing-guard: openMHA (pid 17715223) disconnected
-23:28:10.352 hearing-guard: openMHA connected (pid 23113757, thread 2) as the standby
-23:28:10.443 hearing-guard: openMHA pid 23113757 matches pid 22257694 sample for sample, 80 ms after it connected
-23:28:20.864 hearing-guard: openMHA (pid 22257694) disconnected
-23:28:20.902 hearing-guard: no output from openMHA for block 2845: playing the input at 0.0 dB, limited to 0.2
-23:28:20.903 hearing-guard: openMHA (pid 23113757) disconnected
-23:28:22.522 hearing-guard: openMHA connected (pid 24117270, thread 2) as the active one
-23:28:22.522 hearing-guard: openMHA connected (pid 24125463, thread 2) as the standby
-23:28:22.557 hearing-guard: openMHA output again after 1664 ms of fallback (104 blocks); no block was silent
-23:28:22.631 hearing-guard: openMHA pid 24117270 matches pid 24125463 sample for sample, 112 ms after it connected
-23:28:34.031 hearing-guard: pid 25202717: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, running as uid 1501
-23:28:34.060 hearing-guard: openMHA connected (pid 24117270, thread 2) as the active one
-23:28:34.061 hearing-guard: openMHA connected (pid 24125463, thread 2) as the standby
-23:28:34.099 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
-23:28:34.126 hearing-guard: openMHA pid 24117270 matches pid 24125463 sample for sample, 64 ms after it connected
-23:28:46.560 hearing-guard: pid 26423330: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, running as uid 1501
-23:28:46.581 hearing-guard: openMHA connected (pid 24125463, thread 2) as the active one
-23:28:46.581 hearing-guard: openMHA connected (pid 24117270, thread 2) as the standby
-23:28:46.673 hearing-guard: openMHA output again after 80 ms of fallback (5 blocks); no block was silent
-23:28:46.682 hearing-guard: openMHA pid 24125463 matches pid 24117270 sample for sample, 96 ms after it connected
-23:28:57.883 hearing-guard: openMHA (pid 24117270) disconnected
-23:28:59.324 hearing-guard: openMHA connected (pid 27488278, thread 2) as the standby
-23:28:59.419 hearing-guard: openMHA pid 27488278 matches pid 24125463 sample for sample, 96 ms after it connected
-23:29:10.513 hearing-guard: openMHA (pid 27488278) has not answered for 506 ms and is stopped: stopping it so SLM starts a new one
-23:29:10.532 hearing-guard: openMHA (pid 27488278) disconnected
-23:29:11.625 hearing-guard: openMHA connected (pid 28676118, thread 2) as the standby
-23:29:11.691 hearing-guard: openMHA pid 28676118 matches pid 24125463 sample for sample, 64 ms after it connected
-23:29:20.575 hearing-guard: sound device: Input/output error, restarting it
-23:29:21.638 hearing-guard: openMHA (pid 24125463) disconnected
-23:29:23.082 hearing-guard: openMHA connected (pid 29618199, thread 2) as the standby
-23:29:23.189 hearing-guard: openMHA pid 29618199 matches pid 28676118 sample for sample, 96 ms after it connected
-23:29:35.128 hearing-guard: no output from openMHA for block 3026: playing the input at 0.0 dB, limited to 0.2
-23:29:35.140 hearing-guard: openMHA (pid 29618199) disconnected
-23:29:35.163 hearing-guard: openMHA (pid 28676118) disconnected
-23:29:37.133 hearing-guard: openMHA connected (pid 30756893, thread 2) as the active one
-23:29:37.133 hearing-guard: openMHA connected (pid 30752787, thread 2) as the standby
-23:29:37.169 hearing-guard: openMHA output again after 2032 ms of fallback (127 blocks); no block was silent
-23:29:37.259 hearing-guard: openMHA pid 30756893 matches pid 30752787 sample for sample, 128 ms after it connected
-23:29:49.727 hearing-guard: pid 31862809: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, running as uid 1501
-23:29:49.754 hearing-guard: openMHA connected (pid 30756893, thread 2) as the active one
-23:29:49.754 hearing-guard: openMHA connected (pid 30752787, thread 2) as the standby
-23:29:49.790 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
-23:29:49.885 hearing-guard: openMHA pid 30756893 matches pid 30752787 sample for sample, 128 ms after it connected
-23:30:01.932 hearing-guard: sound device: No such process, restarting it
-23:30:02.631 hearing-guard: pid 33095714: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, running as uid 1501
-23:30:02.642 hearing-guard: openMHA connected (pid 30752787, thread 2) as the active one
-23:30:02.642 hearing-guard: openMHA connected (pid 30756893, thread 2) as the standby
-23:30:02.667 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
-23:30:02.685 hearing-guard: openMHA pid 30752787 matches pid 30756893 sample for sample, 64 ms after it connected
-23:30:14.769 hearing-guard: openMHA (pid 30756893) disconnected
-23:30:16.275 hearing-guard: openMHA connected (pid 34148377, thread 2) as the standby
-23:30:16.376 hearing-guard: openMHA pid 34148377 matches pid 30752787 sample for sample, 96 ms after it connected
-23:30:27.591 hearing-guard: openMHA (pid 34148377) has not answered for 503 ms and is stopped: stopping it so SLM starts a new one
-23:30:27.608 hearing-guard: openMHA (pid 34148377) disconnected
-23:30:28.484 hearing-guard: no output from openMHA for block 1612: playing the input at 0.0 dB, limited to 0.2
-23:30:28.504 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
-23:30:28.978 hearing-guard: openMHA connected (pid 35287065, thread 2) as the standby
-23:30:29.082 hearing-guard: openMHA pid 35287065 matches pid 30752787 sample for sample, 96 ms after it connected
-23:30:38.067 hearing-guard: no output from openMHA for block 2209: playing the input at 0.0 dB, limited to 0.2
-23:30:38.137 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
-23:30:39.587 hearing-guard: openMHA (pid 30752787) disconnected
-23:30:41.149 hearing-guard: openMHA connected (pid 36216861, thread 2) as the standby
-23:30:41.271 hearing-guard: openMHA pid 36216861 matches pid 35287065 sample for sample, 128 ms after it connected
-23:30:52.164 hearing-guard: openMHA (pid 35287065) disconnected
-23:30:52.195 hearing-guard: no output from openMHA for block 3088: playing the input at 0.0 dB, limited to 0.2
-23:30:52.224 hearing-guard: openMHA (pid 36216861) disconnected
-23:30:54.184 hearing-guard: openMHA connected (pid 37335064, thread 2) as the active one
-23:30:54.223 hearing-guard: openMHA connected (pid 37343251, thread 2) as the standby
-23:30:54.224 hearing-guard: openMHA output again after 2016 ms of fallback (126 blocks); no block was silent
-23:30:54.294 hearing-guard: openMHA pid 37343251 matches pid 37335064 sample for sample, 80 ms after it connected
-23:31:00.504 hearing-guard: no output from openMHA for block 3606: playing the input at 0.0 dB, limited to 0.2
-23:31:00.514 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
-23:31:05.851 hearing-guard: pid 38404126: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, running as uid 1501
-23:31:05.885 hearing-guard: openMHA connected (pid 37335064, thread 2) as the active one
-23:31:05.886 hearing-guard: openMHA connected (pid 37343251, thread 2) as the standby
-23:31:05.923 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
-23:31:05.994 hearing-guard: openMHA pid 37335064 matches pid 37343251 sample for sample, 112 ms after it connected
-23:31:18.822 hearing-guard: pid 39624740: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, running as uid 1501
-23:31:18.833 hearing-guard: openMHA connected (pid 37335064, thread 2) as the active one
-23:31:18.834 hearing-guard: openMHA connected (pid 37343251, thread 2) as the standby
-23:31:18.858 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
-23:31:18.904 hearing-guard: openMHA pid 37335064 matches pid 37343251 sample for sample, 96 ms after it connected
-23:31:23.000 hearing-guard: no output from openMHA for block 259: playing the input at 0.0 dB, limited to 0.2
-23:31:23.010 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
-23:31:23.626 hearing-guard: no output from openMHA for block 298: playing the input at 0.0 dB, limited to 0.2
-23:31:23.644 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
-23:31:30.155 hearing-guard: openMHA (pid 37335064) disconnected
-23:31:31.235 hearing-guard: openMHA connected (pid 40701976, thread 2) as the standby
-23:31:31.279 hearing-guard: openMHA pid 40701976 matches pid 37343251 sample for sample, 48 ms after it connected
-23:31:41.963 hearing-guard: openMHA (pid 40701976) has not answered for 503 ms and is stopped: stopping it so SLM starts a new one
-23:31:41.977 hearing-guard: openMHA (pid 40701976) disconnected
-23:31:43.073 hearing-guard: openMHA connected (pid 41824279, thread 2) as the standby
-23:31:43.157 hearing-guard: openMHA pid 41824279 matches pid 37343251 sample for sample, 80 ms after it connected
-23:31:52.570 hearing-guard: openMHA (pid 37343251) disconnected
-23:31:53.776 hearing-guard: openMHA connected (pid 42737683, thread 2) as the standby
-23:31:53.839 hearing-guard: openMHA pid 42737683 matches pid 41824279 sample for sample, 64 ms after it connected
-23:32:04.737 hearing-guard: openMHA (pid 41824279) disconnected
-23:32:04.749 hearing-guard: no output from openMHA for block 2866: playing the input at 0.0 dB, limited to 0.2
-23:32:04.771 hearing-guard: openMHA (pid 42737683) disconnected
-23:32:06.196 hearing-guard: openMHA connected (pid 43847703, thread 2) as the active one
-23:32:06.224 hearing-guard: openMHA connected (pid 43855896, thread 2) as the standby
-23:32:06.230 hearing-guard: openMHA output again after 1472 ms of fallback (92 blocks); no block was silent
-23:32:06.385 hearing-guard: openMHA pid 43855896 matches pid 43847703 sample for sample, 160 ms after it connected
-23:32:17.912 hearing-guard: pid 44933150: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, running as uid 1501
-23:32:17.944 hearing-guard: openMHA connected (pid 43847703, thread 2) as the active one
-23:32:17.944 hearing-guard: openMHA connected (pid 43855896, thread 2) as the standby
-23:32:17.984 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
-23:32:18.002 hearing-guard: openMHA pid 43847703 matches pid 43855896 sample for sample, 48 ms after it connected
-23:32:31.111 hearing-guard: pid 46186529: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, running as uid 1501
-23:32:31.156 hearing-guard: openMHA connected (pid 43855896, thread 2) as the active one
-23:32:31.157 hearing-guard: openMHA connected (pid 43847703, thread 2) as the standby
-23:32:31.181 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
-23:32:31.207 hearing-guard: openMHA pid 43855896 matches pid 43847703 sample for sample, 64 ms after it connected
-23:33:12.730 hearing-guard: no output from openMHA for block 2587: playing the input at 0.0 dB, limited to 0.2
-23:33:13.742 hearing-guard: openMHA (pid 43855896) is ready to run but gets no CPU (higher-priority work): starved, not hung; waiting for it
-23:33:13.742 hearing-guard: openMHA (pid 43847703) is ready to run but gets no CPU (higher-priority work): starved, not hung; waiting for it
-23:33:22.731 hearing-guard: openMHA output again after 10000 ms of fallback (625 blocks); no block was silent
-23:33:24.013 hearing-guard: no output from openMHA for block 3291: playing the input at 0.0 dB, limited to 0.2
-23:33:24.019 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
-23:33:24.092 hearing-guard: no output from openMHA for block 3296: playing the input at 0.0 dB, limited to 0.2
-23:33:24.105 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
-23:33:32.470 hearing-guard: no output from openMHA for block 3819: playing the input at 0.0 dB, limited to 0.2
-23:33:32.481 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
-23:33:34.124 hearing-guard: no output from openMHA for block 3922: playing the input at 0.0 dB, limited to 0.2
-23:33:34.131 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
-23:34:09.616 hearing-guard: no output from openMHA for block 6131: playing the input at 0.0 dB, limited to 0.2
-23:34:10.624 hearing-guard: openMHA (pid 43855896) is ready to run but gets no CPU (higher-priority work): starved, not hung; waiting for it
-23:34:10.624 hearing-guard: openMHA (pid 43847703) is ready to run but gets no CPU (higher-priority work): starved, not hung; waiting for it
-23:34:19.595 hearing-guard: openMHA output again after 9984 ms of fallback (624 blocks); no block was silent
-23:34:19.680 hearing-guard: no output from openMHA for block 6758: playing the input at 0.0 dB, limited to 0.2
-23:34:19.753 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
-23:34:31.659 hearing-guard: no output from openMHA for block 7502: playing the input at 0.0 dB, limited to 0.2
-23:34:31.673 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
-23:34:31.818 hearing-guard: no output from openMHA for block 7512: playing the input at 0.0 dB, limited to 0.2
-23:34:31.837 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
-23:34:39.496 hearing-guard: no output from openMHA for block 7984: playing the input at 0.0 dB, limited to 0.2
-23:34:39.510 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
-23:34:39.604 hearing-guard: no output from openMHA for block 7990: playing the input at 0.0 dB, limited to 0.2
-23:34:39.610 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
-23:34:47.177 hearing-guard: no output from openMHA for block 8463: playing the input at 0.0 dB, limited to 0.2
-23:34:47.183 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
-23:35:00.095 hearing-guard: no output from openMHA for block 9267: playing the input at 0.0 dB, limited to 0.2
-23:35:00.179 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
-23:35:06.786 hearing-guard: no output from openMHA for block 9679: playing the input at 0.0 dB, limited to 0.2
-23:35:07.788 hearing-guard: openMHA (pid 43855896) is ready to run but gets no CPU (higher-priority work): starved, not hung; waiting for it
-23:35:07.788 hearing-guard: openMHA (pid 43847703) is ready to run but gets no CPU (higher-priority work): starved, not hung; waiting for it
-23:35:16.781 hearing-guard: openMHA output again after 10000 ms of fallback (625 blocks); no block was silent
-23:36:34.218 hearing-guard: pid 54939677: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, running as uid 1501, test signal: tone in place of the microphone
-23:36:34.249 hearing-guard: openMHA connected (pid 43855896, thread 2) as the active one
-23:36:34.250 hearing-guard: openMHA connected (pid 43847703, thread 2) as the standby
-23:36:34.284 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
-23:36:34.370 hearing-guard: openMHA pid 43855896 matches pid 43847703 sample for sample, 128 ms after it connected
-23:36:38.489 hearing-guard: openMHA pids 43855896 and 43847703 no longer match (largest difference -37.4 dB re full scale)
-23:36:38.602 hearing-guard: openMHA pids 43855896 and 43847703 match again
-23:37:08.186 hearing-guard: openMHA (pid 43847703) disconnected
-23:37:09.847 hearing-guard: no output from openMHA for block 2222: playing the input at 0.0 dB, limited to 0.2
-23:37:09.853 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
-23:37:09.941 hearing-guard: openMHA connected (pid 56938524, thread 2) as the standby
-23:37:10.041 hearing-guard: openMHA pid 56938524 matches pid 43855896 sample for sample, 96 ms after it connected
-23:37:21.674 hearing-guard: openMHA (pid 56938524) has not answered for 513 ms and is stopped: stopping it so SLM starts a new one
-23:37:21.691 hearing-guard: openMHA (pid 56938524) disconnected
-23:37:23.276 hearing-guard: openMHA connected (pid 58077212, thread 2) as the standby
-23:37:23.384 hearing-guard: openMHA pid 58077212 matches pid 43855896 sample for sample, 112 ms after it connected
-23:37:33.291 hearing-guard: openMHA (pid 43855896) disconnected
-23:37:35.038 hearing-guard: openMHA connected (pid 59088920, thread 2) as the standby
-23:37:35.147 hearing-guard: openMHA pid 59088920 matches pid 58077212 sample for sample, 112 ms after it connected
-23:37:46.447 hearing-guard: no output from openMHA for block 4507: playing the input at 0.0 dB, limited to 0.2
-23:37:46.477 hearing-guard: openMHA (pid 59088920) disconnected
-23:37:46.478 hearing-guard: openMHA (pid 58077212) disconnected
-23:37:48.417 hearing-guard: openMHA connected (pid 60223511, thread 2) as the active one
-23:37:48.425 hearing-guard: openMHA connected (pid 60223516, thread 2) as the standby
-23:37:48.453 hearing-guard: openMHA output again after 2000 ms of fallback (125 blocks); no block was silent
-23:37:48.561 hearing-guard: openMHA pid 60223511 matches pid 60223516 sample for sample, 144 ms after it connected
-23:38:00.059 hearing-guard: pid 61304861: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, running as uid 1501, test signal: tone in place of the microphone
-23:38:00.090 hearing-guard: openMHA connected (pid 60223511, thread 2) as the active one
-23:38:00.090 hearing-guard: openMHA connected (pid 60223516, thread 2) as the standby
-23:38:00.124 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
-23:38:00.156 hearing-guard: openMHA pid 60223511 matches pid 60223516 sample for sample, 64 ms after it connected
-23:38:00.914 hearing-guard: no output from openMHA for block 51: playing the input at 0.0 dB, limited to 0.2
-23:38:00.921 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
-23:38:09.944 hearing-guard: no output from openMHA for block 615: playing the input at 0.0 dB, limited to 0.2
-23:38:09.950 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
-23:38:12.975 hearing-guard: pid 62562337: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, running as uid 1501, test signal: tone in place of the microphone
-23:38:12.985 hearing-guard: openMHA connected (pid 60223511, thread 2) as the active one
-23:38:12.985 hearing-guard: openMHA connected (pid 60223516, thread 2) as the standby
-23:38:13.008 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
-23:38:13.141 hearing-guard: openMHA pid 60223511 matches pid 60223516 sample for sample, 160 ms after it connected
-23:38:22.307 hearing-guard: no output from openMHA for block 578: playing the input at 0.0 dB, limited to 0.2
-23:38:22.327 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
-23:38:23.164 hearing-guard: no output from openMHA for block 631: playing the input at 0.0 dB, limited to 0.2
-23:38:23.177 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
-23:38:24.972 hearing-guard: openMHA (pid 60223516) disconnected
-23:38:26.388 hearing-guard: openMHA connected (pid 63660060, thread 2) as the standby
-23:38:26.522 hearing-guard: openMHA pid 63660060 matches pid 60223511 sample for sample, 128 ms after it connected
-23:38:38.067 hearing-guard: openMHA (pid 63660060) has not answered for 511 ms and is stopped: stopping it so SLM starts a new one
-23:38:38.090 hearing-guard: openMHA (pid 63660060) disconnected
-23:38:39.483 hearing-guard: openMHA connected (pid 64815132, thread 2) as the standby
-23:38:39.577 hearing-guard: openMHA pid 64815132 matches pid 60223511 sample for sample, 96 ms after it connected
-23:38:44.691 hearing-guard: no output from openMHA for block 1975: playing the input at 0.0 dB, limited to 0.2
-23:38:44.701 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
-23:38:48.979 hearing-guard: openMHA (pid 60223511) disconnected
-23:38:50.130 hearing-guard: openMHA connected (pid 65708055, thread 2) as the standby
-23:38:50.242 hearing-guard: openMHA pid 65708055 matches pid 64815132 sample for sample, 112 ms after it connected
-23:39:00.774 hearing-guard: no output from openMHA for block 2979: playing the input at 0.0 dB, limited to 0.2
-23:39:00.831 hearing-guard: openMHA output again after 64 ms of fallback (4 blocks); no block was silent
-23:39:01.431 hearing-guard: openMHA (pid 64815132) disconnected
-23:39:01.466 hearing-guard: no output from openMHA for block 3023: playing the input at 0.0 dB, limited to 0.2
-23:39:01.490 hearing-guard: openMHA (pid 65708055) disconnected
-23:39:03.534 hearing-guard: openMHA connected (pid 66838546, thread 2) as the active one
-23:39:03.560 hearing-guard: openMHA output again after 2096 ms of fallback (131 blocks); no block was silent
-23:39:03.614 hearing-guard: openMHA connected (pid 66822172, thread 2) as the standby
-23:39:03.764 hearing-guard: openMHA pid 66822172 matches pid 66838546 sample for sample, 144 ms after it connected
-23:39:15.417 hearing-guard: pid 67919901: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, running as uid 1501, test signal: tone in place of the microphone
-23:39:15.447 hearing-guard: openMHA connected (pid 66838546, thread 2) as the active one
-23:39:15.447 hearing-guard: openMHA connected (pid 66822172, thread 2) as the standby
-23:39:15.483 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
-23:39:15.591 hearing-guard: openMHA pid 66838546 matches pid 66822172 sample for sample, 144 ms after it connected
-23:39:23.344 hearing-guard: no output from openMHA for block 493: playing the input at 0.0 dB, limited to 0.2
-23:39:23.351 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
-23:39:23.379 hearing-guard: no output from openMHA for block 495: playing the input at 0.0 dB, limited to 0.2
-23:39:23.387 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
-23:39:27.759 hearing-guard: pid 69156893: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, running as uid 1501, test signal: tone in place of the microphone
-23:39:27.774 hearing-guard: openMHA connected (pid 66838546, thread 2) as the active one
-23:39:27.774 hearing-guard: openMHA connected (pid 66822172, thread 2) as the standby
-23:39:27.799 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
-23:39:27.818 hearing-guard: openMHA pid 66838546 matches pid 66822172 sample for sample, 64 ms after it connected
-23:39:38.713 hearing-guard: openMHA (pid 66822172) disconnected
-23:39:40.037 hearing-guard: openMHA connected (pid 70246419, thread 2) as the standby
-23:39:40.127 hearing-guard: openMHA pid 70246419 matches pid 66838546 sample for sample, 96 ms after it connected
-23:39:52.055 hearing-guard: openMHA (pid 70246419) has not answered for 501 ms and is stopped: stopping it so SLM starts a new one
-23:39:52.065 hearing-guard: openMHA (pid 70246419) disconnected
-23:39:53.369 hearing-guard: openMHA connected (pid 71393299, thread 2) as the standby
-23:39:53.516 hearing-guard: openMHA pid 71393299 matches pid 66838546 sample for sample, 144 ms after it connected
-23:40:04.550 hearing-guard: openMHA (pid 66838546) disconnected
-23:40:06.055 hearing-guard: openMHA connected (pid 72331282, thread 2) as the standby
-23:40:06.165 hearing-guard: openMHA pid 72331282 matches pid 71393299 sample for sample, 112 ms after it connected
-23:40:08.924 hearing-guard: no output from openMHA for block 2562: playing the input at 0.0 dB, limited to 0.2
-23:40:08.933 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
-23:40:17.246 hearing-guard: openMHA (pid 71393299) disconnected
-23:40:17.246 hearing-guard: no output from openMHA for block 3073: playing the input at 0.0 dB, limited to 0.2
-23:40:17.278 hearing-guard: openMHA (pid 72331282) disconnected
-23:40:19.398 hearing-guard: openMHA connected (pid 73441311, thread 2) as the active one
-23:40:19.432 hearing-guard: openMHA connected (pid 73437203, thread 2) as the standby
-23:40:19.450 hearing-guard: openMHA output again after 2192 ms of fallback (137 blocks); no block was silent
-23:40:19.543 hearing-guard: openMHA pid 73437203 matches pid 73441311 sample for sample, 112 ms after it connected
-23:40:34.203 hearing-guard: pid 74539036: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, running as uid 1501, test signal: tone in place of the microphone
-23:40:34.235 hearing-guard: openMHA connected (pid 73437203, thread 2) as the active one
-23:40:34.235 hearing-guard: openMHA connected (pid 73441311, thread 2) as the standby
-23:40:34.268 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
-23:40:34.281 hearing-guard: openMHA pid 73437203 matches pid 73441311 sample for sample, 48 ms after it connected
-23:40:46.527 hearing-guard: pid 75763746: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, running as uid 1501, test signal: tone in place of the microphone
-23:40:46.552 hearing-guard: openMHA connected (pid 73441311, thread 2) as the active one
-23:40:46.552 hearing-guard: openMHA connected (pid 73437203, thread 2) as the standby
-23:40:46.580 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
-23:40:46.668 hearing-guard: openMHA pid 73441311 matches pid 73437203 sample for sample, 128 ms after it connected
-23:40:51.895 hearing-guard: no output from openMHA for block 334: playing the input at 0.0 dB, limited to 0.2
-23:40:51.907 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
-23:40:57.177 hearing-guard: no output from openMHA for block 662: playing the input at 0.0 dB, limited to 0.2
-23:40:57.265 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
-23:40:58.618 hearing-guard: pid 76623900: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, running as uid 1501
-23:40:58.646 hearing-guard: openMHA connected (pid 73437203, thread 2) as the active one
-23:40:58.647 hearing-guard: openMHA connected (pid 73441311, thread 2) as the standby
-23:40:58.683 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
-23:40:58.690 hearing-guard: openMHA pid 73437203 matches pid 73441311 sample for sample, 48 ms after it connected
-23:41:10.095 hearing-guard: pid 77226012: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, running as uid 1501, test signal: tone in place of the microphone
-23:41:10.126 hearing-guard: openMHA connected (pid 73437203, thread 2) as the active one
-23:41:10.126 hearing-guard: openMHA connected (pid 73441311, thread 2) as the standby
-23:41:10.164 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
-23:41:10.173 hearing-guard: openMHA pid 73437203 matches pid 73441311 sample for sample, 48 ms after it connected
-23:41:14.132 hearing-guard: pid 77443100: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, running as uid 1501, test signal: tone in place of the microphone
-23:41:14.157 hearing-guard: openMHA connected (pid 73437203, thread 2) as the active one
-23:41:14.157 hearing-guard: openMHA connected (pid 73441311, thread 2) as the standby
-23:41:14.193 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
-23:41:14.215 hearing-guard: openMHA pid 73437203 matches pid 73441311 sample for sample, 48 ms after it connected
-23:41:14.741 hearing-guard: openMHA pids 73437203 and 73441311 no longer match (largest difference -37.4 dB re full scale)
-23:41:14.834 hearing-guard: openMHA pids 73437203 and 73441311 match again
-23:41:18.165 hearing-guard: no output from openMHA for block 250: playing the input at 0.0 dB, limited to 0.2
-23:41:18.174 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
-23:41:18.217 hearing-guard: no output from openMHA for block 253: playing the input at 0.0 dB, limited to 0.2
-23:41:18.224 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
-23:41:18.262 hearing-guard: no output from openMHA for block 256: playing the input at 0.0 dB, limited to 0.2
-23:41:18.287 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
-23:41:19.861 hearing-guard: no output from openMHA for block 356: playing the input at 0.0 dB, limited to 0.2
-23:41:19.870 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
-23:41:19.917 hearing-guard: no output from openMHA for block 359: playing the input at 0.0 dB, limited to 0.2
-23:41:19.924 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
-23:41:20.601 hearing-guard: no output from openMHA for block 402: playing the input at 0.0 dB, limited to 0.2
-23:41:20.623 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
-23:41:21.358 hearing-guard: no output from openMHA for block 449: playing the input at 0.0 dB, limited to 0.2
-23:41:21.366 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
-23:41:26.022 hearing-guard: openMHA (pid 73437203) disconnected
-23:41:26.069 hearing-guard: no output from openMHA for block 744: playing the input at 0.0 dB, limited to 0.2
-23:41:26.091 hearing-guard: openMHA (pid 73441311) disconnected
-23:41:27.297 hearing-guard: openMHA connected (pid 77950995, thread 2) as the active one
-23:41:27.331 hearing-guard: openMHA connected (pid 77959198, thread 2) as the standby
-23:41:27.335 hearing-guard: openMHA output again after 1264 ms of fallback (79 blocks); no block was silent
-23:41:27.443 hearing-guard: openMHA pid 77959198 matches pid 77950995 sample for sample, 112 ms after it connected
-23:41:28.499 hearing-guard: no output from openMHA for block 895: playing the input at 0.0 dB, limited to 0.2
-23:41:28.525 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
-23:41:30.497 hearing-guard: openMHA (pid 77950995) disconnected
-23:41:30.497 hearing-guard: no output from openMHA for block 1021: playing the input at 0.0 dB, limited to 0.2
-23:41:30.518 hearing-guard: openMHA (pid 77959198) disconnected
-23:41:32.005 hearing-guard: openMHA connected (pid 78163987, thread 2) as the active one
-23:41:32.005 hearing-guard: openMHA connected (pid 78172189, thread 2) as the standby
-23:41:32.062 hearing-guard: openMHA output again after 1552 ms of fallback (97 blocks); no block was silent
-23:41:32.142 hearing-guard: openMHA pid 78163987 matches pid 78172189 sample for sample, 128 ms after it connected
-23:41:33.345 hearing-guard: openMHA (pid 78163987) has not answered for 503 ms and is stopped: stopping it so SLM starts a new one
-23:41:33.355 hearing-guard: openMHA (pid 78163987) disconnected
-23:41:33.718 hearing-guard: no output from openMHA for block 1221: playing the input at 0.0 dB, limited to 0.2
-23:41:33.729 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
-23:41:33.803 hearing-guard: no output from openMHA for block 1226: playing the input at 0.0 dB, limited to 0.2
-23:41:33.810 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
-23:41:34.506 hearing-guard: openMHA connected (pid 78336019, thread 2) as the standby
-23:41:34.615 hearing-guard: openMHA pid 78336019 matches pid 78172189 sample for sample, 112 ms after it connected
-23:41:37.171 hearing-guard: no output from openMHA for block 1436: playing the input at 0.0 dB, limited to 0.2
-23:41:38.164 hearing-guard: openMHA (pid 78336019) is ready to run but gets no CPU (higher-priority work): starved, not hung; waiting for it
-23:41:38.164 hearing-guard: openMHA (pid 78172189) is ready to run but gets no CPU (higher-priority work): starved, not hung; waiting for it
-23:41:39.146 hearing-guard: openMHA output again after 1984 ms of fallback (124 blocks); no block was silent
-23:41:42.894 hearing-guard: openMHA (pid 78172189) disconnected
-23:41:44.746 hearing-guard: no output from openMHA for block 1909: playing the input at 0.0 dB, limited to 0.2
-23:41:44.760 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
-23:41:44.796 hearing-guard: no output from openMHA for block 1912: playing the input at 0.0 dB, limited to 0.2
-23:41:44.813 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
-23:41:45.693 hearing-guard: openMHA connected (pid 78635029, thread 2) as the standby
-23:41:45.794 hearing-guard: openMHA pid 78635029 matches pid 78336019 sample for sample, 96 ms after it connected
-23:41:48.147 hearing-guard: no output from openMHA for block 2116: playing the input at 0.0 dB, limited to 0.2
-23:41:49.138 hearing-guard: openMHA (pid 78336019) is ready to run but gets no CPU (higher-priority work): starved, not hung; waiting for it
-23:41:49.138 hearing-guard: openMHA (pid 78635029) is ready to run but gets no CPU (higher-priority work): starved, not hung; waiting for it
-23:41:50.133 hearing-guard: openMHA output again after 2000 ms of fallback (125 blocks); no block was silent
-23:41:58.200 hearing-guard: openMHA (pid 78635029) has not answered for 515 ms and is stopped: stopping it so SLM starts a new one
-23:41:58.211 hearing-guard: openMHA (pid 78635029) disconnected
-23:41:58.961 hearing-guard: openMHA connected (pid 79171605, thread 2) as the standby
-23:41:59.064 hearing-guard: openMHA pid 79171605 matches pid 78336019 sample for sample, 96 ms after it connected
-23:42:03.663 hearing-guard: openMHA (pid 79171605) has not answered for 502 ms and is stopped: stopping it so SLM starts a new one
-23:42:03.676 hearing-guard: openMHA (pid 79171605) disconnected
-23:42:05.114 hearing-guard: openMHA connected (pid 79413269, thread 2) as the standby
-23:42:05.225 hearing-guard: openMHA pid 79413269 matches pid 78336019 sample for sample, 112 ms after it connected
-23:42:08.638 hearing-guard: no output from openMHA for block 3395: playing the input at 0.0 dB, limited to 0.2
-23:42:09.649 hearing-guard: openMHA (pid 78336019) is ready to run but gets no CPU (higher-priority work): starved, not hung; waiting for it
-23:42:09.649 hearing-guard: openMHA (pid 79413269) is ready to run but gets no CPU (higher-priority work): starved, not hung; waiting for it
-23:42:10.644 hearing-guard: openMHA output again after 2016 ms of fallback (126 blocks); no block was silent
-23:42:14.875 hearing-guard: pid 79757340: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, running as uid 1501, test signal: tone in place of the microphone
-23:42:14.912 hearing-guard: openMHA connected (pid 78336019, thread 2) as the active one
-23:42:14.913 hearing-guard: openMHA connected (pid 79413269, thread 2) as the standby
-23:42:14.947 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
-23:42:15.044 hearing-guard: openMHA pid 78336019 matches pid 79413269 sample for sample, 128 ms after it connected
-23:42:17.124 hearing-guard: openMHA (pid 78336019) has not answered for 513 ms and is stopped: stopping it so SLM starts a new one
-23:42:17.135 hearing-guard: openMHA (pid 78336019) disconnected
-23:42:18.390 hearing-guard: openMHA connected (pid 79937565, thread 2) as the standby
-23:42:18.490 hearing-guard: openMHA pid 79937565 matches pid 79413269 sample for sample, 96 ms after it connected
-23:42:18.955 hearing-guard: no output from openMHA for block 252: playing the input at 0.0 dB, limited to 0.2
-23:42:18.968 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
-23:42:20.924 hearing-guard: no output from openMHA for block 375: playing the input at 0.0 dB, limited to 0.2
-23:42:20.942 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
-23:42:22.392 hearing-guard: no output from openMHA for block 467: playing the input at 0.0 dB, limited to 0.2
-23:42:23.405 hearing-guard: openMHA (pid 79937565) is ready to run but gets no CPU (higher-priority work): starved, not hung; waiting for it
-23:42:23.405 hearing-guard: openMHA (pid 79413269) is ready to run but gets no CPU (higher-priority work): starved, not hung; waiting for it
-23:42:24.371 hearing-guard: openMHA output again after 1984 ms of fallback (124 blocks); no block was silent
-23:42:29.792 hearing-guard: openMHA (pid 79937565) disconnected
-23:42:30.817 hearing-guard: openMHA connected (pid 80318493, thread 2) as the standby
-23:42:30.946 hearing-guard: openMHA pid 80318493 matches pid 79413269 sample for sample, 128 ms after it connected
-23:42:33.988 hearing-guard: pid 80486428: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, running as uid 1501, test signal: tone in place of the microphone
-23:42:34.024 hearing-guard: openMHA connected (pid 80318493, thread 2) as the active one
-23:42:34.024 hearing-guard: openMHA connected (pid 79413269, thread 2) as the standby
-23:42:34.058 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
-23:42:34.088 hearing-guard: openMHA pid 80318493 matches pid 79413269 sample for sample, 64 ms after it connected
-23:42:36.701 hearing-guard: openMHA (pid 80318493) disconnected
-23:42:36.744 hearing-guard: no output from openMHA for block 171: playing the input at 0.0 dB, limited to 0.2
-23:42:36.777 hearing-guard: openMHA (pid 79413269) disconnected
-23:42:39.201 hearing-guard: openMHA connected (pid 80662557, thread 2) as the active one
-23:42:39.203 hearing-guard: openMHA connected (pid 80674837, thread 2) as the standby
-23:42:39.236 hearing-guard: openMHA output again after 2480 ms of fallback (155 blocks); no block was silent
-23:42:39.365 hearing-guard: openMHA pid 80662557 matches pid 80674837 sample for sample, 160 ms after it connected
-23:42:39.729 hearing-guard: openMHA (pid 80674837) disconnected
-23:42:40.641 hearing-guard: openMHA connected (pid 80797717, thread 2) as the standby
-23:42:40.799 hearing-guard: openMHA pid 80797717 matches pid 80662557 sample for sample, 160 ms after it connected
-23:42:43.721 hearing-guard: no output from openMHA for block 605: playing the input at 0.0 dB, limited to 0.2
-23:42:43.730 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
-23:42:45.699 hearing-guard: openMHA (pid 80662557) has not answered for 505 ms and is stopped: stopping it so SLM starts a new one
-23:42:45.723 hearing-guard: openMHA (pid 80662557) disconnected
-23:42:47.151 hearing-guard: openMHA connected (pid 81043485, thread 2) as the standby
-23:42:47.261 hearing-guard: openMHA pid 81043485 matches pid 80797717 sample for sample, 112 ms after it connected
-23:42:50.494 hearing-guard: openMHA (pid 81043485) disconnected
-23:42:50.495 hearing-guard: no output from openMHA for block 1029: playing the input at 0.0 dB, limited to 0.2
-23:42:50.526 hearing-guard: openMHA (pid 80797717) disconnected
-23:42:51.956 hearing-guard: openMHA connected (pid 81244191, thread 2) as the active one
-23:42:51.983 hearing-guard: openMHA output again after 1488 ms of fallback (93 blocks); no block was silent
-23:42:52.006 hearing-guard: openMHA connected (pid 81240093, thread 2) as the standby
-23:42:52.117 hearing-guard: openMHA pid 81240093 matches pid 81244191 sample for sample, 112 ms after it connected
-23:42:54.865 hearing-guard: openMHA (pid 81240093) disconnected
-23:42:55.890 hearing-guard: openMHA connected (pid 81448989, thread 2) as the standby
-23:42:56.014 hearing-guard: openMHA pid 81448989 matches pid 81244191 sample for sample, 128 ms after it connected
-23:42:58.076 hearing-guard: pid 81571861: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, running as uid 1501, test signal: tone in place of the microphone
-23:42:58.110 hearing-guard: openMHA connected (pid 81244191, thread 2) as the active one
-23:42:58.111 hearing-guard: openMHA connected (pid 81448989, thread 2) as the standby
-23:42:58.147 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
-23:42:58.219 hearing-guard: openMHA pid 81244191 matches pid 81448989 sample for sample, 112 ms after it connected
-23:42:59.824 hearing-guard: openMHA (pid 81448989) disconnected
-23:42:59.825 hearing-guard: no output from openMHA for block 108: playing the input at 0.0 dB, limited to 0.2
-23:42:59.857 hearing-guard: openMHA (pid 81244191) disconnected
-23:43:01.076 hearing-guard: openMHA connected (pid 81727517, thread 2) as the active one
-23:43:01.107 hearing-guard: openMHA connected (pid 81739804, thread 2) as the standby
-23:43:01.110 hearing-guard: openMHA output again after 1280 ms of fallback (80 blocks); no block was silent
-23:43:01.207 hearing-guard: openMHA pid 81739804 matches pid 81727517 sample for sample, 96 ms after it connected
-23:43:02.271 hearing-guard: openMHA (pid 81739804) disconnected
-23:43:03.179 hearing-guard: openMHA connected (pid 81879059, thread 2) as the standby
-23:43:03.300 hearing-guard: openMHA pid 81879059 matches pid 81727517 sample for sample, 128 ms after it connected
-23:43:03.410 hearing-guard: no output from openMHA for block 331: playing the input at 0.0 dB, limited to 0.2
-23:43:03.420 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
-23:43:06.992 hearing-guard: pid 82067486: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, running as uid 1501, test signal: tone in place of the microphone
-23:43:07.025 hearing-guard: openMHA connected (pid 81727517, thread 2) as the active one
-23:43:07.026 hearing-guard: openMHA connected (pid 81879059, thread 2) as the standby
-23:43:07.059 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
-23:43:07.087 hearing-guard: openMHA pid 81727517 matches pid 81879059 sample for sample, 64 ms after it connected
-23:43:12.113 hearing-guard: openMHA (pid 81727517) disconnected
-23:43:13.968 hearing-guard: openMHA connected (pid 82305045, thread 2) as the standby
-23:43:14.077 hearing-guard: openMHA pid 82305045 matches pid 81879059 sample for sample, 112 ms after it connected
-23:43:14.274 hearing-guard: no output from openMHA for block 452: playing the input at 0.0 dB, limited to 0.2
-23:43:14.296 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
-23:43:17.998 hearing-guard: openMHA (pid 81879059) disconnected
-23:43:19.410 hearing-guard: openMHA connected (pid 82530323, thread 2) as the standby
-23:43:19.523 hearing-guard: openMHA pid 82530323 matches pid 82305045 sample for sample, 128 ms after it connected
-23:43:27.757 hearing-guard: pid 82898974: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, running as uid 1501
-23:43:27.783 hearing-guard: openMHA connected (pid 82530323, thread 2) as the active one
-23:43:27.783 hearing-guard: openMHA connected (pid 82305045, thread 2) as the standby
-23:43:27.817 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
-23:43:27.925 hearing-guard: openMHA pid 82530323 matches pid 82305045 sample for sample, 144 ms after it connected
-23:43:32.781 hearing-guard: no output from openMHA for block 312: playing the input at 0.0 dB, limited to 0.2
-23:43:32.792 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
-23:43:32.883 hearing-guard: no output from openMHA for block 318: playing the input at 0.0 dB, limited to 0.2
-23:43:32.910 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
-23:43:34.182 hearing-guard: no output from openMHA for block 399: playing the input at 0.0 dB, limited to 0.2
-23:43:34.191 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
-23:43:34.226 hearing-guard: no output from openMHA for block 402: playing the input at 0.0 dB, limited to 0.2
-23:43:34.247 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
-23:43:34.803 hearing-guard: no output from openMHA for block 438: playing the input at 0.0 dB, limited to 0.2
-23:43:34.825 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
-23:43:43.373 hearing-guard: pid 83492894: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, running as uid 1501, test signal: clicks in place of the microphone
-23:43:43.400 hearing-guard: openMHA connected (pid 82305045, thread 2) as the active one
-23:43:43.400 hearing-guard: openMHA connected (pid 82530323, thread 2) as the standby
-23:43:43.438 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
-23:43:43.447 hearing-guard: openMHA pid 82305045 matches pid 82530323 sample for sample, 48 ms after it connected
-23:43:58.820 hearing-guard: openMHA pids 82305045 and 82530323 no longer match (largest difference -14.0 dB re full scale)
-23:43:58.855 hearing-guard: openMHA pids 82305045 and 82530323 match again
-23:44:04.905 hearing-guard: pid 84336670: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, running as uid 1501
-23:44:04.934 hearing-guard: openMHA connected (pid 82530323, thread 2) as the active one
-23:44:04.935 hearing-guard: openMHA connected (pid 82305045, thread 2) as the standby
-23:44:04.970 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
-23:44:04.979 hearing-guard: openMHA pid 82530323 matches pid 82305045 sample for sample, 48 ms after it connected
+# /tmp/hearing-guard.log after the recovery and load tests - 2026-12-10T08:02Z - QNX qnxmha 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+07:35:59.119 hearing-guard: pid 827423: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, alert uid 1505, running as uid 1501
+07:36:00.576 hearing-guard: openMHA connected (pid 741399, thread 2) as the active one
+07:36:00.577 hearing-guard: openMHA connected (pid 741397, thread 2) as the standby
+07:36:00.613 hearing-guard: openMHA pid 741399 matches pid 741397 sample for sample, 32 ms after it connected
+07:36:00.613 hearing-guard: openMHA output again after 1456 ms of fallback (91 blocks); no block was silent
+07:36:25.768 hearing-guard: openMHA (pid 741397) disconnected
+07:36:26.614 hearing-guard: openMHA connected (pid 3162133, thread 2) as the standby
+07:36:26.694 hearing-guard: openMHA pid 3162133 matches pid 741399 sample for sample, 80 ms after it connected
+07:36:31.175 hearing-guard: openMHA (pid 741399) disconnected
+07:36:31.936 hearing-guard: openMHA connected (pid 3764257, thread 2) as the standby
+07:36:32.018 hearing-guard: openMHA pid 3764257 matches pid 3162133 sample for sample, 80 ms after it connected
+07:36:40.630 hearing-guard: openMHA (pid 3162133) disconnected
+07:36:40.653 hearing-guard: no output from openMHA for block 2591: playing the input at 0.0 dB (the wearer's loudness), limited to 0.2
+07:36:40.675 hearing-guard: openMHA (pid 3764257) disconnected
+07:36:42.219 hearing-guard: openMHA connected (pid 4612117, thread 2) as the active one
+07:36:42.219 hearing-guard: openMHA connected (pid 4624419, thread 2) as the standby
+07:36:42.256 hearing-guard: openMHA output again after 1600 ms of fallback (100 blocks); no block was silent
+07:36:42.285 hearing-guard: openMHA pid 4612117 matches pid 4624419 sample for sample, 64 ms after it connected
+07:36:51.297 hearing-guard: pid 5521433: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, alert uid 1505, running as uid 1501
+07:36:51.313 hearing-guard: openMHA connected (pid 4612117, thread 2) as the active one
+07:36:51.313 hearing-guard: openMHA connected (pid 4624419, thread 2) as the standby
+07:36:51.336 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+07:36:51.352 hearing-guard: openMHA pid 4612117 matches pid 4624419 sample for sample, 64 ms after it connected
+07:37:04.016 hearing-guard: refused a client (pid 6373378): only user 1500 may feed the speaker
+07:37:04.079 hearing-guard: refused a client (pid 6402050): only user 1500 may feed the speaker
+07:37:10.529 hearing-guard: openMHA (pid 4612117) disconnected
+07:37:10.552 hearing-guard: no output from openMHA for block 1201: playing the input at 0.0 dB (the wearer's loudness), limited to 0.2
+07:37:10.584 hearing-guard: openMHA (pid 4624419) disconnected
+07:37:11.322 hearing-guard: openMHA connected (pid 6967329, thread 1) as the active one
+07:37:11.322 hearing-guard: openMHA connected (pid 6967298, thread 1) as the standby
+07:37:11.322 hearing-guard: openMHA pid 6967329 sent a broken block (NaN, infinity or beyond full scale): not played (1 so far)
+07:37:11.830 hearing-guard: openMHA pid 6967329 sent a broken block (NaN, infinity or beyond full scale): not played (65 so far)
+07:37:12.349 hearing-guard: openMHA pid 6967298 sent a broken block (NaN, infinity or beyond full scale): not played (129 so far)
+07:37:12.853 hearing-guard: openMHA pid 6967298 sent a broken block (NaN, infinity or beyond full scale): not played (193 so far)
+07:37:13.369 hearing-guard: openMHA pid 6967298 sent a broken block (NaN, infinity or beyond full scale): not played (257 so far)
+07:37:13.881 hearing-guard: openMHA pid 6967329 sent a broken block (NaN, infinity or beyond full scale): not played (321 so far)
+07:37:14.334 hearing-guard: openMHA (pid 6967329) disconnected
+07:37:14.334 hearing-guard: openMHA (pid 6967298) disconnected
+07:37:16.669 hearing-guard: openMHA connected (pid 7200803, thread 2) as the active one
+07:37:16.676 hearing-guard: openMHA connected (pid 7200789, thread 2) as the standby
+07:37:16.704 hearing-guard: openMHA output again after 6144 ms of fallback (384 blocks); no block was silent
+07:37:16.745 hearing-guard: openMHA pid 7200803 matches pid 7200789 sample for sample, 80 ms after it connected
+07:37:19.139 hearing-guard: no output from openMHA for block 1736: playing the input at 0.0 dB (the wearer's loudness), limited to 0.2
+07:37:20.132 hearing-guard: openMHA (pid 7200803) is ready to run but gets no CPU (higher-priority work): starved, not hung; waiting for it
+07:37:20.132 hearing-guard: openMHA (pid 7200789) is ready to run but gets no CPU (higher-priority work): starved, not hung; waiting for it
+07:37:22.077 hearing-guard: openMHA output again after 2944 ms of fallback (184 blocks); no block was silent
+07:37:28.630 hearing-guard: openMHA (pid 7200789) has not answered for 502 ms and is stopped: stopping it so SLM starts a new one
+07:37:28.637 hearing-guard: openMHA (pid 7200789) disconnected
+07:37:29.392 hearing-guard: openMHA connected (pid 8114197, thread 2) as the standby
+07:37:29.444 hearing-guard: openMHA pid 8114197 matches pid 7200803 sample for sample, 48 ms after it connected
+07:37:31.671 hearing-guard: pid 8478745: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, alert uid 1505, running as uid 1501
+07:37:31.698 hearing-guard: openMHA connected (pid 7200803, thread 2) as the active one
+07:37:31.698 hearing-guard: openMHA connected (pid 8114197, thread 2) as the standby
+07:37:31.735 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+07:37:31.776 hearing-guard: openMHA pid 7200803 matches pid 8114197 sample for sample, 80 ms after it connected
+07:37:37.309 hearing-guard: refused an alert (pid 8863746): only user 1505 may sound one
+07:37:37.397 hearing-guard: refused an alert (pid 8888322): only user 1505 may sound one
+07:37:37.649 hearing-guard: alert from pid 8945666: chime x1, while openMHA is played
+07:37:40.917 hearing-guard: openMHA (pid 8114197) disconnected
+07:37:40.992 hearing-guard: no output from openMHA for block 581: playing the input at 0.0 dB (the wearer's loudness), limited to 0.2
+07:37:41.026 hearing-guard: openMHA (pid 7200803) disconnected
+07:37:41.101 hearing-guard: alert from pid 9162786: chime x2, while the fallback is played
+07:37:42.028 hearing-guard: openMHA connected (pid 9158677, thread 2) as the active one
+07:37:42.065 hearing-guard: openMHA output again after 1072 ms of fallback (67 blocks); no block was silent
+07:37:42.085 hearing-guard: openMHA connected (pid 9170979, thread 2) as the standby
+07:37:42.121 hearing-guard: openMHA pid 9170979 matches pid 9158677 sample for sample, 32 ms after it connected
+07:37:44.453 hearing-guard: alert from pid 9486367: chime x1, while openMHA is played
+07:37:44.922 hearing-guard: openMHA (pid 9158677) has not answered for 501 ms and is stopped: stopping it so SLM starts a new one
+07:37:44.933 hearing-guard: openMHA (pid 9158677) disconnected
+07:37:45.701 hearing-guard: openMHA connected (pid 9531413, thread 2) as the standby
+07:37:45.738 hearing-guard: openMHA pid 9531413 matches pid 9170979 sample for sample, 32 ms after it connected
+07:37:47.858 hearing-guard: pid 9797662: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, alert uid 1505, running as uid 1501
+07:37:47.886 hearing-guard: openMHA connected (pid 9531413, thread 2) as the active one
+07:37:47.886 hearing-guard: openMHA connected (pid 9170979, thread 2) as the standby
+07:37:47.886 hearing-guard: alert from pid 9789471: chime x1, while the fallback is played
+07:37:47.921 hearing-guard: openMHA pid 9531413 matches pid 9170979 sample for sample, 32 ms after it connected
+07:37:47.921 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+07:38:59.098 hearing-guard: openMHA (pid 9531413) disconnected
+07:39:04.842 hearing-guard: pid 630811: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, alert uid 1505, running as uid 1501
+07:39:06.670 hearing-guard: openMHA connected (pid 483348, thread 2) as the active one
+07:39:06.702 hearing-guard: openMHA connected (pid 483349, thread 2) as the standby
+07:39:06.706 hearing-guard: openMHA output again after 1824 ms of fallback (114 blocks); no block was silent
+07:39:06.811 hearing-guard: openMHA pid 483349 matches pid 483348 sample for sample, 112 ms after it connected
+07:39:10.322 hearing-guard: no output from openMHA for block 340: playing the input at 0.0 dB (the wearer's loudness), limited to 0.2
+07:39:10.353 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+07:39:30.993 hearing-guard: openMHA (pid 483348) disconnected
+07:39:30.994 hearing-guard: no output from openMHA for block 1632: playing the input at 0.0 dB (the wearer's loudness), limited to 0.2
+07:39:31.008 hearing-guard: openMHA (pid 483349) disconnected
+07:39:37.385 hearing-guard: pid 618521: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, alert uid 1505, running as uid 1501
+07:39:39.373 hearing-guard: openMHA connected (pid 483349, thread 2) as the active one
+07:39:39.373 hearing-guard: openMHA connected (pid 483348, thread 2) as the standby
+07:39:39.407 hearing-guard: openMHA output again after 1984 ms of fallback (124 blocks); no block was silent
+07:39:39.452 hearing-guard: openMHA pid 483349 matches pid 483348 sample for sample, 80 ms after it connected
+07:40:05.663 hearing-guard: openMHA (pid 483348) disconnected
+07:40:05.686 hearing-guard: no output from openMHA for block 1767: playing the input at 0.0 dB (the wearer's loudness), limited to 0.2
+07:40:05.698 hearing-guard: openMHA (pid 483349) disconnected
+07:40:11.382 hearing-guard: pid 626719: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, alert uid 1505, running as uid 1501
+07:40:13.399 hearing-guard: openMHA connected (pid 483349, thread 2) as the active one
+07:40:13.399 hearing-guard: openMHA connected (pid 483348, thread 2) as the standby
+07:40:13.579 hearing-guard: openMHA output again after 2032 ms of fallback (127 blocks); no block was silent
+07:40:13.649 hearing-guard: openMHA pid 483349 matches pid 483348 sample for sample, 128 ms after it connected
+07:40:59.153 hearing-guard: openMHA (pid 483348) disconnected
+07:41:00.213 hearing-guard: openMHA connected (pid 3817492, thread 2) as the standby
+07:41:00.273 hearing-guard: openMHA pid 3817492 matches pid 483349 sample for sample, 64 ms after it connected
+07:41:05.708 hearing-guard: openMHA (pid 483349) disconnected
+07:41:06.895 hearing-guard: openMHA connected (pid 4435989, thread 2) as the standby
+07:41:06.989 hearing-guard: openMHA pid 4435989 matches pid 3817492 sample for sample, 96 ms after it connected
+07:41:15.235 hearing-guard: no output from openMHA for block 3974: playing the input at 0.0 dB (the wearer's loudness), limited to 0.2
+07:41:15.246 hearing-guard: openMHA (pid 4435989) disconnected
+07:41:15.267 hearing-guard: openMHA (pid 3817492) disconnected
+07:41:16.227 hearing-guard: openMHA connected (pid 5275682, thread 2) as the active one
+07:41:16.249 hearing-guard: openMHA connected (pid 5283860, thread 2) as the standby
+07:41:16.261 hearing-guard: openMHA output again after 1024 ms of fallback (64 blocks); no block was silent
+07:41:16.335 hearing-guard: openMHA pid 5283860 matches pid 5275682 sample for sample, 96 ms after it connected
+07:41:25.384 hearing-guard: pid 6189084: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, alert uid 1505, running as uid 1501
+07:41:25.398 hearing-guard: openMHA connected (pid 5275682, thread 2) as the active one
+07:41:25.399 hearing-guard: openMHA connected (pid 5283860, thread 2) as the standby
+07:41:25.421 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+07:41:25.609 hearing-guard: openMHA pid 5275682 matches pid 5283860 sample for sample, 208 ms after it connected
+07:41:30.527 hearing-guard: no output from openMHA for block 320: playing the input at 0.0 dB (the wearer's loudness), limited to 0.2
+07:41:30.550 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+07:41:40.166 hearing-guard: refused a client (pid 7131159): only user 1500 may feed the speaker
+07:41:40.243 hearing-guard: refused a client (pid 7159810): only user 1500 may feed the speaker
+07:41:46.941 hearing-guard: openMHA (pid 5283860) disconnected
+07:41:46.952 hearing-guard: no output from openMHA for block 1341: playing the input at 0.0 dB (the wearer's loudness), limited to 0.2
+07:41:46.975 hearing-guard: openMHA (pid 5275682) disconnected
+07:41:47.826 hearing-guard: openMHA connected (pid 7733279, thread 1) as the active one
+07:41:47.826 hearing-guard: openMHA connected (pid 7733271, thread 1) as the standby
+07:41:47.827 hearing-guard: openMHA pid 7733279 sent a broken block (NaN, infinity or beyond full scale): not played (1 so far)
+07:41:48.334 hearing-guard: openMHA pid 7733279 sent a broken block (NaN, infinity or beyond full scale): not played (65 so far)
+07:41:48.846 hearing-guard: openMHA pid 7733279 sent a broken block (NaN, infinity or beyond full scale): not played (129 so far)
+07:41:49.365 hearing-guard: openMHA pid 7733271 sent a broken block (NaN, infinity or beyond full scale): not played (193 so far)
+07:41:49.876 hearing-guard: openMHA pid 7733279 sent a broken block (NaN, infinity or beyond full scale): not played (257 so far)
+07:41:50.381 hearing-guard: openMHA pid 7733279 sent a broken block (NaN, infinity or beyond full scale): not played (321 so far)
+07:41:50.838 hearing-guard: openMHA (pid 7733279) disconnected
+07:41:50.839 hearing-guard: openMHA (pid 7733271) disconnected
+07:41:53.517 hearing-guard: openMHA connected (pid 7958562, thread 2) as the active one
+07:41:53.518 hearing-guard: openMHA connected (pid 7958551, thread 2) as the standby
+07:41:53.543 hearing-guard: openMHA output again after 6576 ms of fallback (411 blocks); no block was silent
+07:41:53.563 hearing-guard: openMHA pid 7958562 matches pid 7958551 sample for sample, 48 ms after it connected
+07:41:56.163 hearing-guard: no output from openMHA for block 1914: playing the input at 0.0 dB (the wearer's loudness), limited to 0.2
+07:41:57.174 hearing-guard: openMHA (pid 7958562) is ready to run but gets no CPU (higher-priority work): starved, not hung; waiting for it
+07:41:57.174 hearing-guard: openMHA (pid 7958551) is ready to run but gets no CPU (higher-priority work): starved, not hung; waiting for it
+07:41:59.145 hearing-guard: openMHA output again after 2992 ms of fallback (187 blocks); no block was silent
+07:42:06.043 hearing-guard: openMHA (pid 7958551) has not answered for 503 ms and is stopped: stopping it so SLM starts a new one
+07:42:06.070 hearing-guard: openMHA (pid 7958551) disconnected
+07:42:06.778 hearing-guard: no output from openMHA for block 2576: playing the input at 0.0 dB (the wearer's loudness), limited to 0.2
+07:42:06.785 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
+07:42:07.170 hearing-guard: openMHA connected (pid 8900631, thread 2) as the standby
+07:42:07.246 hearing-guard: openMHA pid 8900631 matches pid 7958562 sample for sample, 64 ms after it connected
+07:42:10.625 hearing-guard: pid 9281561: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, alert uid 1505, running as uid 1501
+07:42:10.651 hearing-guard: openMHA connected (pid 7958562, thread 2) as the active one
+07:42:10.652 hearing-guard: openMHA connected (pid 8900631, thread 2) as the standby
+07:42:10.687 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+07:42:10.769 hearing-guard: openMHA pid 7958562 matches pid 8900631 sample for sample, 112 ms after it connected
+07:42:16.108 hearing-guard: refused an alert (pid 9658370): only user 1505 may sound one
+07:42:16.164 hearing-guard: refused an alert (pid 9691138): only user 1505 may sound one
+07:42:16.392 hearing-guard: alert from pid 9744404: chime x1, while openMHA is played
+07:42:19.612 hearing-guard: no output from openMHA for block 560: playing the input at 0.0 dB (the wearer's loudness), limited to 0.2
+07:42:19.634 hearing-guard: openMHA (pid 8900631) disconnected
+07:42:19.634 hearing-guard: openMHA (pid 7958562) disconnected
+07:42:19.777 hearing-guard: alert from pid 9961495: chime x2, while the fallback is played
+07:42:21.499 hearing-guard: openMHA connected (pid 9957396, thread 2) as the active one
+07:42:21.508 hearing-guard: openMHA connected (pid 9961506, thread 2) as the standby
+07:42:21.524 hearing-guard: openMHA output again after 1904 ms of fallback (119 blocks); no block was silent
+07:42:21.585 hearing-guard: openMHA pid 9957396 matches pid 9961506 sample for sample, 96 ms after it connected
+07:42:23.320 hearing-guard: alert from pid 10272791: chime x1, while openMHA is played
+07:42:23.780 hearing-guard: openMHA (pid 9957396) has not answered for 504 ms and is stopped: stopping it so SLM starts a new one
+07:42:23.808 hearing-guard: openMHA (pid 9957396) disconnected
+07:42:24.589 hearing-guard: openMHA connected (pid 10309652, thread 2) as the standby
+07:42:24.626 hearing-guard: openMHA pid 10309652 matches pid 9961506 sample for sample, 32 ms after it connected
+07:42:26.808 hearing-guard: pid 10584092: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, alert uid 1505, running as uid 1501
+07:42:26.834 hearing-guard: openMHA connected (pid 9961506, thread 2) as the active one
+07:42:26.835 hearing-guard: openMHA connected (pid 10309652, thread 2) as the standby
+07:42:26.835 hearing-guard: alert from pid 10575895: chime x1, while the fallback is played
+07:42:26.869 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+07:42:26.911 hearing-guard: openMHA pid 9961506 matches pid 10309652 sample for sample, 80 ms after it connected
+07:43:56.821 hearing-guard: openMHA (pid 10309652) disconnected
+07:43:58.250 hearing-guard: openMHA connected (pid 17776660, thread 2) as the standby
+07:43:58.327 hearing-guard: openMHA pid 17776660 matches pid 9961506 sample for sample, 80 ms after it connected
+07:44:09.297 hearing-guard: openMHA (pid 17776660) has not answered for 513 ms and is stopped: stopping it so SLM starts a new one
+07:44:09.309 hearing-guard: openMHA (pid 17776660) disconnected
+07:44:10.711 hearing-guard: openMHA connected (pid 18944003, thread 2) as the standby
+07:44:10.749 hearing-guard: openMHA pid 18944003 matches pid 9961506 sample for sample, 32 ms after it connected
+07:44:20.412 hearing-guard: openMHA (pid 9961506) disconnected
+07:44:21.871 hearing-guard: openMHA connected (pid 19882018, thread 2) as the standby
+07:44:21.946 hearing-guard: openMHA pid 19882018 matches pid 18944003 sample for sample, 80 ms after it connected
+07:44:33.128 hearing-guard: no output from openMHA for block 7877: playing the input at 0.0 dB (the wearer's loudness), limited to 0.2
+07:44:33.161 hearing-guard: openMHA (pid 18944003) disconnected
+07:44:33.161 hearing-guard: openMHA (pid 19882018) disconnected
+07:44:35.037 hearing-guard: openMHA connected (pid 21045279, thread 2) as the active one
+07:44:35.070 hearing-guard: openMHA connected (pid 21045286, thread 2) as the standby
+07:44:35.073 hearing-guard: openMHA output again after 1936 ms of fallback (121 blocks); no block was silent
+07:44:35.126 hearing-guard: openMHA pid 21045286 matches pid 21045279 sample for sample, 64 ms after it connected
+07:44:46.601 hearing-guard: pid 22306836: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, alert uid 1505, running as uid 1501
+07:44:46.626 hearing-guard: openMHA connected (pid 21045279, thread 2) as the active one
+07:44:46.626 hearing-guard: openMHA connected (pid 21045286, thread 2) as the standby
+07:44:46.664 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+07:44:46.692 hearing-guard: openMHA pid 21045279 matches pid 21045286 sample for sample, 64 ms after it connected
+07:44:58.817 hearing-guard: pid 23552025: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, alert uid 1505, running as uid 1501
+07:44:58.859 hearing-guard: openMHA connected (pid 21045286, thread 2) as the active one
+07:44:58.859 hearing-guard: openMHA connected (pid 21045279, thread 2) as the standby
+07:44:58.876 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+07:44:58.932 hearing-guard: openMHA pid 21045286 matches pid 21045279 sample for sample, 112 ms after it connected
+07:45:09.410 hearing-guard: openMHA (pid 21045279) disconnected
+07:45:10.567 hearing-guard: openMHA connected (pid 24604706, thread 2) as the standby
+07:45:10.643 hearing-guard: openMHA pid 24604706 matches pid 21045286 sample for sample, 80 ms after it connected
+07:45:20.974 hearing-guard: openMHA (pid 24604706) has not answered for 515 ms and is stopped: stopping it so SLM starts a new one
+07:45:20.983 hearing-guard: openMHA (pid 24604706) disconnected
+07:45:22.127 hearing-guard: openMHA connected (pid 25772053, thread 2) as the standby
+07:45:22.243 hearing-guard: openMHA pid 25772053 matches pid 21045286 sample for sample, 112 ms after it connected
+07:45:26.404 hearing-guard: no output from openMHA for block 1717: playing the input at 0.0 dB (the wearer's loudness), limited to 0.2
+07:45:26.478 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
+07:45:32.792 hearing-guard: openMHA (pid 21045286) disconnected
+07:45:34.123 hearing-guard: openMHA connected (pid 26963999, thread 2) as the standby
+07:45:34.171 hearing-guard: openMHA pid 26963999 matches pid 25772053 sample for sample, 48 ms after it connected
+07:45:43.985 hearing-guard: no output from openMHA for block 2810: playing the input at 0.0 dB (the wearer's loudness), limited to 0.2
+07:45:43.996 hearing-guard: openMHA (pid 26963999) disconnected
+07:45:44.018 hearing-guard: openMHA (pid 25772053) disconnected
+07:45:45.748 hearing-guard: openMHA connected (pid 28102659, thread 2) as the active one
+07:45:45.748 hearing-guard: openMHA connected (pid 28102690, thread 2) as the standby
+07:45:45.788 hearing-guard: openMHA output again after 1792 ms of fallback (112 blocks); no block was silent
+07:45:45.926 hearing-guard: openMHA pid 28102659 matches pid 28102690 sample for sample, 176 ms after it connected
+07:45:56.027 hearing-guard: pid 29229081: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, alert uid 1505, running as uid 1501
+07:45:56.056 hearing-guard: openMHA connected (pid 28102659, thread 2) as the active one
+07:45:56.057 hearing-guard: openMHA connected (pid 28102690, thread 2) as the standby
+07:45:56.089 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+07:45:56.153 hearing-guard: openMHA pid 28102659 matches pid 28102690 sample for sample, 96 ms after it connected
+07:46:07.679 hearing-guard: pid 30490652: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, alert uid 1505, running as uid 1501
+07:46:07.695 hearing-guard: openMHA connected (pid 28102659, thread 2) as the active one
+07:46:07.695 hearing-guard: openMHA connected (pid 28102690, thread 2) as the standby
+07:46:07.716 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+07:46:07.750 hearing-guard: openMHA pid 28102659 matches pid 28102690 sample for sample, 80 ms after it connected
+07:46:18.374 hearing-guard: openMHA (pid 28102690) disconnected
+07:46:19.833 hearing-guard: openMHA connected (pid 31522836, thread 2) as the standby
+07:46:19.871 hearing-guard: openMHA pid 31522836 matches pid 28102659 sample for sample, 32 ms after it connected
+07:46:30.544 hearing-guard: openMHA (pid 31522836) has not answered for 508 ms and is stopped: stopping it so SLM starts a new one
+07:46:30.553 hearing-guard: openMHA (pid 31522836) disconnected
+07:46:31.840 hearing-guard: openMHA connected (pid 32686100, thread 2) as the standby
+07:46:31.918 hearing-guard: openMHA pid 32686100 matches pid 28102659 sample for sample, 80 ms after it connected
+07:46:42.001 hearing-guard: openMHA (pid 28102659) disconnected
+07:46:43.351 hearing-guard: openMHA connected (pid 33869827, thread 2) as the standby
+07:46:43.426 hearing-guard: openMHA pid 33869827 matches pid 32686100 sample for sample, 80 ms after it connected
+07:46:53.229 hearing-guard: no output from openMHA for block 2828: playing the input at 0.0 dB (the wearer's loudness), limited to 0.2
+07:46:53.239 hearing-guard: openMHA (pid 33869827) disconnected
+07:46:53.261 hearing-guard: openMHA (pid 32686100) disconnected
+07:46:54.882 hearing-guard: openMHA connected (pid 35090466, thread 2) as the active one
+07:46:54.882 hearing-guard: openMHA connected (pid 35086339, thread 2) as the standby
+07:46:54.918 hearing-guard: openMHA output again after 1680 ms of fallback (105 blocks); no block was silent
+07:46:54.954 hearing-guard: openMHA pid 35090466 matches pid 35086339 sample for sample, 64 ms after it connected
+07:47:05.474 hearing-guard: pid 36216860: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, alert uid 1505, running as uid 1501
+07:47:05.500 hearing-guard: openMHA connected (pid 35090466, thread 2) as the active one
+07:47:05.500 hearing-guard: openMHA connected (pid 35086339, thread 2) as the standby
+07:47:05.534 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+07:47:05.646 hearing-guard: openMHA pid 35090466 matches pid 35086339 sample for sample, 144 ms after it connected
+07:47:16.788 hearing-guard: pid 37359641: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, alert uid 1505, running as uid 1501
+07:47:16.792 hearing-guard: openMHA connected (pid 35090466, thread 2) as the active one
+07:47:16.792 hearing-guard: openMHA connected (pid 35086339, thread 2) as the standby
+07:47:16.817 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+07:47:16.857 hearing-guard: openMHA pid 35090466 matches pid 35086339 sample for sample, 80 ms after it connected
+07:47:27.275 hearing-guard: openMHA (pid 35090466) disconnected
+07:47:28.639 hearing-guard: openMHA connected (pid 38395935, thread 2) as the standby
+07:47:28.709 hearing-guard: openMHA pid 38395935 matches pid 35086339 sample for sample, 64 ms after it connected
+07:47:38.875 hearing-guard: openMHA (pid 38395935) has not answered for 502 ms and is stopped: stopping it so SLM starts a new one
+07:47:38.882 hearing-guard: openMHA (pid 38395935) disconnected
+07:47:39.965 hearing-guard: openMHA connected (pid 39616543, thread 2) as the standby
+07:47:40.034 hearing-guard: openMHA pid 39616543 matches pid 35086339 sample for sample, 64 ms after it connected
+07:47:41.624 hearing-guard: no output from openMHA for block 1538: playing the input at 0.0 dB (the wearer's loudness), limited to 0.2
+07:47:41.637 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
+07:47:50.322 hearing-guard: openMHA (pid 35086339) disconnected
+07:47:51.588 hearing-guard: openMHA connected (pid 40775683, thread 2) as the standby
+07:47:51.660 hearing-guard: openMHA pid 40775683 matches pid 39616543 sample for sample, 64 ms after it connected
+07:48:01.650 hearing-guard: openMHA (pid 39616543) disconnected
+07:48:01.651 hearing-guard: no output from openMHA for block 2788: playing the input at 0.0 dB (the wearer's loudness), limited to 0.2
+07:48:01.663 hearing-guard: openMHA (pid 40775683) disconnected
+07:48:03.204 hearing-guard: openMHA connected (pid 41910303, thread 2) as the active one
+07:48:03.204 hearing-guard: openMHA connected (pid 41914371, thread 2) as the standby
+07:48:03.243 hearing-guard: openMHA output again after 1584 ms of fallback (99 blocks); no block was silent
+07:48:03.250 hearing-guard: openMHA pid 41910303 matches pid 41914371 sample for sample, 48 ms after it connected
+07:48:13.447 hearing-guard: pid 43040770: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, alert uid 1505, running as uid 1501
+07:48:13.473 hearing-guard: openMHA connected (pid 41914371, thread 2) as the active one
+07:48:13.474 hearing-guard: openMHA connected (pid 41910303, thread 2) as the standby
+07:48:13.510 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+07:48:13.558 hearing-guard: openMHA pid 41914371 matches pid 41910303 sample for sample, 80 ms after it connected
+07:48:24.067 hearing-guard: pid 44175388: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, alert uid 1505, running as uid 1501
+07:48:24.077 hearing-guard: openMHA connected (pid 41914371, thread 2) as the active one
+07:48:24.078 hearing-guard: openMHA connected (pid 41910303, thread 2) as the standby
+07:48:24.100 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+07:48:24.203 hearing-guard: openMHA pid 41914371 matches pid 41910303 sample for sample, 112 ms after it connected
+07:48:34.940 hearing-guard: openMHA (pid 41910303) disconnected
+07:48:36.162 hearing-guard: openMHA connected (pid 45203481, thread 2) as the standby
+07:48:36.198 hearing-guard: openMHA pid 45203481 matches pid 41914371 sample for sample, 32 ms after it connected
+07:48:46.786 hearing-guard: openMHA (pid 45203481) has not answered for 512 ms and is stopped: stopping it so SLM starts a new one
+07:48:46.798 hearing-guard: openMHA (pid 45203481) disconnected
+07:48:47.808 hearing-guard: openMHA connected (pid 46419993, thread 2) as the standby
+07:48:47.832 hearing-guard: openMHA pid 46419993 matches pid 41914371 sample for sample, 32 ms after it connected
+07:48:57.476 hearing-guard: openMHA (pid 41914371) disconnected
+07:48:58.774 hearing-guard: openMHA connected (pid 47292435, thread 2) as the standby
+07:48:58.830 hearing-guard: openMHA pid 47292435 matches pid 46419993 sample for sample, 64 ms after it connected
+07:49:09.341 hearing-guard: no output from openMHA for block 2822: playing the input at 0.0 dB (the wearer's loudness), limited to 0.2
+07:49:09.360 hearing-guard: openMHA (pid 47292435) disconnected
+07:49:09.360 hearing-guard: openMHA (pid 46419993) disconnected
+07:49:11.341 hearing-guard: openMHA connected (pid 48439327, thread 2) as the active one
+07:49:11.347 hearing-guard: openMHA connected (pid 48439315, thread 2) as the standby
+07:49:11.379 hearing-guard: openMHA output again after 2048 ms of fallback (128 blocks); no block was silent
+07:49:11.470 hearing-guard: openMHA pid 48439327 matches pid 48439315 sample for sample, 128 ms after it connected
+07:49:22.182 hearing-guard: pid 49573908: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, alert uid 1505, running as uid 1501
+07:49:22.210 hearing-guard: openMHA connected (pid 48439315, thread 2) as the active one
+07:49:22.210 hearing-guard: openMHA connected (pid 48439327, thread 2) as the standby
+07:49:22.246 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+07:49:22.294 hearing-guard: openMHA pid 48439315 matches pid 48439327 sample for sample, 80 ms after it connected
+07:49:33.388 hearing-guard: pid 50696227: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, alert uid 1505, running as uid 1501
+07:49:33.411 hearing-guard: openMHA connected (pid 48439315, thread 2) as the active one
+07:49:33.411 hearing-guard: openMHA connected (pid 48439327, thread 2) as the standby
+07:49:33.431 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+07:49:33.442 hearing-guard: openMHA pid 48439315 matches pid 48439327 sample for sample, 48 ms after it connected
+07:50:04.563 hearing-guard: pid 52826114: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, alert uid 1505, running as uid 1501
+07:50:04.590 hearing-guard: openMHA connected (pid 48439315, thread 2) as the active one
+07:50:04.590 hearing-guard: openMHA connected (pid 48439327, thread 2) as the standby
+07:50:04.627 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+07:50:04.634 hearing-guard: openMHA pid 48439315 matches pid 48439327 sample for sample, 48 ms after it connected
+07:50:13.566 hearing-guard: pid 53350402: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, alert uid 1505, running as uid 1501
+07:50:13.590 hearing-guard: openMHA connected (pid 48439315, thread 2) as the active one
+07:50:13.590 hearing-guard: openMHA connected (pid 48439327, thread 2) as the standby
+07:50:13.627 hearing-guard: openMHA pid 48439315 matches pid 48439327 sample for sample, 32 ms after it connected
+07:50:13.627 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+07:50:22.496 hearing-guard: pid 53874690: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, alert uid 1505, running as uid 1501
+07:50:22.522 hearing-guard: openMHA connected (pid 48439315, thread 2) as the active one
+07:50:22.522 hearing-guard: openMHA connected (pid 48439327, thread 2) as the standby
+07:50:22.556 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+07:50:22.636 hearing-guard: openMHA pid 48439315 matches pid 48439327 sample for sample, 112 ms after it connected
+07:50:31.389 hearing-guard: pid 54398978: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, alert uid 1505, running as uid 1501
+07:50:31.415 hearing-guard: openMHA connected (pid 48439315, thread 2) as the active one
+07:50:31.415 hearing-guard: openMHA connected (pid 48439327, thread 2) as the standby
+07:50:31.450 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+07:50:31.591 hearing-guard: openMHA pid 48439315 matches pid 48439327 sample for sample, 176 ms after it connected
+07:50:40.223 hearing-guard: pid 54923266: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, alert uid 1505, running as uid 1501
+07:50:40.247 hearing-guard: openMHA connected (pid 48439315, thread 2) as the active one
+07:50:40.247 hearing-guard: openMHA connected (pid 48439327, thread 2) as the standby
+07:50:40.282 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+07:50:40.290 hearing-guard: openMHA pid 48439315 matches pid 48439327 sample for sample, 48 ms after it connected
+07:50:49.153 hearing-guard: pid 55443481: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, alert uid 1505, running as uid 1501
+07:50:49.182 hearing-guard: openMHA connected (pid 48439315, thread 2) as the active one
+07:50:49.182 hearing-guard: openMHA connected (pid 48439327, thread 2) as the standby
+07:50:49.219 hearing-guard: openMHA pid 48439315 matches pid 48439327 sample for sample, 32 ms after it connected
+07:50:49.219 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+07:50:58.109 hearing-guard: pid 55971842: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, alert uid 1505, running as uid 1501
+07:50:58.134 hearing-guard: openMHA connected (pid 48439315, thread 2) as the active one
+07:50:58.134 hearing-guard: openMHA connected (pid 48439327, thread 2) as the standby
+07:50:58.168 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+07:50:58.202 hearing-guard: openMHA pid 48439315 matches pid 48439327 sample for sample, 64 ms after it connected
+07:51:06.931 hearing-guard: pid 56496130: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, alert uid 1505, running as uid 1501
+07:51:06.961 hearing-guard: openMHA connected (pid 48439315, thread 2) as the active one
+07:51:06.961 hearing-guard: openMHA connected (pid 48439327, thread 2) as the standby
+07:51:06.997 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+07:51:07.041 hearing-guard: openMHA pid 48439315 matches pid 48439327 sample for sample, 80 ms after it connected
+07:51:15.745 hearing-guard: pid 57012226: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, alert uid 1505, running as uid 1501
+07:51:15.771 hearing-guard: openMHA connected (pid 48439327, thread 2) as the active one
+07:51:15.771 hearing-guard: openMHA connected (pid 48439315, thread 2) as the standby
+07:51:15.807 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+07:51:15.816 hearing-guard: openMHA pid 48439327 matches pid 48439315 sample for sample, 48 ms after it connected
+07:51:24.549 hearing-guard: pid 57528322: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, alert uid 1505, running as uid 1501
+07:51:24.576 hearing-guard: openMHA connected (pid 48439315, thread 2) as the active one
+07:51:24.576 hearing-guard: openMHA connected (pid 48439327, thread 2) as the standby
+07:51:24.612 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+07:51:24.713 hearing-guard: openMHA pid 48439315 matches pid 48439327 sample for sample, 144 ms after it connected
+07:51:24.814 hearing-guard: sound device: Input/output error, restarting it
+07:52:01.856 hearing-guard: no output from openMHA for block 2318: playing the input at 0.0 dB (the wearer's loudness), limited to 0.2
+07:52:02.864 hearing-guard: openMHA (pid 48439315) is ready to run but gets no CPU (higher-priority work): starved, not hung; waiting for it
+07:52:02.864 hearing-guard: openMHA (pid 48439327) is ready to run but gets no CPU (higher-priority work): starved, not hung; waiting for it
+07:52:11.834 hearing-guard: openMHA output again after 9984 ms of fallback (624 blocks); no block was silent
+07:52:37.719 hearing-guard: no output from openMHA for block 4555: playing the input at 0.0 dB (the wearer's loudness), limited to 0.2
+07:52:37.759 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+07:53:12.054 hearing-guard: no output from openMHA for block 6696: playing the input at 0.0 dB (the wearer's loudness), limited to 0.2
+07:53:13.063 hearing-guard: openMHA (pid 48439315) is ready to run but gets no CPU (higher-priority work): starved, not hung; waiting for it
+07:53:13.064 hearing-guard: openMHA (pid 48439327) is ready to run but gets no CPU (higher-priority work): starved, not hung; waiting for it
+07:53:22.029 hearing-guard: openMHA output again after 9968 ms of fallback (623 blocks); no block was silent
+07:53:38.850 hearing-guard: no output from openMHA for block 8367: playing the input at 0.0 dB (the wearer's loudness), limited to 0.2
+07:53:38.884 hearing-guard: openMHA output again after 48 ms of fallback (3 blocks); no block was silent
+07:54:21.885 hearing-guard: no output from openMHA for block 11051: playing the input at 0.0 dB (the wearer's loudness), limited to 0.2
+07:54:22.881 hearing-guard: openMHA (pid 48439315) is ready to run but gets no CPU (higher-priority work): starved, not hung; waiting for it
+07:54:22.881 hearing-guard: openMHA (pid 48439327) is ready to run but gets no CPU (higher-priority work): starved, not hung; waiting for it
+07:54:31.843 hearing-guard: openMHA output again after 9952 ms of fallback (622 blocks); no block was silent
+07:56:03.109 hearing-guard: pid 68644866: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, alert uid 1505, running as uid 1501, test signal: tone in place of the microphone
+07:56:03.139 hearing-guard: openMHA connected (pid 48439327, thread 2) as the active one
+07:56:03.139 hearing-guard: openMHA connected (pid 48439315, thread 2) as the standby
+07:56:03.174 hearing-guard: openMHA pid 48439327 matches pid 48439315 sample for sample, 32 ms after it connected
+07:56:03.174 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+07:56:07.383 hearing-guard: openMHA pids 48439327 and 48439315 no longer match (largest difference -37.4 dB re full scale)
+07:56:07.440 hearing-guard: openMHA pids 48439327 and 48439315 match again
+07:56:35.450 hearing-guard: openMHA (pid 48439315) disconnected
+07:56:36.603 hearing-guard: openMHA connected (pid 70664219, thread 2) as the standby
+07:56:36.709 hearing-guard: openMHA pid 70664219 matches pid 48439327 sample for sample, 112 ms after it connected
+07:56:46.409 hearing-guard: openMHA (pid 70664219) has not answered for 505 ms and is stopped: stopping it so SLM starts a new one
+07:56:46.432 hearing-guard: openMHA (pid 70664219) disconnected
+07:56:47.459 hearing-guard: openMHA connected (pid 71999513, thread 2) as the standby
+07:56:47.562 hearing-guard: openMHA pid 71999513 matches pid 48439327 sample for sample, 96 ms after it connected
+07:56:57.736 hearing-guard: openMHA (pid 48439327) disconnected
+07:56:58.714 hearing-guard: openMHA connected (pid 73244703, thread 2) as the standby
+07:56:58.825 hearing-guard: openMHA pid 73244703 matches pid 71999513 sample for sample, 112 ms after it connected
+07:57:08.160 hearing-guard: no output from openMHA for block 4056: playing the input at -4.5 dB (the wearer's loudness), limited to 0.2
+07:57:08.172 hearing-guard: openMHA (pid 73244703) disconnected
+07:57:08.172 hearing-guard: openMHA (pid 71999513) disconnected
+07:57:09.864 hearing-guard: openMHA connected (pid 74272795, thread 2) as the active one
+07:57:09.865 hearing-guard: openMHA connected (pid 74264595, thread 2) as the standby
+07:57:09.885 hearing-guard: openMHA output again after 1728 ms of fallback (108 blocks); no block was silent
+07:57:09.973 hearing-guard: openMHA pid 74272795 matches pid 74264595 sample for sample, 112 ms after it connected
+07:57:20.229 hearing-guard: pid 75509788: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, alert uid 1505, running as uid 1501, test signal: tone in place of the microphone
+07:57:20.254 hearing-guard: openMHA connected (pid 74272795, thread 2) as the active one
+07:57:20.254 hearing-guard: openMHA connected (pid 74264595, thread 2) as the standby
+07:57:20.289 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+07:57:20.321 hearing-guard: openMHA pid 74272795 matches pid 74264595 sample for sample, 64 ms after it connected
+07:57:30.997 hearing-guard: pid 76787737: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, alert uid 1505, running as uid 1501, test signal: tone in place of the microphone
+07:57:31.015 hearing-guard: openMHA connected (pid 74264595, thread 2) as the active one
+07:57:31.015 hearing-guard: openMHA connected (pid 74272795, thread 2) as the standby
+07:57:31.034 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+07:57:31.055 hearing-guard: openMHA pid 74264595 matches pid 74272795 sample for sample, 64 ms after it connected
+07:57:40.327 hearing-guard: openMHA (pid 74272795) disconnected
+07:57:41.279 hearing-guard: openMHA connected (pid 77815828, thread 2) as the standby
+07:57:41.402 hearing-guard: openMHA pid 77815828 matches pid 74264595 sample for sample, 112 ms after it connected
+07:57:51.605 hearing-guard: openMHA (pid 77815828) has not answered for 519 ms and is stopped: stopping it so SLM starts a new one
+07:57:51.613 hearing-guard: openMHA (pid 77815828) disconnected
+07:57:52.733 hearing-guard: openMHA connected (pid 79187988, thread 2) as the standby
+07:57:52.844 hearing-guard: openMHA pid 79187988 matches pid 74264595 sample for sample, 112 ms after it connected
+07:58:02.364 hearing-guard: openMHA (pid 74264595) disconnected
+07:58:03.464 hearing-guard: openMHA connected (pid 80314406, thread 2) as the standby
+07:58:03.555 hearing-guard: openMHA pid 80314406 matches pid 79187988 sample for sample, 96 ms after it connected
+07:58:13.486 hearing-guard: no output from openMHA for block 2649: playing the input at -4.5 dB (the wearer's loudness), limited to 0.2
+07:58:13.497 hearing-guard: openMHA (pid 80314406) disconnected
+07:58:13.497 hearing-guard: openMHA (pid 79187988) disconnected
+07:58:15.038 hearing-guard: openMHA connected (pid 81563687, thread 2) as the active one
+07:58:15.044 hearing-guard: openMHA connected (pid 81563676, thread 2) as the standby
+07:58:15.074 hearing-guard: openMHA output again after 1584 ms of fallback (99 blocks); no block was silent
+07:58:15.224 hearing-guard: openMHA pid 81563687 matches pid 81563676 sample for sample, 192 ms after it connected
+07:58:25.063 hearing-guard: pid 82690050: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, alert uid 1505, running as uid 1501, test signal: tone in place of the microphone
+07:58:25.093 hearing-guard: openMHA connected (pid 81563676, thread 2) as the active one
+07:58:25.094 hearing-guard: openMHA connected (pid 81563687, thread 2) as the standby
+07:58:25.127 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+07:58:25.160 hearing-guard: openMHA pid 81563676 matches pid 81563687 sample for sample, 64 ms after it connected
+07:58:35.906 hearing-guard: pid 83939349: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, alert uid 1505, running as uid 1501, test signal: tone in place of the microphone
+07:58:35.921 hearing-guard: openMHA connected (pid 81563676, thread 2) as the active one
+07:58:35.921 hearing-guard: openMHA connected (pid 81563687, thread 2) as the standby
+07:58:35.945 hearing-guard: openMHA pid 81563676 matches pid 81563687 sample for sample, 32 ms after it connected
+07:58:35.945 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+07:58:45.470 hearing-guard: openMHA (pid 81563687) disconnected
+07:58:46.615 hearing-guard: openMHA connected (pid 84996123, thread 2) as the standby
+07:58:46.714 hearing-guard: openMHA pid 84996123 matches pid 81563676 sample for sample, 96 ms after it connected
+07:58:47.004 hearing-guard: no output from openMHA for block 688: playing the input at -4.5 dB (the wearer's loudness), limited to 0.2
+07:58:47.049 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
+07:58:56.725 hearing-guard: openMHA (pid 84996123) has not answered for 515 ms and is stopped: stopping it so SLM starts a new one
+07:58:56.738 hearing-guard: openMHA (pid 84996123) disconnected
+07:58:57.909 hearing-guard: openMHA connected (pid 86261791, thread 2) as the standby
+07:58:57.999 hearing-guard: openMHA pid 86261791 matches pid 81563676 sample for sample, 96 ms after it connected
+07:59:07.590 hearing-guard: openMHA (pid 81563676) disconnected
+07:59:08.622 hearing-guard: openMHA connected (pid 87486489, thread 2) as the standby
+07:59:08.723 hearing-guard: openMHA pid 87486489 matches pid 86261791 sample for sample, 96 ms after it connected
+07:59:18.395 hearing-guard: openMHA (pid 86261791) disconnected
+07:59:18.417 hearing-guard: no output from openMHA for block 2645: playing the input at -4.5 dB (the wearer's loudness), limited to 0.2
+07:59:18.451 hearing-guard: openMHA (pid 87486489) disconnected
+07:59:19.926 hearing-guard: openMHA connected (pid 88731675, thread 2) as the active one
+07:59:19.926 hearing-guard: openMHA connected (pid 88743961, thread 2) as the standby
+07:59:19.952 hearing-guard: openMHA output again after 1536 ms of fallback (96 blocks); no block was silent
+07:59:20.009 hearing-guard: openMHA pid 88731675 matches pid 88743961 sample for sample, 80 ms after it connected
+07:59:29.823 hearing-guard: pid 89862165: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, alert uid 1505, running as uid 1501, test signal: tone in place of the microphone
+07:59:29.853 hearing-guard: openMHA connected (pid 88743961, thread 2) as the active one
+07:59:29.853 hearing-guard: openMHA connected (pid 88731675, thread 2) as the standby
+07:59:29.889 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+07:59:29.966 hearing-guard: openMHA pid 88743961 matches pid 88731675 sample for sample, 112 ms after it connected
+07:59:40.584 hearing-guard: pid 91131935: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, alert uid 1505, running as uid 1501, test signal: tone in place of the microphone
+07:59:40.592 hearing-guard: openMHA connected (pid 88731675, thread 2) as the active one
+07:59:40.592 hearing-guard: openMHA connected (pid 88743961, thread 2) as the standby
+07:59:40.614 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+07:59:40.830 hearing-guard: openMHA pid 88731675 matches pid 88743961 sample for sample, 224 ms after it connected
+07:59:48.841 hearing-guard: pid 91918358: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, alert uid 1505, running as uid 1501
+07:59:48.867 hearing-guard: openMHA connected (pid 88743961, thread 2) as the active one
+07:59:48.867 hearing-guard: openMHA connected (pid 88731675, thread 2) as the standby
+07:59:48.903 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+07:59:48.934 hearing-guard: openMHA pid 88743961 matches pid 88731675 sample for sample, 64 ms after it connected
+07:59:57.647 hearing-guard: pid 92397596: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, alert uid 1505, running as uid 1501, test signal: tone in place of the microphone
+07:59:57.675 hearing-guard: openMHA connected (pid 88743961, thread 2) as the active one
+07:59:57.675 hearing-guard: openMHA connected (pid 88731675, thread 2) as the standby
+07:59:57.710 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+07:59:57.753 hearing-guard: openMHA pid 88743961 matches pid 88731675 sample for sample, 80 ms after it connected
+08:00:01.818 hearing-guard: pid 92598294: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, alert uid 1505, running as uid 1501, test signal: tone in place of the microphone
+08:00:01.846 hearing-guard: openMHA connected (pid 88743961, thread 2) as the active one
+08:00:01.846 hearing-guard: openMHA connected (pid 88731675, thread 2) as the standby
+08:00:01.884 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+08:00:01.914 hearing-guard: openMHA pid 88743961 matches pid 88731675 sample for sample, 64 ms after it connected
+08:00:02.179 hearing-guard: openMHA pids 88743961 and 88731675 no longer match (largest difference -37.4 dB re full scale)
+08:00:02.235 hearing-guard: openMHA pids 88743961 and 88731675 match again
+08:00:15.891 hearing-guard: openMHA (pid 88731675) has not answered for 511 ms and is stopped: stopping it so SLM starts a new one
+08:00:15.904 hearing-guard: openMHA (pid 88731675) disconnected
+08:00:16.535 hearing-guard: openMHA connected (pid 93306907, thread 2) as the standby
+08:00:16.640 hearing-guard: openMHA pid 93306907 matches pid 88743961 sample for sample, 112 ms after it connected
+08:00:18.042 hearing-guard: openMHA (pid 88743961) has not answered for 511 ms and is stopped: stopping it so SLM starts a new one
+08:00:18.053 hearing-guard: openMHA (pid 88743961) disconnected
+08:00:18.653 hearing-guard: openMHA connected (pid 93466649, thread 2) as the standby
+08:00:18.829 hearing-guard: openMHA pid 93466649 matches pid 93306907 sample for sample, 176 ms after it connected
+08:00:22.787 hearing-guard: no output from openMHA for block 1306: playing the input at -4.5 dB (the wearer's loudness), limited to 0.2
+08:00:23.783 hearing-guard: openMHA (pid 93466649) is ready to run but gets no CPU (higher-priority work): starved, not hung; waiting for it
+08:00:23.783 hearing-guard: openMHA (pid 93306907) is ready to run but gets no CPU (higher-priority work): starved, not hung; waiting for it
+08:00:24.756 hearing-guard: openMHA output again after 1984 ms of fallback (124 blocks); no block was silent
+08:00:28.096 hearing-guard: no output from openMHA for block 1637: playing the input at -4.5 dB (the wearer's loudness), limited to 0.2
+08:00:29.085 hearing-guard: openMHA (pid 93466649) is ready to run but gets no CPU (higher-priority work): starved, not hung; waiting for it
+08:00:29.085 hearing-guard: openMHA (pid 93306907) is ready to run but gets no CPU (higher-priority work): starved, not hung; waiting for it
+08:00:30.097 hearing-guard: openMHA output again after 2016 ms of fallback (126 blocks); no block was silent
+08:00:35.540 hearing-guard: pid 94126108: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, alert uid 1505, running as uid 1501, test signal: tone in place of the microphone
+08:00:35.567 hearing-guard: openMHA connected (pid 93466649, thread 2) as the active one
+08:00:35.567 hearing-guard: openMHA connected (pid 93306907, thread 2) as the standby
+08:00:35.605 hearing-guard: openMHA pid 93466649 matches pid 93306907 sample for sample, 32 ms after it connected
+08:00:35.605 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+08:00:40.699 hearing-guard: openMHA (pid 93306907) disconnected
+08:00:41.368 hearing-guard: openMHA connected (pid 94441503, thread 2) as the standby
+08:00:41.480 hearing-guard: openMHA pid 94441503 matches pid 93466649 sample for sample, 112 ms after it connected
+08:00:42.877 hearing-guard: openMHA (pid 93466649) disconnected
+08:00:43.601 hearing-guard: openMHA connected (pid 94601241, thread 2) as the standby
+08:00:43.714 hearing-guard: openMHA pid 94601241 matches pid 94441503 sample for sample, 112 ms after it connected
+08:00:45.253 hearing-guard: no output from openMHA for block 604: playing the input at -4.5 dB (the wearer's loudness), limited to 0.2
+08:00:46.263 hearing-guard: openMHA (pid 94601241) is ready to run but gets no CPU (higher-priority work): starved, not hung; waiting for it
+08:00:46.264 hearing-guard: openMHA (pid 94441503) is ready to run but gets no CPU (higher-priority work): starved, not hung; waiting for it
+08:00:47.226 hearing-guard: openMHA output again after 1984 ms of fallback (124 blocks); no block was silent
+08:00:49.480 hearing-guard: openMHA (pid 94441503) disconnected
+08:00:50.190 hearing-guard: openMHA connected (pid 94904351, thread 2) as the standby
+08:00:50.290 hearing-guard: openMHA pid 94904351 matches pid 94601241 sample for sample, 96 ms after it connected
+08:00:54.146 hearing-guard: openMHA (pid 94904351) has not answered for 505 ms and is stopped: stopping it so SLM starts a new one
+08:00:54.169 hearing-guard: openMHA (pid 94904351) disconnected
+08:00:54.897 hearing-guard: openMHA connected (pid 95158275, thread 2) as the standby
+08:00:55.002 hearing-guard: openMHA pid 95158275 matches pid 94601241 sample for sample, 112 ms after it connected
+08:01:00.082 hearing-guard: no output from openMHA for block 1529: playing the input at -4.5 dB (the wearer's loudness), limited to 0.2
+08:01:01.093 hearing-guard: openMHA (pid 94601241) is ready to run but gets no CPU (higher-priority work): starved, not hung; waiting for it
+08:01:01.093 hearing-guard: openMHA (pid 95158275) is ready to run but gets no CPU (higher-priority work): starved, not hung; waiting for it
+08:01:02.076 hearing-guard: openMHA output again after 2000 ms of fallback (125 blocks); no block was silent
+08:01:05.410 hearing-guard: no output from openMHA for block 1861: playing the input at -4.5 dB (the wearer's loudness), limited to 0.2
+08:01:06.403 hearing-guard: openMHA (pid 94601241) is ready to run but gets no CPU (higher-priority work): starved, not hung; waiting for it
+08:01:06.403 hearing-guard: openMHA (pid 95158275) is ready to run but gets no CPU (higher-priority work): starved, not hung; waiting for it
+08:01:07.417 hearing-guard: openMHA output again after 2016 ms of fallback (126 blocks); no block was silent
+08:01:11.131 hearing-guard: openMHA (pid 94601241) has not answered for 512 ms and is stopped: stopping it so SLM starts a new one
+08:01:11.147 hearing-guard: openMHA (pid 94601241) disconnected
+08:01:11.871 hearing-guard: openMHA connected (pid 95862809, thread 2) as the standby
+08:01:12.014 hearing-guard: openMHA pid 95862809 matches pid 95158275 sample for sample, 144 ms after it connected
+08:01:17.935 hearing-guard: openMHA (pid 95158275) disconnected
+08:01:17.935 hearing-guard: no output from openMHA for block 2643: playing the input at -4.5 dB (the wearer's loudness), limited to 0.2
+08:01:17.946 hearing-guard: openMHA (pid 95862809) disconnected
+08:01:18.849 hearing-guard: openMHA connected (pid 96227331, thread 2) as the active one
+08:01:18.849 hearing-guard: openMHA connected (pid 96235545, thread 2) as the standby
+08:01:18.885 hearing-guard: openMHA output again after 944 ms of fallback (59 blocks); no block was silent
+08:01:18.932 hearing-guard: openMHA pid 96227331 matches pid 96235545 sample for sample, 80 ms after it connected
+08:01:27.926 hearing-guard: pid 96808988: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, alert uid 1505, running as uid 1501, test signal: tone in place of the microphone
+08:01:27.955 hearing-guard: openMHA connected (pid 96227331, thread 2) as the active one
+08:01:27.956 hearing-guard: openMHA connected (pid 96235545, thread 2) as the standby
+08:01:27.993 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+08:01:28.004 hearing-guard: openMHA pid 96227331 matches pid 96235545 sample for sample, 48 ms after it connected
+08:01:32.825 hearing-guard: openMHA (pid 96235545) disconnected
+08:01:33.497 hearing-guard: openMHA connected (pid 97058841, thread 2) as the standby
+08:01:33.621 hearing-guard: openMHA pid 97058841 matches pid 96227331 sample for sample, 112 ms after it connected
+08:01:35.237 hearing-guard: pid 97222683: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, alert uid 1505, running as uid 1501, test signal: tone in place of the microphone
+08:01:35.264 hearing-guard: openMHA connected (pid 96227331, thread 2) as the active one
+08:01:35.264 hearing-guard: openMHA connected (pid 97058841, thread 2) as the standby
+08:01:35.301 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+08:01:35.309 hearing-guard: openMHA pid 96227331 matches pid 97058841 sample for sample, 48 ms after it connected
+08:01:40.188 hearing-guard: openMHA (pid 96227331) disconnected
+08:01:41.032 hearing-guard: openMHA connected (pid 97472515, thread 2) as the standby
+08:01:41.143 hearing-guard: openMHA pid 97472515 matches pid 97058841 sample for sample, 112 ms after it connected
+08:01:45.349 hearing-guard: no output from openMHA for block 629: playing the input at -4.5 dB (the wearer's loudness), limited to 0.2
+08:01:45.368 hearing-guard: openMHA output again after 16 ms of fallback (1 blocks); no block was silent
+08:01:46.214 hearing-guard: openMHA (pid 97058841) has not answered for 507 ms and is stopped: stopping it so SLM starts a new one
+08:01:46.226 hearing-guard: openMHA (pid 97058841) disconnected
+08:01:46.910 hearing-guard: openMHA connected (pid 97832985, thread 2) as the standby
+08:01:47.005 hearing-guard: openMHA pid 97832985 matches pid 97472515 sample for sample, 96 ms after it connected
+08:01:48.844 hearing-guard: openMHA (pid 97832985) disconnected
+08:01:49.538 hearing-guard: openMHA connected (pid 97996825, thread 2) as the standby
+08:01:49.649 hearing-guard: openMHA pid 97996825 matches pid 97472515 sample for sample, 112 ms after it connected
+08:01:53.319 hearing-guard: pid 98234395: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, alert uid 1505, running as uid 1501, test signal: tone in place of the microphone
+08:01:53.335 hearing-guard: openMHA connected (pid 97472515, thread 2) as the active one
+08:01:53.335 hearing-guard: openMHA connected (pid 97996825, thread 2) as the standby
+08:01:53.373 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+08:01:53.423 hearing-guard: openMHA pid 97472515 matches pid 97996825 sample for sample, 80 ms after it connected
+08:01:58.423 hearing-guard: no output from openMHA for block 317: playing the input at -4.5 dB (the wearer's loudness), limited to 0.2
+08:01:59.422 hearing-guard: openMHA (pid 97472515) is ready to run but gets no CPU (higher-priority work): starved, not hung; waiting for it
+08:01:59.422 hearing-guard: openMHA (pid 97996825) is ready to run but gets no CPU (higher-priority work): starved, not hung; waiting for it
+08:02:00.404 hearing-guard: openMHA output again after 1984 ms of fallback (124 blocks); no block was silent
+08:02:03.138 hearing-guard: openMHA (pid 97472515) has not answered for 511 ms and is stopped: stopping it so SLM starts a new one
+08:02:03.150 hearing-guard: openMHA (pid 97472515) disconnected
+08:02:03.872 hearing-guard: openMHA connected (pid 98652163, thread 2) as the standby
+08:02:03.990 hearing-guard: openMHA pid 98652163 matches pid 97996825 sample for sample, 112 ms after it connected
+08:02:07.314 hearing-guard: openMHA (pid 98652163) has not answered for 520 ms and is stopped: stopping it so SLM starts a new one
+08:02:07.345 hearing-guard: openMHA (pid 98652163) disconnected
+08:02:08.032 hearing-guard: openMHA connected (pid 98877443, thread 2) as the standby
+08:02:08.153 hearing-guard: openMHA pid 98877443 matches pid 97996825 sample for sample, 128 ms after it connected
+08:02:14.313 hearing-guard: pid 99246107: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, alert uid 1505, running as uid 1501
+08:02:14.338 hearing-guard: openMHA connected (pid 98877443, thread 2) as the active one
+08:02:14.338 hearing-guard: openMHA connected (pid 97996825, thread 2) as the standby
+08:02:14.375 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+08:02:14.418 hearing-guard: openMHA pid 98877443 matches pid 97996825 sample for sample, 80 ms after it connected
+08:02:21.951 hearing-guard: pid 99704859: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, alert uid 1505, running as uid 1501, test signal: clicks in place of the microphone
+08:02:21.977 hearing-guard: openMHA connected (pid 97996825, thread 2) as the active one
+08:02:21.977 hearing-guard: openMHA connected (pid 98877443, thread 2) as the standby
+08:02:22.012 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+08:02:22.033 hearing-guard: openMHA pid 97996825 matches pid 98877443 sample for sample, 48 ms after it connected
+08:02:42.418 hearing-guard: pid 100601883: 768-frame blocks, deadline 14.0 ms, watchdog 500 ms, ceiling 0.2, fallback 0.0 dB, SCHED_FIFO 53, client uid 1500, alert uid 1505, running as uid 1501
+08:02:42.442 hearing-guard: openMHA connected (pid 98877443, thread 2) as the active one
+08:02:42.442 hearing-guard: openMHA connected (pid 97996825, thread 2) as the standby
+08:02:42.478 hearing-guard: openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+08:02:42.524 hearing-guard: openMHA pid 98877443 matches pid 97996825 sample for sample, 80 ms after it connected
