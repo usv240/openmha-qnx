@@ -1,4 +1,19 @@
-# When car audio software fails, the required sounds go with it
+# What a software crash costs a passenger who needs the car's speakers
+
+A passenger with hearing loss hears the conversation through processing on the car's computer, and the
+seat-belt chime through the same speakers. When that software fails, they can lose both.
+
+**The conversation.** On this QNX 8.0 chain before the guard, killing openMHA mid-sentence left
+2.1 to 2.5 s of silence each time (5 of 5 kills, openMHA restarted by QNX's launcher;
+[results/recovery-time-before-guard.txt](results/recovery-time-before-guard.txt)): five or six words of
+the conversation at the pace of our test speech (81 words in 31.7 s, [`host/make-speech.ps1`](../host/make-speech.ps1)).
+With the guard, the same kill, 8 times, left no change 7 times and 0.11 s missing once
+([results/recovery-time-qnx.txt](results/recovery-time-qnx.txt)).
+
+**The warnings.** Below: 11 recalls in which a car's own audio software lost a required warning, and
+each of those failures tried against this chain's chime.
+
+## When car audio software fails, the required sounds go with it
 
 A car's audio software carries sounds the law requires: the seat-belt warning (FMVSS 208 in the US) and,
 on electric and hybrid cars, the pedestrian warning sound (FMVSS 141; UN Regulation 138 in Europe). Those
