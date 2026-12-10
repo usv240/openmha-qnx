@@ -516,7 +516,9 @@ its 14 unit-test runners, the chain's own programs and the virtio sound driver, 
 Pi 5's core; it needs the SDP package `com.qnx.qnx800.target.qemuvirt` (the board's startup program).
 `run-qemu.ps1 -Arch aarch64le` boots it. There the whole chain runs as on x86_64: all 233 unit tests
 ([record](docs/results/unit-tests-aarch64le.txt)) and all 132 on-target checks pass
-([record](docs/results/test-hearing-aarch64le.txt), [boot](docs/results/boot-aarch64le.txt)). Two fixes
+([record](docs/results/test-hearing-aarch64le.txt), [boot](docs/results/boot-aarch64le.txt)), and so do
+the system-log, accounting and hearing-test checks (11 of 11, [record](docs/results/observe-aarch64le.txt)) and
+the second supplier's processing in openMHA's place (25 of 25 in 5 runs, [record](docs/results/any-processor-aarch64le.txt)). Two fixes
 were needed, both found by that first run: the driver now finds the sound card in virtio-mmio slots, since
 QNX has no PCI for `virt` (driver patch 0003), and one openMHA test allowed too little for ARM's fused
 multiply-add (openMHA patch 0010). ARM ran under emulation (QEMU TCG on a PC), so the timings in this

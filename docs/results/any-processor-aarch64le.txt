@@ -1,0 +1,43 @@
+# target/any-processor.sh - 2026-12-10T23:53Z - QNX qnxmha 8.0.0 2026/10/30-09:09:47EDT QEMU_virt aarch64le
+# ARM image (QEMU virt, Cortex-A76, emulated); speech-lift (guard/speech-lift.c, built on guard/guard_client.h) in openMHA's place, 5 runs in a row
+
+## run 1
+PASS two copies of speech-lift, which is not openMHA, serve the guard: pid 2691074 active, pid 2715681 standby
+PASS the guard plays speech-lift's output (94 blocks in 1.2 s); CPU: speech-lift 0.9% of one CPU, the guard 11.8%
+PASS speech-lift A killed: the standby copy took over and its output is played; 0 block(s) of 16 ms were the microphone meanwhile
+PASS both copies killed: the guard plays the microphone, limited (130 blocks in 2 s), and not one block was silent
+PASS SLM restarted both openMHAs, which serve the guard again, without the guard restarting
+summary: 5 passed, 0 failed
+
+## run 2
+PASS two copies of speech-lift, which is not openMHA, serve the guard: pid 4087810 active, pid 4116511 standby
+PASS the guard plays speech-lift's output (96 blocks in 1.2 s); CPU: speech-lift 1.0% of one CPU, the guard 13.7%
+PASS speech-lift A killed: the standby copy took over and its output is played; 0 block(s) of 16 ms were the microphone meanwhile
+PASS both copies killed: the guard plays the microphone, limited (129 blocks in 2 s), and not one block was silent
+PASS SLM restarted both openMHAs, which serve the guard again, without the guard restarting
+summary: 5 passed, 0 failed
+
+## run 3
+PASS two copies of speech-lift, which is not openMHA, serve the guard: pid 5509122 active, pid 5541919 standby
+PASS the guard plays speech-lift's output (63 blocks in 1.2 s); CPU: speech-lift 0.9% of one CPU, the guard 12.0%
+PASS speech-lift A killed: the standby copy took over and its output is played; 0 block(s) of 16 ms were the microphone meanwhile
+PASS both copies killed: the guard plays the microphone, limited (130 blocks in 2 s), and not one block was silent
+PASS SLM restarted both openMHAs, which serve the guard again, without the guard restarting
+summary: 5 passed, 0 failed
+
+## run 4
+PASS two copies of speech-lift, which is not openMHA, serve the guard: pid 6930461 active, pid 6963231 standby
+PASS the guard plays speech-lift's output (64 blocks in 1.2 s); CPU: speech-lift 0.9% of one CPU, the guard 14.1%
+PASS speech-lift A killed: the standby copy took over and its output is played; 0 block(s) of 16 ms were the microphone meanwhile
+PASS both copies killed: the guard plays the microphone, limited (128 blocks in 2 s), and not one block was silent
+PASS SLM restarted both openMHAs, which serve the guard again, without the guard restarting
+summary: 5 passed, 0 failed
+
+## run 5
+PASS two copies of speech-lift, which is not openMHA, serve the guard: pid 8335389 active, pid 8364063 standby
+PASS the guard plays speech-lift's output (95 blocks in 1.2 s); CPU: speech-lift 0.8% of one CPU, the guard 11.9%
+PASS speech-lift A killed: the standby copy took over and its output is played; 0 block(s) of 16 ms were the microphone meanwhile
+PASS both copies killed: the guard plays the microphone, limited (127 blocks in 2 s), and not one block was silent
+PASS SLM restarted both openMHAs, which serve the guard again, without the guard restarting
+summary: 5 passed, 0 failed
+
