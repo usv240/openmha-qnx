@@ -1,3 +1,9 @@
-# guard/tests/test_guard_dsp 5000000 - 2026-12-09T15:52Z - host: gcc.exe (MinGW.org GCC-6.3.0-1) 6.3.0, -msse2 -mfpmath=sse (as on x86_64)
+# guard/tests/test_guard_dsp 5000000 - 2026-12-10T20:54Z - host: gcc.exe (MinGW.org GCC-6.3.0-1) 6.3.0, -msse2 -mfpmath=sse (as on x86_64)
+test signals, level meter, peak finder, watchdog decision: checked
+fallback compressor: checked
+fallback loudness match: checked
+broken blocks: checked
+safety chime over a loud rest (a 300 Hz sine at 0.9): in 40 blocks, the rest at least 9.9 dB under the notes; with only the fixed 12 dB duck it would be 7.1 dB over them
+safety chime: checked
 property test: 5001216 random samples (any bit pattern, random ceilings): all finite and within the ceiling, in float and in S16
-5004489 checks, 0 failed
+5542621 checks, 0 failed

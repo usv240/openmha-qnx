@@ -282,13 +282,13 @@ static void chime(void)
     CHECK(guard_chime_start(&c, 0, -20.0f, 48000) == -1 && guard_chime_start(&c, GUARD_CHIME_MAX_REPEATS + 1, -20.0f, 48000) == -1 &&
           guard_chime_start(&c, 1, 3.0f, 48000) == -1 && guard_chime_start(&c, 1, NAN, 48000) == -1 && !guard_chime_active(&c),
           "out-of-range chime requests accepted");
-    CHECK(guard_chime_mix(&c, b, F, C) == 0 && b[0] == 0.0f, "an idle chime changed a block");
+    CHECK(guard_chime_mix(&c, b, F, C, NULL) == 0 && b[0] == 0.0f, "an idle chime changed a block");
     CHECK(guard_chime_start(&c, 1, -20.0f, 48000) == 0 && guard_chime_active(&c), "chime did not start");
     int blocks = 0;
     float peak = 0, jump = 0, prev = 0;
     for (int k = 0; k < 40; ++k) {
         memset(b, 0, sizeof b);
-        blocks += guard_chime_mix(&c, b, F, C);
+        blocks += guard_chime_mix(&c, b, F, C, NULL);
         for (int f = 0; f < F; ++f) {
             peak = fabsf(b[f * C]) > peak ? fabsf(b[f * C]) : peak;
             jump = fabsf(b[f * C] - prev) > jump ? fabsf(b[f * C] - prev) : jump;
@@ -299,26 +299,69 @@ static void chime(void)
     CHECK(blocks == 32, "one repeat took %d blocks, want 32 (500 ms)", blocks);
     CHECK(fabsf(peak - 0.1f) < 0.002f, "peak %g, want 0.1 (-20 dB)", (double)peak);
     CHECK(jump < 0.015f, "a step of %g between samples: a click", (double)jump);
-    /* ducking: a steady 0.1 during the chime's pause is at -12 dB, and whole again 10 ms after the end */
+    /* ducking: a steady 0.05 during the chime's pause is at -12 dB, and whole again 10 ms after the end */
     CHECK(guard_chime_start(&c, 1, -20.0f, 48000) == 0, "restart");
     for (int k = 0; k < 32; ++k) {
         for (int i = 0; i < F * C; ++i)
-            b[i] = 0.1f;
-        guard_chime_mix(&c, b, F, C);
+            b[i] = 0.05f;
+        guard_chime_mix(&c, b, F, C, NULL);
         if (k == 30) /* 470 ms in: the pause after the two notes */
-            CHECK(fabsf(b[0] - 0.1f * powf(10.0f, -12.0f / 20.0f)) < 1e-4f, "ducked to %g", (double)b[0]);
+            CHECK(fabsf(b[0] - 0.05f * powf(10.0f, -12.0f / 20.0f)) < 1e-4f, "ducked to %g", (double)b[0]);
     }
     for (int i = 0; i < F * C; ++i)
-        b[i] = 0.1f;
-    guard_chime_mix(&c, b, F, C);
-    CHECK(b[F * C - 1] == 0.1f && !guard_chime_active(&c), "not back to full level after the chime: %g", (double)b[F * C - 1]);
+        b[i] = 0.05f;
+    guard_chime_mix(&c, b, F, C, NULL);
+    CHECK(b[F * C - 1] == 0.05f && !guard_chime_active(&c), "not back to full level after the chime: %g", (double)b[F * C - 1]);
+    /* a loud rest (NHTSA 22V-063: a sound played over the warning): a 300 Hz sine at 0.9, then limited at
+     * 0.2 as the guard does. With the fixed 12 dB duck alone the chime would be under it; with the extra
+     * duck every block with a note in it is at least 9.5 dB under the notes, nothing under a note
+     * reaches the ceiling (it would be clipped), and the chime's peak is still its own -20 dB. */
+    static float note[F];
+    float worst = 99.0f, top = 0.0f;
+    long measured = 0;
+    double ph = 0.0;
+    CHECK(guard_chime_start(&c, 2, -20.0f, 48000) == 0, "restart, loud");
+    for (int k = 0; k < 70; ++k) {
+        for (int f = 0; f < F; ++f, ph += 2 * 3.14159265358979323846 * 300.0 / 48000.0)
+            b[f * C] = b[f * C + 1] = 0.9f * (float)sin(ph);
+        int on = guard_chime_mix(&c, b, F, C, note);
+        guard_limit_block(b, F * C, 0.2f);
+        float db, pk;
+        if (on && guard_chime_clearance(&c, b, note, F, C, &db, &pk) >= F / 2) {
+            ++measured;
+            worst = db < worst ? db : worst;
+            top = pk > top ? pk : top;
+        }
+    }
+    float plain = 20.0f * log10f(0.1f / 0.70710678f) - 20.0f * log10f(0.9f / 0.70710678f * powf(10.0f, -12.0f / 20.0f));
+    CHECK(measured >= 30 && worst >= 9.5f && top < 0.2f,
+          "loud rest: %ld blocks measured, least clearance %.1f dB, peak under the notes %g", measured, (double)worst,
+          (double)top);
+    /* a block the device never took (hearing-guard.c): the chime is put back as it was before the block,
+     * and mixing the next block gives exactly what the lost one held */
+    static float lost[F * C];
+    CHECK(guard_chime_start(&c, 1, -20.0f, 48000) == 0, "restart, replay");
+    for (int k = 0; k < 5; ++k) {
+        memset(b, 0, sizeof b);
+        guard_chime_mix(&c, b, F, C, NULL);
+    }
+    const struct guard_chime before = c;
+    memset(lost, 0, sizeof lost);
+    guard_chime_mix(&c, lost, F, C, NULL);
+    c = before;
+    memset(b, 0, sizeof b);
+    guard_chime_mix(&c, b, F, C, NULL);
+    CHECK(memcmp(b, lost, sizeof b) == 0, "the replayed block differs from the lost one");
+        printf("safety chime over a loud rest (a 300 Hz sine at 0.9): in %ld blocks, the rest at least %.1f dB under the "
+           "notes; with only the fixed 12 dB duck it would be %.1f dB over them\n",
+           measured, (double)worst, (double)-plain);
     /* any block, any repeat count: after the guard's limiter every sample is finite and within the ceiling */
     for (int k = 0; k < 400; ++k) {
         if (!guard_chime_active(&c))
             guard_chime_start(&c, 1 + (int)(next32() % GUARD_CHIME_MAX_REPEATS), -(float)(next32() % 61), 48000);
         for (int i = 0; i < F * C; ++i)
             b[i] = (next32() & 7) ? (float)((int32_t)next32()) / 2147483648.0f : any_float();
-        guard_chime_mix(&c, b, F, C);
+        guard_chime_mix(&c, b, F, C, NULL);
         guard_limit_block(b, F * C, 0.2f);
         for (int i = 0; i < F * C; ++i)
             if (!(isfinite(b[i]) && fabsf(b[i]) <= 0.2f))

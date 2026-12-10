@@ -1,31 +1,28 @@
-# openmha-qnx: hearing-loss processing on QNX 8.0 that keeps sound playing when its software fails
+# openmha-qnx: hearing-loss processing on QNX 8.0 that keeps the sound, and the car's warnings, playing when its software fails
 
 A passenger with hearing loss follows the conversation in a car because a processing component boosts
-and compresses the speech for their hearing. If that software crashes, they hear nothing until it
-restarts, and then perhaps at the wrong volume, or louder than they can stand.
+and compresses the speech for their hearing. That component is someone else's software on the car's
+computer. If it crashes, they hear nothing until it restarts, and then perhaps at the wrong volume.
 
-This repository ports [openMHA](https://github.com/HoerTech-gGmbH/openMHA), the open-source
-hearing-aid signal-processing platform used in hearing research, to **QNX 8.0**, and builds around it the
-processing chain such a component needs, from QNX parts: the form a hearing-loss processing supplier
-could take on [QNX Sound](#where-this-fits-hearing-loss-processing-in-the-car-on-qnx-sound) (it does not
-use QNX Sound itself). The same
-chain serves hearing research as a lab that a crash does not interrupt.
+The same speakers carry the car's warnings, and car audio software has lost them before: in 11 NHTSA
+recalls covering 1.78 million vehicles, a required seat-belt or pedestrian warning was silenced, cut
+short, buried under other sound or turned down by the car's own audio software
+([the recalls](docs/impact.md)).
 
-- **Kill the processing in mid-sentence or hang it, and the processed sound carries on**: a second
-  openMHA, a hot standby, has processed the same block, and a small guard process that owns the speaker
-  plays its output in that same 16 ms block. In 16 such faults, 3 times one 16 ms block was played
-  unprocessed, and once nothing played for 0.11 s while QEMU started the replacement.
-- **Kill both, or starve them of CPU, and the listener still hears**: the guard plays the microphone
-  through, limited, until the processing is back, at the listener's own settings.
-- **An alert chime sent through the chain sounds whatever the processing does**: the guard mixes it in itself,
-  after it has chosen the block and before its output limit, so it plays whole with both openMHAs
-  killed or one hung. This is not the car's warning path, which stays its own; it keeps an alert that
-  is routed through the hearing-loss component from being lost when the processing fails.
-- **Sound soon after power-on**: the chain starts from the boot image as soon as `/data` is mounted,
-  sound path first; the first sound plays 4.7-5.1 s after the kernel starts, processed sound 6.8-7.0 s.
-- **A small neural network picks the hearing program from what it hears, and can only ask**: its
-  proposals go through the same OS-enforced limits as the listener's own controls, and a dangerous one is
-  refused.
+This repository ports [openMHA](https://github.com/HoerTech-gGmbH/openMHA), the open-source hearing-aid
+platform used in hearing research, to **QNX 8.0**, and puts it behind a small QNX process that owns the
+speaker. openMHA plays the part of a third-party processing supplier on
+[QNX Sound](#where-this-fits-hearing-loss-processing-in-the-car-on-qnx-sound) (this project does not use
+QNX Sound itself). Then it breaks it on purpose:
+
+| when this happens | what is played | measured on QNX 8.0 |
+|---|---|---|
+| the processing is killed or hangs mid-sentence | the processed speech carries on: a hot standby has processed the same 16 ms block | In 16 such faults, 3 times one 16 ms block was played unprocessed, and once nothing played for 0.11 s while QEMU started the replacement |
+| both copies are killed, or starved of CPU | the microphone, limited, at the listener's own loudness, until the processing is back | 1.5-2.0 s unprocessed after a double kill; never silence |
+| a warning chime is sent during any of that, or over loud sound | the chime, whole, at its own level | in 6 failure modes taken from the recalls, everything else at least 9.9 dB under the chime ([how](docs/impact.md#each-failure-in-those-recalls-tried-on-this-chain)) |
+| anything asks for 40 dB of gain, or a -100 dB volume | nothing changes: the OS refuses the write | `/dev/mha`'s rules, for every client, the classifier included |
+| the cabin gets noisy | a small neural network on the target picks a hearing program, and can only ask: its request passes the same limits as the listener's own | a minute through five places, live ([watch](docs/scene)) |
+| the car starts | sound before the rest of the system is up | first sound 4.7-5.1 s after the kernel starts, processed 6.8-7.0 s |
 
 [**Listen to it**](docs/listen): 32 s of speech through the chain on QNX while openMHA, both openMHAs and
 the guard are killed. 30.1 s of it is openMHA's processed output, 1.3 s the guard's limited
@@ -38,7 +35,8 @@ over from the killed and the hung openMHA.
 ```
 microphone ─► io-snd ─► hearing-guard ─────────────────────────────────────► io-snd ─► speaker
                           │ ▲    │ ▲   every 16 ms block: the active openMHA's output if it came in time,
-   QNX message passing    ▼ │    ▼ │   else the standby's, else the microphone itself; always limited
+   QNX message passing    ▼ │    ▼ │   else the standby's, else the microphone itself; then the chime,
+                                       if one is sounding; always limited
                      openMHA A  openMHA B   (2-band compression, volume, output ceiling; B is a hot standby)
                           ▲        ▲
             /dev/mha ─────┴────────┘   QNX resource manager: the listener's controls and the limits on them,
@@ -46,16 +44,20 @@ microphone ─► io-snd ─► hearing-guard ───────────�
                ├── hearing-scene: hears the guard's input (read-only shared memory), asks for a program
                └── hearing-panel: the listener's and the lab's web page (port 8080), one more client
 
+   car's alert service ── one message ──► hearing-guard: the chime is the guard's own, so it plays
+                                          whatever openMHA does; only the alert service's user may ask
+
    QNX System Launch and Monitor starts them and restarts any that dies.
    Priorities: sound service 55-60 > guard 53 > openMHA 50 > everything else (the panel 10) > hearing-scene 8.
 ```
 
 [![ci](https://github.com/usv240/openmha-qnx/actions/workflows/ci.yml/badge.svg)](https://github.com/usv240/openmha-qnx/actions/workflows/ci.yml)
 Category: **Open-Source Contribution & Ports**, plus a [codelab](https://usv240.github.io/openmha-qnx/qnx-audio-qemu/) ([source](codelab/qnx-audio-qemu.md)). Runs in
-QEMU on QNX 8.0, on x86_64 and on 64-bit ARM ([below](#build)). Built from a fresh clone with one command, and every number below was
-measured on the image that build produced (before openMHA patch 0010 and driver patch 0003, which change
-only an ARM test tolerance and the ARM device search), except where marked as an earlier run; the kernel traces
-are from the evening before. 11 openMHA patches, 3
+QEMU on QNX 8.0, on x86_64 and on 64-bit ARM ([below](#build)). Built from a fresh clone with one command, and every number here was
+measured on the image that build produced, except where marked as an earlier run. The warning-chime figures
+come from the current image; the others from the build before the chime changes, openMHA patch 0010 and driver
+patch 0003, none of which touch what they measure (the chime, an ARM test tolerance, the ARM device search); the
+kernel traces are from the evening before. 11 openMHA patches, 3
 driver patches, all 233 unit tests of the 14 openMHA test runners that build for QNX passing, 132 on-target checks, and 138 on the
 image with a QNX security policy enforced.
 
@@ -66,7 +68,12 @@ and [#77](https://github.com/HoerTech-gGmbH/openMHA/pull/77),
 [#2](https://github.com/Midknight56/qnx-virtio-snd/pull/2) and [#3](https://github.com/Midknight56/qnx-virtio-snd/pull/3); what each holds is in [docs/porting.md](docs/porting.md).
 
 > A software port and a demonstration. Not a medical device, not fitted or validated for anyone's
-> hearing.
+> hearing, and not certified or assessed to any vehicle or safety standard.
+
+**Read on:** [the recalls, and each of their failures tried here](docs/impact.md) ·
+[what the listener hears after each fault](#what-the-listener-hears-when-something-breaks) ·
+[why QNX](#why-qnx) · [the listener's controls](#the-listeners-controls-and-what-they-cannot-do) ·
+[architecture](docs/architecture.md) · [codelab](#codelab-sound-on-qnx-80-in-qemu) · [build](#build) and [run](#run)
 
 ## What the listener hears when something breaks
 
@@ -142,7 +149,7 @@ listener's settings never leave it.
 | A failed part comes back on its own | **System Launch and Monitor**: start order, restart with no back-off, and only the one dependency that must restart together (io-snd and the guard), since SLM restarts dependents ([`slm-hearing.xml`](target/slm-hearing.xml)) |
 | A learned component that cannot do harm | **Shared memory** (`shm_open`, read-only to others) gives the classifier the guard's input without the guard ever waiting for it; it runs as its own user at priority 8, and the **resource manager's** rules apply to its writes as to anyone's |
 | Limits hold, whoever asks | A **resource manager** at `/dev/mha` that any user may open but whose rules decide every write, a control token only openMHA's user and root can read, and the guard's own ceiling that no control path reaches |
-| A safety chime sounds whatever the processing does | **Message passing** again: the car's alert service sends the guard one message, checked by user (`ConnectClientInfo`), and the guard mixes the chime into whatever block it plays, before its ceiling. It played whole with both openMHAs killed and with one hung, and across a guard restart it was late, not lost ([how](docs/architecture.md#hearing-guard)) |
+| A warning chime sounds whatever the processing does | **Message passing** again: the car's alert service sends the guard one message, checked by user (`ConnectClientInfo`), and the guard mixes the chime into whatever block it plays, before its ceiling. It played whole in six failure modes taken from NHTSA recalls, with everything else at least 9.9 dB under it, and across a guard restart it was late, not lost ([the modes](docs/impact.md), [how](docs/architecture.md#hearing-guard)) |
 | Sound soon after power-on, with no one at a keyboard | **Boot customization**: an `mkqnximage` image ([`50-image.sh`](scripts/50-image.sh)) whose IFS startup script starts the chain as soon as `/data` is mounted, in parallel with the network and sshd ([`early-hearing.sh`](target/early-hearing.sh)), and starts the sound path before openMHA. Over three reboots the first sound plays 4.7-5.1 s after the kernel starts, and the first processed block 6.8-7.0 s; before, the first block took 10.3 s ([timeline](docs/results/boot-time-qnx.txt), [how](docs/engineering-log.md#early-audio-sound-5-s-sooner-after-power-on-2026-12-10)) |
 
 In openMHA's usual set-up the processing owns the sound device, so its crash is silence. Here it is two
@@ -212,20 +219,21 @@ hearing profile in the car ([2019](https://news.harman.com/releases/media_kit_re
 openMHA brings 110 research-grade plugins (compression, noise reduction, beamforming, feedback
 control) from the hearing-aid lab to that component.
 
-**Why failure handling is the product, not a feature.** Car audio software has failed silently before.
-A software error kept the seat-belt chime from sounding in 817,143 Teslas
-([2022](https://techcrunch.com/2022/02/03/tesla-recalls-more-than-817000-cars-over-faulty-seat-belt-chimes/)),
-and 57,512 GM trucks lost their door and seat-belt chimes until dealers updated the radio software
-([14V-301](https://repairpal.com/recall/14V301000)). A hearing-loss component sits in the path of the
-car's speech: if it crashes, hangs or is starved, an occupant who depends on it must keep hearing, and
-no setting may push the sound past the configured output ceiling. That is what this project measures:
+**Why failure handling is the product, not a feature.** Car audio software has failed silently before:
+a software error kept the seat-belt chime from sounding in 817,143 Teslas
+([NHTSA 22V-045](https://api.nhtsa.gov/recalls/campaignNumber?campaignNumber=22V045)), the Boombox could
+drown out the pedestrian warning in 578,607 more (22V-063), and a factory reset muted it (24V-153); eleven
+such recalls are in [docs/impact.md](docs/impact.md), each failure tried against this chain. A
+hearing-loss component sits in the path of the car's speech and its warnings: if it crashes, hangs or is
+starved, an occupant who depends on it must keep hearing, the warnings must still sound, and no setting
+may push the sound past the configured output ceiling. That is what this project measures:
 
 | the car's need | here | measured |
 |---|---|---|
 | speech never stops when the processing fails | the guard plays the standby's block, else the limited microphone | 16 kills and hangs of the played openMHA: 3 single 16 ms blocks unprocessed and one 0.11 s gap in all |
 | a third-party component cannot take over the audio | `secpol`: openMHA's type cannot open the sound card or signal the guard, even as root | 138 of 138 checks under the policy |
 | no request pushes gain past the fitting | `/dev/mha` refuses out-of-range writes from any client, the classifier included | `EPERM`, the setting unchanged |
-| a seat-belt or door chime still sounds | the guard plays it itself, mixed in after it has chosen the block and before its ceiling; only the alert service's user may ask | played whole with both openMHAs killed and with one hung; across a guard restart, late, not lost |
+| a warning chime still sounds, and is heard | the guard plays it itself, mixed in after it has chosen the block and before its ceiling, ducking the rest as far as it must; only the alert service's user may ask | played whole with both openMHAs killed, one hung, the sound path stalled, the volume at its lowest and the guard restarted; the rest of the sound at least 9.9 dB under it ([six modes](docs/impact.md#each-failure-in-those-recalls-tried-on-this-chain)) |
 | sound soon after the car starts | the chain starts from the IFS as soon as `/data` is mounted, sound path first | the first sound plays 4.7-5.1 s after the kernel starts, and the first processed block 6.8-7.0 s |
 | it comes back by itself | SLM restarts each part, with the occupant's settings | 1.2-2.8 s to full redundancy |
 
@@ -526,6 +534,9 @@ Windows. Use headphones: laptop speakers next to the laptop microphone can howl.
   its policy was recorded from what the tests do, for this QEMU image; anything else it refuses until
   added.
 - The compression programs are demonstrations, not fittings.
+- The warning chime is a cabin chime on the one output this demo has; a pedestrian warning plays outside
+  the car through its own speaker. The tests show the failure modes from the recalls tried against this
+  design, not that it meets FMVSS 141, FMVSS 208 or UN R138.
 - The web panel has no login: anyone who can reach port 8080 can change the volume and the program,
   within the fitted limits and no further. The QEMU launchers forward it to 127.0.0.1 only.
 

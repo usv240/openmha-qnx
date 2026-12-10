@@ -89,6 +89,7 @@ static float ceiling = 0.2f, fb_gain_db = 0.0f;
 static double deadline_ms = 12.0, watchdog_ms = 500.0;
 static uid_t client_uid = 0, run_uid = (uid_t)-1, alert_uid = (uid_t)-1;
 static struct guard_chime chime; /* -a: a safety alert being played */
+static float chime_note[LAB_PERIOD]; /* the chime's own samples in the block being played */
 #define CHIME_DB -20.0f          /* the chime's peak, under any ceiling the guard accepts above 0.1 */
 static int prio = 53;
 static struct guard_test test;
@@ -213,7 +214,13 @@ struct stats {
     float fb_gain_now_db;     /* the fallback gain now: matched to the wearer's loudness, at most -g */
     long broken;              /* blocks from openMHA not played: NaN, infinity or beyond full scale */
     long alerts, alerts_refused; /* safety alerts accepted, and refused (wrong user or malformed) */
-    long alert_blocks, alert_fallback_blocks; /* blocks with the chime in them; of those, in the fallback */
+    long alert_blocks, alert_fallback_blocks; /* blocks played with the chime in them; of those, in the fallback */
+    long alert_blocks_replayed; /* blocks with the chime that the device did not take: the chime was put back */
+    /* The latest alert, as played: the least clearance of its notes over the rest of a block (dB, blocks
+     * with at least half a block of note), the largest sample played under a note, and blocks measured */
+    float last_alert_clear_db, last_alert_peak;
+    long last_alert_clear_blocks;
+    float last_alert_rest_db; /* the loudest block (RMS, dB re full scale) the latest alert was mixed into */
     double first_block_s, first_processed_s; /* CLOCK_MONOTONIC (on QNX: since the kernel started) at this
                                               * guard's first block played, and first openMHA block played */
 };
@@ -364,7 +371,8 @@ static void write_status(const struct stats *s)
             "openmha_connected %d\nstandby_pid %d\ncovered_by_standby %ld\nswitches %ld\n"
             "compared_blocks %ld\nmatching_blocks %ld\nmismatch_episodes %ld\nmax_diff_db %.1f\n"
             "last_match_ms %.0f\nfallback_gain_max_db %.1f\nbroken_blocks %ld\n"
-            "alerts %ld\nalerts_refused %ld\nalert_blocks %ld\nalert_fallback_blocks %ld\n"
+            "alerts %ld\nalerts_refused %ld\nalert_blocks %ld\nalert_fallback_blocks %ld\nalert_blocks_replayed %ld\n"
+            "last_alert_clear_db %.1f\nlast_alert_peak_db %.1f\nlast_alert_clear_blocks %ld\nlast_alert_rest_db %.1f\n"
             "first_block_s %.3f\nfirst_processed_s %.3f\n",
             s->processing ? "processing" : "fallback", (int)s->client_pid, s->blocks, s->processed, s->fallback,
             s->late, s->clamped, s->kills, s->starved, s->dev_restarts, s->clients, s->silent, s->log_lost,
@@ -376,7 +384,9 @@ static void write_status(const struct stats *s)
             s->backlog_ms / n + s->answer_ms / n + s->queue_ms / n + delay, s->connected, (int)s->standby_pid,
             s->covered, s->switches, s->compared, s->matching, s->mismatch_episodes, s->max_diff_db,
             s->last_match_ms, (double)fb_gain_db, s->broken, s->alerts, s->alerts_refused, s->alert_blocks,
-            s->alert_fallback_blocks, s->first_block_s, s->first_processed_s);
+            s->alert_fallback_blocks, s->alert_blocks_replayed, (double)s->last_alert_clear_db,
+            s->last_alert_peak > 0.0f ? 20.0 * log10((double)s->last_alert_peak) : -99.0, s->last_alert_clear_blocks,
+            (double)s->last_alert_rest_db, s->first_block_s, s->first_processed_s);
     fclose(f);
     rename(tmp, status_path);
 }
@@ -536,6 +546,10 @@ static int handle(int rcvid, const struct _msg_info *info)
             return 0;
         }
         ++st.alerts;
+        st.last_alert_clear_db = 99.0f;
+        st.last_alert_peak = 0.0f;
+        st.last_alert_clear_blocks = 0;
+        st.last_alert_rest_db = -99.0f;
         MsgReply(rcvid, EOK, NULL, 0);
         say("alert from pid %d: chime x%u, while %s", (int)info->pid, rx.m.h.frames,
             st.processing ? "openMHA is played" : "the fallback is played");
@@ -1090,11 +1104,17 @@ int main(int argc, char **argv)
                 ++st.fallback;
             }
             set_mode(got);
-            if (guard_chime_mix(&chime, out_f, LAB_PERIOD, LAB_CHANNELS)) { /* after the source, before the ceiling */
-                ++st.alert_blocks;
-                st.alert_fallback_blocks += !got;
-            }
+            /* The chime as it was before this block: if the block never reaches the device (an underrun:
+             * the device is prepared again and drops what it held), the chime is put back, so that part
+             * of it plays in the next block, late rather than lost. If some frames had gone out before
+             * the error, at most that much of the chime is heard twice. */
+            const struct guard_chime chime_before = chime;
+            const float rest_db = guard_chime_active(&chime) ? guard_rms_db(out_f, N) : -99.0f;
+            const int chimed = guard_chime_mix(&chime, out_f, LAB_PERIOD, LAB_CHANNELS, chime_note); /* after the source, before the ceiling */
             st.clamped += guard_limit_block(out_f, N, ceiling);
+            float clear_db = 99.0f, peak = 0.0f; /* what the chime's notes were heard over, after the ceiling */
+            const long note_frames = chimed ? guard_chime_clearance(&chime, out_f, chime_note, LAB_PERIOD, LAB_CHANNELS,
+                                                                    &clear_db, &peak) : 0;
             if (test.kind == GUARD_TEST_CLICK)
                 measure_click(got, clicked);
             float in_db = guard_rms_db(in_f, N), out_db = guard_rms_db(out_f, N);
@@ -1106,6 +1126,23 @@ int main(int argc, char **argv)
                 ++st.silent; /* the input was not silent, but what is played is */
             guard_to_s16(out_f, s16_out, N);
             err = lab_xfer(out, s16_out, 0);
+            if (err != 0 && (chimed || chime.duck < 1.0f)) {
+                chime = chime_before;
+                ++st.alert_blocks_replayed;
+            }
+            if (err == 0 && chimed) { /* counted once the block is with the device */
+                ++st.alert_blocks;
+                st.alert_fallback_blocks += !got;
+                if (rest_db > st.last_alert_rest_db)
+                    st.last_alert_rest_db = rest_db;
+                if (note_frames >= LAB_PERIOD / 2) {
+                    ++st.last_alert_clear_blocks;
+                    if (clear_db < st.last_alert_clear_db)
+                        st.last_alert_clear_db = clear_db;
+                }
+                if (peak > st.last_alert_peak)
+                    st.last_alert_peak = peak;
+            }
             if (err == 0) {
                 double t1 = now();
                 snd_pcm_sframes_t queued = 0;
