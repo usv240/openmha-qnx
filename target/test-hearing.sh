@@ -395,7 +395,7 @@ st=$(api http://127.0.0.1:8080/api/state)
 echo "$st" | grep -q '"mode":"processing"' && echo "$st" | grep -q '"mha_reachable":true' && echo "$st" | grep -q '"uid":1500' \
     && ok "GET /api/state: the guard's status, openMHA's values through /dev/mha and the chain's processes" \
     || bad "api/state: $(echo "$st" | head -c 300)"
-api http://127.0.0.1:8080/ | grep -q '<title>Hearing aid on QNX</title>' && ok "GET /: the page" || bad "GET / did not return the page"
+api http://127.0.0.1:8080/ | grep -q '<title>Hearing-loss processing on QNX (demo)</title>' && ok "GET /: the page" || bad "GET / did not return the page"
 r=$(curl -s -m 5 -X POST -d db=-19 http://127.0.0.1:8080/api/volume 2>/dev/null)
 r2=$(api -H "Host: evil.example:8080" http://127.0.0.1:8080/api/state)
 case "$r$r2" in *'"ok"'*|*'"guard"'*) bad "a request another site could make was served: $r $r2" ;;

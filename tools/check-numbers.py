@@ -81,7 +81,46 @@ def main() -> int:
             bad += 1
         else:
             print(f"ok   fault table: {first[:50]}")
-    print(f"{'FAILED' if bad else 'all'}: {bad} mismatch(es) in {len(CLAIMS) + 1 + len(rows)} checks")
+    extra = 0
+    # The headline: how often a kill or hang of the played openMHA cost a block or a gap.
+    faults = fault_table.parse(ROOT)[0]
+    runs = faults["kill -9 openMHA A"]["fb"] + faults["SIGSTOP openMHA A (hang)"]["fb"]
+    unprocessed = sum(1 for fb in runs if fb > 0)
+    if any(fb > 16 for fb in runs):
+        print("FAIL headline: a kill or hang of the played openMHA cost more than one block; reword it")
+        bad += 1
+    summary = ROOT / "docs/results/guard-levels-summary.txt"
+    gaps = [int(g) for g in re.findall(r"(?:kill -9 openMHA A|SIGSTOP openMHA A \(hang\)): .*nothing played for (\d+) ms",
+                                       summary.read_text(encoding="utf-8") if summary.exists() else "")]
+    words = {1: "once", 2: "twice"}
+    expect = [f"In {len(runs)} such faults, {unprocessed} times one 16 ms block was played"]
+    if gaps:
+        expect.append(f"{words.get(len(gaps), f'{len(gaps)} times')} nothing played for {max(gaps) / 1000:.2f} s")
+    flat = " ".join(readme.split())
+    for e in expect:
+        extra += 1
+        if e not in flat:
+            print(f"FAIL headline: README should say {e!r} (from the fault results)")
+            bad += 1
+        else:
+            print(f"ok   headline: {e[:60]}")
+    # docs/listen/README.md describes the recording in heard.txt beside it.
+    heard = (ROOT / "docs/listen/heard.txt").read_text(encoding="utf-8")
+    page = " ".join((ROOT / "docs/listen/README.md").read_text(encoding="utf-8").split())
+    ms = lambda key: int(re.search(rf"^{re.escape(key)}.*?: (\d+) ms", heard, re.M)[1])
+    expect = [f"{t} s |" for t in re.findall(r"^fault at ([\d.]+) s", heard, re.M)]
+    expect += [f"{ms('openMHA (active)') / 1000:.1f} s from openMHA",
+               f"{ms('guard') / 1000:.1f} s from the guard's fallback",
+               f"{ms('nothing played') / 1000:.2f} s of nothing",
+               f"{ms('nothing played') / 1000:.2f} s of silence"]
+    missing = [e for e in expect if e not in page]
+    extra += len(expect)
+    bad += len(missing)
+    for e in missing:
+        print(f"FAIL listen page: docs/listen/README.md should say {e!r} (from heard.txt)")
+    if not missing:
+        print(f"ok   listen page: {len(expect)} figures match heard.txt")
+    print(f"{'FAILED' if bad else 'all'}: {bad} mismatch(es) in {len(CLAIMS) + 1 + len(rows) + extra} checks")
     return 1 if bad else 0
 
 

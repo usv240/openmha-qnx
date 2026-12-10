@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hearing aid on QNX</title>
-<meta name="description" content="Control panel served by the QNX target: the wearer's volume and program, and the lab's view of what the guard played.">
+<title>Hearing-loss processing on QNX (demo)</title>
+<meta name="description" content="Control panel served by the QNX target: the listener's volume and program, and the lab's view of what the guard played.">
 <style>
 /* One file, no network: the page is served by hearing-panel on the QNX target and must work with no internet.
    Style: achromatic ledger. Chrome in ink and greys; the one hue (--hue) marks openMHA's output, the main data;
@@ -243,9 +243,9 @@ footer { max-width: 1240px; margin: 0 auto; padding: 0 var(--pad) 40px; font-siz
 <body>
 <header class="bar">
   <div class="bar-in">
-    <div class="mark">openmha-qnx<span>hearing aid on QNX 8.0</span></div>
+    <div class="mark">openmha-qnx<span>hearing-loss processing on QNX 8.0 (demo)</span></div>
     <nav class="tabs" role="tablist" aria-label="Panel">
-      <button class="tab" role="tab" id="tab-wearer" aria-controls="wearer" aria-selected="true">Wearer</button>
+      <button class="tab" role="tab" id="tab-wearer" aria-controls="wearer" aria-selected="true">Listener</button>
       <button class="tab" role="tab" id="tab-lab" aria-controls="lab" aria-selected="false" tabindex="-1">Lab</button>
     </nav>
     <div class="fresh" id="fresh" aria-live="polite"><span class="dot"></span><span class="label" id="freshText">Connecting</span></div>
@@ -258,13 +258,13 @@ footer { max-width: 1240px; margin: 0 auto; padding: 0 var(--pad) 40px; font-siz
     <div class="card status" id="status" data-tone="wait" aria-live="polite">
       <div>
       <div class="state"><span class="dot"></span><span id="stateWord">Connecting</span></div>
-      <h1 id="say" data-title>Reading the hearing aid</h1>
+      <h1 id="say" data-title>Reading the processing chain</h1>
       <p id="sayMore">The panel asks the QNX target four times a second.</p>
       </div>
       <div class="hear" aria-label="Sound level now">
         <div>Around you<b id="hearIn">-</b></div>
         <div class="to">To your ears<b id="hearOut">-</b></div>
-        <p>Nominal dB SPL, not measured at the ear</p>
+        <p>Uncalibrated dB (full scale read as 100 dB), not measured at the ear</p>
       </div>
     </div>
 
@@ -281,7 +281,7 @@ footer { max-width: 1240px; margin: 0 auto; padding: 0 var(--pad) 40px; font-siz
         <div class="range-ends"><span>-40 dB</span><span>0 dB</span></div>
       </div>
       <p class="answer" id="volAnswer" aria-live="polite"></p>
-      <p class="note">Your fitter set the range: -40 to 0 dB. The hearing aid itself refuses anything outside it, whoever asks.</p>
+      <p class="note">The range set for you: -40 to 0 dB. The chain itself refuses anything outside it, whoever asks.</p>
     </section>
 
     <section class="card prog" aria-labelledby="h-prog">
@@ -300,7 +300,7 @@ footer { max-width: 1240px; margin: 0 auto; padding: 0 var(--pad) 40px; font-siz
 
     <section class="card history" aria-labelledby="h-hist">
       <div class="card-head"><h2 id="h-hist">Your changes</h2><span class="meta">This visit</span></div>
-      <ul class="hist" id="hist"><li class="empty">No changes yet. Each one appears here with the hearing aid's answer, including refusals.</li></ul>
+      <ul class="hist" id="hist"><li class="empty">No changes yet. Each one appears here with the chain's answer, including refusals.</li></ul>
     </section>
   </section>
 
@@ -308,7 +308,7 @@ footer { max-width: 1240px; margin: 0 auto; padding: 0 var(--pad) 40px; font-siz
   <section id="lab" role="tabpanel" aria-labelledby="tab-lab" class="lab" hidden>
     <div class="lab-title">
       <div>
-        <h1 data-title>What the wearer heard</h1>
+        <h1 data-title>What the listener heard</h1>
         <p id="finding">Reading the guard's counters.</p>
       </div>
     </div>
@@ -338,7 +338,7 @@ footer { max-width: 1240px; margin: 0 auto; padding: 0 var(--pad) 40px; font-siz
         <div>Output<b id="lvOut">-</b></div>
         <div>Output ceiling<b id="ceil">-</b></div>
       </div>
-      <p class="note">Nominal dB SPL: the input is calibrated to 100 dB at full scale. Below 20 dB reads as silence.</p>
+      <p class="note">Uncalibrated dB: the digital level, with full scale read as 100 dB. Below 20 dB reads as silence.</p>
     </section>
 
     <section class="card counts" aria-labelledby="h-c">
@@ -527,7 +527,7 @@ function renderWearer(s) {
   const setting = [progName, vol != null ? "volume " + sign(vol) + " dB" : null].filter(Boolean).join(", ");
 
   if (failing) {
-    setStatus("down", "Panel offline", "The panel cannot reach the hearing aid",
+    setStatus("down", "Panel offline", "The panel cannot reach the processing chain",
       "Sound is not affected: the panel is outside the audio path. It tries again four times a second.");
   } else if (!guardFresh(s)) {
     setStatus("down", "Restarting", "Sound is restarting",
@@ -688,7 +688,7 @@ function answer(el, res, okText) {
   else el.innerHTML = "<b>Refused.</b> " + esc(explain(res));
 }
 function explain(res) {
-  if (/not permitted/i.test(res.error || "")) return "The hearing aid's rules do not allow this" + (res.reply ? ": " + res.reply : ".");
+  if (/not permitted/i.test(res.error || "")) return "The chain's rules do not allow this" + (res.reply ? ": " + res.reply : ".");
   return (res.error || "No answer") + (res.reply ? ": " + res.reply : "");
 }
 function logChange(what, res) {
