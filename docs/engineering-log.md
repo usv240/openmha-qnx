@@ -620,3 +620,24 @@ chime exactly removed them. An attempt to force the underrun with two hogs above
 always force one: once io-snd took a 0.31 s stall without rejecting anything (the chime paused and went
 on), once it rejected one block and the guard replayed it. Both runs are in
 [`recall-modes-qnx.txt`](results/recall-modes-qnx.txt).
+
+## The system log, process accounting and a hearing-test starting point (2026-12-10)
+
+The guard and `/dev/mha` now write to the QNX system log (`slog2`), each line at a severity: the guard's
+refusals, fallbacks and device restarts, and every change `/dev/mha` applies or refuses with the pid and
+user that asked. The secure policy had to allow both types to connect to the logger (`slogger_t`), and
+`test-hearing.sh` now checks that the
+guard connects to io-snd and the logger and to nothing else. Two small mistakes came out of reading the
+log: a refusal printed "refused: refused:", and the guard's log writer read a line's text after giving its
+slot back, so a fast writer could have overwritten it; it now copies the text first.
+
+The guard also reports CPU use per process from `DCMD_PROC_INFO`. On QEMU each openMHA took about a
+quarter of one CPU, so the standby doubles the cost of the processing; that is the price of a fallback
+that is already running.
+
+The Listener tab takes an audiogram and turns it into a starting table with the half-gain rule
+(`panel/fit.h`, with host tests in CI). `host/observe.sh` checks the log, the accounting and the starting
+table on a running target, on both images. It writes through the panel's own API, because under the
+secure policy a root shell running as the panel's user is refused `/dev/mha`, as it should be. Those
+checks call the API and never load the page, so they missed an extra `)` that stopped the page's whole
+script; a browser found it, and CI now parses the page's script.

@@ -170,6 +170,24 @@ def main() -> int:
             bad += 1
     if all(e in text for _, text, e in expect):
         print(f"ok   impact: {len(expect)} figures match nhtsa-recalls.txt, recall-modes-qnx.txt and the before-guard run")
+    # what the chain tells about itself: host/observe.sh on the normal and the secure image
+    obs = {k: (ROOT / f"docs/results/observe-{k}qnx.txt").read_text(encoding="utf-8") for k in ("", "secure-")}
+    mean = lambda key: [float(re.search(rf"^{key} mean ([\d.]+)", t, re.M)[1]) for t in obs.values()]
+    mha = mean("cpu_openmha_pct") + mean("cpu_standby_pct")
+    guard = mean("cpu_guard_pct")
+    passed = [re.search(r"^summary: (\d+) passed, (\d+) failed", t, re.M) for t in obs.values()]
+    want = [f"each openMHA {min(mha):.1f}-{max(mha):.1f}% of one CPU",
+            f"the guard {min(guard):.1f}-{max(guard):.1f}%",
+            f"{passed[0][1]} checks, {passed[0][1]} passed on the normal image and {passed[1][1]} on the secure one"]
+    if any(int(m[2]) for m in passed):
+        want.append("observe.sh failed a check")
+    gone = [w for w in want if w not in flat]
+    extra += len(want)
+    bad += len(gone)
+    for w in gone:
+        print(f"FAIL observe: README.md should say {w!r} (from docs/results/observe-*qnx.txt)")
+    if not gone:
+        print(f"ok   observe: {len(want)} figures match observe-qnx.txt and observe-secure-qnx.txt")
     print(f"{'FAILED' if bad else 'all'}: {bad} mismatch(es) in {len(CLAIMS) + 1 + len(rows) + extra} checks")
     return 1 if bad else 0
 

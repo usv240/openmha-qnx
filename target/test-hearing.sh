@@ -234,9 +234,10 @@ else
 # them), and root's shell may not become that type (secpolcompile refuses it), so read them from the policy.
 c=$(secpol -t hearing_guard_t -f capability 2>/dev/null)
 one() { l=$(echo "$c" | grep "^ *$1 "); [ "$(echo "$l" | grep -c .)" = 1 ] && echo "$l" | grep -q "$2\$"; }
+conns=$(echo "$c" | sed -n 's/^ *CHANNEL_CONNECT .*(\(.*\))$/\1/p' | sort | tr '\n' ' ')
 one SIGNAL 'subrange 9-9' && one SETUID 'subrange 1501-1501' && one XPROCESS_QUERY 'subrange 1500-1500' \
-    && one CHANNEL_CONNECT '(io_snd_t)' \
-    && ok "the guard's type in the loaded policy: SIGKILL only, setuid to 1501 only, thread state of uid 1500 only, connects to io-snd only" \
+    && [ "$conns" = "io_snd_t slogger_t " ] \
+    && ok "the guard's type in the loaded policy: SIGKILL only, setuid to 1501 only, thread state of uid 1500 only, connects to io-snd and the system logger only" \
     || bad "hearing_guard_t in the policy: $(echo "$c" | grep -E '^ *(SIGNAL|SETUID|XPROCESS_QUERY|CHANNEL_CONNECT) ' | tr '\n' ';')"
 fi
 gpid=$(pids hearing-guard)

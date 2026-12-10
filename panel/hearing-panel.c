@@ -16,6 +16,8 @@
  *   POST /api/program      body "name=noisy"       -> the program's gain table
  *   POST /api/auto         body "on=1" or "on=0"   -> the scene classifier on or off
  *   POST /api/unsafe       a 40 dB gain table, as a corrupted client would send: /dev/mha refuses it
+ *   POST /api/fit          body "t=20,25,45,60,25,30,50,65" (a hearing test: dB HL at 500, 1000, 2000 and
+ *                          4000 Hz, left then right) -> a starting gain table (fit.h), held to the limits
  *
  * Another web site open in the same browser must not be able to use the panel: every POST needs the
  * header "X-Hearing-Panel: 1" (a cross-site page cannot send it without a CORS preflight, which this
@@ -42,12 +44,16 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "fit.h"
+
 #define VOLUME "mha.mhachain.volume.gains"
 #define GTDATA "mha.mhachain.overlapadd.mhachain.dc.gtdata"
 #define GUARD_STATUS "/tmp/hearing-guard.status"
 #define GUARD_LOG "/tmp/hearing-guard.log"
 #define SCENE_STATUS "/tmp/hearing-scene.status"
 #define SCENE_OFF "/tmp/hearing-scene.off"
+#define FIT_LO (-10) /* the gain range /dev/mha allows in the gain table (target/mha-rules.args) */
+#define FIT_HI 30
 
 /* The same programs as target/hearing (dB gain at 0, 40 and 80 dB input; low band, high band; L then R). */
 static const struct {
@@ -447,6 +453,21 @@ static void handle(int fd)
             close(open(SCENE_OFF, O_WRONLY | O_CREAT, 0644));
         put(&b, "{\"ok\":%s,\"auto\":%s}", (access(SCENE_OFF, F_OK) == 0) != on ? "true" : "false",
             on ? "true" : "false");
+    } else if (!strcmp(method, "POST") && body && !strcmp(path, "/api/fit") && !form(body, "t", arg, sizeof arg)) {
+        int thr[2][FIT_FREQS], g[4][3];
+        char table[128];
+        if (fit_parse(arg, thr) != 0) {
+            respond(fd, 400, "text/plain", "hearing test\n", 13);
+            return;
+        }
+        const int capped = fit_table(thr, FIT_LO, FIT_HI, g);
+        fit_format(g, table, sizeof table);
+        snprintf(line, sizeof line, "%s=%s\n", GTDATA, table);
+        put(&b, "{\"capped\":%d,\"table\":", capped);
+        putstr(&b, table);
+        put(&b, ",\"result\":");
+        change(&b, line);
+        put(&b, "}");
     } else if (!strcmp(method, "POST") && !strcmp(path, "/api/unsafe")) {
         snprintf(line, sizeof line, "%s=[[40 30 20];[40 30 20];[40 30 20];[40 30 20]]\n", GTDATA);
         change(&b, line);

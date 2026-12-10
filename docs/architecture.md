@@ -280,10 +280,17 @@ or fonts from the network, and a JSON API. The page polls `GET /api/state` four 
   sound restarting), the level around the listener and at the ear, volume, the four programs, the
   automatic program switch with what the classifier hears, and each change with `/dev/mha`'s answer,
   refusals included.
+- **Start from your hearing test** (Listener tab): eight audiogram thresholds go to `POST /api/fit`; the
+  panel computes a starting table with the half-gain rule ([`fit.h`](../panel/fit.h): soft 0.65, speech
+  0.5 and loud 0.2 of each band's mean loss, every gain held to [-10, 30] dB) and writes it to
+  `/dev/mha`, whose rules check it again. Malformed tests get HTTP 400 and nothing is sent. The rule is
+  tested on the host and in CI ([`panel/tests`](../panel/tests)), the endpoint on the target by
+  [`host/observe.sh`](../host/observe.sh).
 - **Lab tab**: which process made each block over the last 60 s (openMHA A, openMHA B or the fallback,
   from the guard's counters every half second), input and output level, the guard's counters, the gain
-  table in use, the chain's processes and their users, the guard's log, and a button that sends a 40 dB
-  gain table and shows the refusal word for word, then reads the table back.
+  table in use, the chain's processes with their users and the CPU the guard reads for itself and each
+  openMHA, the guard's log, and a button that sends a 40 dB gain table and shows the refusal word for
+  word, then reads the table back.
 
 It has no authority of its own. Every change is one line written to `/dev/mha` on one open (the reply
 belongs to that open), so the manager's rules apply exactly as for the `hearing` command or the
@@ -294,6 +301,21 @@ component has its own user) and reads which openMHA is played from the guard's s
 `/dev/mha`'s manager. One connection at a time with 2 s socket timeouts, so a slow or hostile browser
 holds only the panel. `test-hearing.sh` checks its user and priority, the API, a refused 40 dB table, an
 applied and a refused volume, the token, the direct port, and that killing it costs the sound nothing.
+
+## What the chain reports, and where
+
+| what | written by | read with |
+|---|---|---|
+| events, each at a slog2 severity: refusals, fallbacks, kills and mismatches are warnings, sound-device failures errors | the guard's writer thread (never the audio thread), buffer set `hearing-guard` | `slog2info -b hearing_guard`; also `/tmp/hearing-guard.log` |
+| every change and refusal at `/dev/mha`, with the writer's pid and user (`ConnectClientInfo`); read-only queries are not logged | `mha-resmgr`, buffer set `mha-resmgr` | `slog2info -b mha_resmgr` |
+| counters, timing, delay, chime figures, and CPU: the guard's own (`CLOCK_PROCESS_CPUTIME_ID`) and each openMHA's (`DCMD_PROC_INFO` user + system time), % of one CPU over the last 500 ms | the guard, every 500 ms (audio thread: two `devctl()` calls per half second) | `/tmp/hearing-guard.status`, the panel, `hearing` |
+| every block's timing from the kernel's own events | `tracelogger` | `host/trace-blocks.sh` |
+
+The guard and `/dev/mha` carry on if `slogger2` is not running (their buffers are then simply not
+registered). On the secure image their types gain `channel_connect:slogger_t` and nothing else; the
+policy check in `test-hearing.sh` pins the guard's connections to io-snd and the logger.
+`host/observe.sh` checks the CPU figures, the logs and the hearing-test endpoint on the running target
+([normal](results/observe-qnx.txt), [secure](results/observe-secure-qnx.txt)).
 
 ## Control path and rules
 

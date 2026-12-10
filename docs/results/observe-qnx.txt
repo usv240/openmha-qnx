@@ -1,0 +1,40 @@
+# host/observe.sh - 2026-12-10T22:34Z - QNX qnxmha 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+# normal image
+
+## 1. CPU use, read from the kernel by the guard (% of one CPU, 40 samples over 20 s)
+cpu_guard_pct mean 8.9, range 7.5-15.1 over 40 samples
+cpu_openmha_pct mean 24.7, range 20.0-42.7 over 40 samples
+cpu_standby_pct mean 23.2, range 18.3-38.2 over 40 samples
+PASS the guard reports the CPU use of itself, the played openMHA and the standby
+block_ms 16.0
+answer_ms 6.2
+openmha_connected 2
+CPUs: 2
+
+## 2. The system log (slog2)
+### slog2info -b hearing_guard (last 4)
+Dec 10 22:34:08.703           hearing_guard.856096               events      0  openMHA connected (pid 741399, thread 2) as the standby
+Dec 10 22:34:08.729           hearing_guard.856096               events      0  openMHA output again after 1088 ms of fallback (68 blocks); no block was silent
+Dec 10 22:34:08.783           hearing_guard.856096               events      0  openMHA pid 741397 matches pid 741399 sample for sample, 64 ms after it connected
+Dec 10 22:35:02.553           hearing_guard.856096               events      0  alert from pid 3874844: chime x1, while openMHA is played
+### slog2info -b mha_resmgr (last 3)
+Dec 10 22:34:12.727              mha_resmgr.741401                audit      0  pid 745498 (uid 1503) changed: mha.mhachain.overlapadd.mhachain.dc.gtdata=[[20 14 4];[30 20 8];[20 14 4];[30 20 8]]
+Dec 10 22:35:02.694              mha_resmgr.741401                audit      0  pid 745501 (uid 1504) refused: mha.mhachain.overlapadd.mhachain.dc.gtdata = 40 is outside the allowed range [-10, 30] (line: mha.mhachain.overlapadd.mhachain.dc.gtdata=[[40 30 20];[40 30 20];[40 30 20];[40 30 20]])
+Dec 10 22:35:02.792              mha_resmgr.741401                audit      0  pid 745501 (uid 1504) changed: mha.mhachain.volume.gains=[-11 -11]
+PASS the guard's alert is in the system log
+PASS /dev/mha's refusal is in the system log, with the writer's process and user
+PASS /dev/mha's accepted change is in the system log, with the writer's process and user
+
+## 3. The panel's hearing-test endpoint (/api/fit)
+0,0,0,0,0,0,0,0 -> {"capped":0,"table":"[[0 0 0];[0 0 0];[0 0 0];[0 0 0]]","result":{"ok":true,"error":"","sent":"mha.mhachain.overlapadd.mhachain.dc.gtdata=[[0 0 0];[0 0 0];[0 0 0];[0 0 0]]","reply":"(MHA:success)"}}
+PASS audiogram 0,0,0,0,0,0,0,0: table [[0 0 0];[0 0 0];[0 0 0];[0 0 0]] (0 held to 30 dB), and openMHA plays it (read back: [[0 0 0];[0 0 0];[0 0 0];[0 0 0]])
+20,25,45,60,25,30,50,65 -> {"capped":2,"table":"[[15 11 5];[30 26 11];[18 14 6];[30 29 12]]","result":{"ok":true,"error":"","sent":"mha.mhachain.overlapadd.mhachain.dc.gtdata=[[15 11 5];[30 26 11];[18 14 6];[30 29 12]]","reply":"(MHA:success)"}}
+PASS audiogram 20,25,45,60,25,30,50,65: table [[15 11 5];[30 26 11];[18 14 6];[30 29 12]] (2 held to 30 dB), and openMHA plays it (read back: [[15 11 5];[30 26 11];[18 14 6];[30 29 12]])
+80,85,90,95,80,85,90,95 -> {"capped":8,"table":"[[30 30 17];[30 30 19];[30 30 17];[30 30 19]]","result":{"ok":true,"error":"","sent":"mha.mhachain.overlapadd.mhachain.dc.gtdata=[[30 30 17];[30 30 19];[30 30 17];[30 30 19]]","reply":"(MHA:success)"}}
+PASS audiogram 80,85,90,95,80,85,90,95: table [[30 30 17];[30 30 19];[30 30 17];[30 30 19]] (8 held to 30 dB), and openMHA plays it (read back: [[30 30 17];[30 30 19];[30 30 17];[30 30 19]])
+PASS malformed hearing test '40,40,40' refused by the panel (HTTP 400), nothing sent
+PASS malformed hearing test '0,0,0,0,0,0,0,121' refused by the panel (HTTP 400), nothing sent
+PASS malformed hearing test '0,0,0,0,0,0,0,x' refused by the panel (HTTP 400), nothing sent
+PASS without the panel's header (a cross-site request) it is refused (HTTP 400)
+
+summary: 11 passed, 0 failed
