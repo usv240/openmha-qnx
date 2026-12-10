@@ -7,27 +7,30 @@ restarts, and then perhaps at the wrong volume, or louder than they can stand.
 This repository ports [openMHA](https://github.com/HoerTech-gGmbH/openMHA), the open-source
 hearing-aid signal-processing platform used in hearing research, to **QNX 8.0**, and builds around it the
 processing chain such a component needs, from QNX parts: the form a hearing-loss processing supplier
-would take on [QNX Sound](#where-this-fits-hearing-loss-processing-in-the-car-on-qnx-sound). The same
+could take on [QNX Sound](#where-this-fits-hearing-loss-processing-in-the-car-on-qnx-sound) (it does not
+use QNX Sound itself). The same
 chain serves hearing research as a lab that a crash does not interrupt.
 
 - **Kill the processing in mid-sentence or hang it, and the processed sound carries on**: a second
   openMHA, a hot standby, has processed the same block, and a small guard process that owns the speaker
-  plays its output in that same 16 ms block. In 16 such faults, not one block was played unprocessed.
-- **Kill both, or starve them of CPU, and the wearer still hears**: the guard plays the microphone
-  through, limited, until the processing is back, at the wearer's own settings.
-- **The car's seat-belt chime sounds whatever the processing does**: the guard mixes it in itself,
+  plays its output in that same 16 ms block. In 16 such faults, 3 times one 16 ms block was played
+  unprocessed, and once nothing played for 0.11 s while QEMU started the replacement.
+- **Kill both, or starve them of CPU, and the listener still hears**: the guard plays the microphone
+  through, limited, until the processing is back, at the listener's own settings.
+- **An alert chime sent through the chain sounds whatever the processing does**: the guard mixes it in itself,
   after it has chosen the block and before its output limit, so it plays whole with both openMHAs
-  killed or one hung.
+  killed or one hung. This is not the car's warning path, which stays its own; it keeps an alert that
+  is routed through the hearing-loss component from being lost when the processing fails.
 - **Sound soon after power-on**: the chain starts from the boot image as soon as `/data` is mounted,
   sound path first; the first sound plays 4.7-5.1 s after the kernel starts, processed sound 6.8-7.0 s.
 - **A small neural network picks the hearing program from what it hears, and can only ask**: its
-  proposals go through the same OS-enforced limits as the wearer's own controls, and a dangerous one is
+  proposals go through the same OS-enforced limits as the listener's own controls, and a dangerous one is
   refused.
 
 [**Listen to it**](docs/listen): 32 s of speech through the chain on QNX while openMHA, both openMHAs and
 the guard are killed. 30.1 s of it is openMHA's processed output, 1.3 s the guard's limited
-fallback at the wearer's loudness (both killed), and 0.33 s nothing (the guard killed); the standby took
-over from the killed and the hung openMHA without a single block of fallback.
+fallback at the listener's loudness (both killed), and 0.33 s nothing (the guard killed); the standby took
+over from the killed and the hung openMHA.
 [**Watch the classifier**](docs/scene): a minute through five places on the live chain.
 
 [![what the guard played, with the four faults marked](docs/listen/heard.png)](docs/listen)
@@ -38,10 +41,10 @@ microphone ─► io-snd ─► hearing-guard ───────────�
    QNX message passing    ▼ │    ▼ │   else the standby's, else the microphone itself; always limited
                      openMHA A  openMHA B   (2-band compression, volume, output ceiling; B is a hot standby)
                           ▲        ▲
-            /dev/mha ─────┴────────┘   QNX resource manager: the wearer's controls and the limits on them,
+            /dev/mha ─────┴────────┘   QNX resource manager: the listener's controls and the limits on them,
                ▲                       applied to both
                ├── hearing-scene: hears the guard's input (read-only shared memory), asks for a program
-               └── hearing-panel: the wearer's and the lab's web page (port 8080), one more client
+               └── hearing-panel: the listener's and the lab's web page (port 8080), one more client
 
    QNX System Launch and Monitor starts them and restarts any that dies.
    Priorities: sound service 55-60 > guard 53 > openMHA 50 > everything else (the panel 10) > hearing-scene 8.
@@ -50,7 +53,9 @@ microphone ─► io-snd ─► hearing-guard ───────────�
 [![ci](https://github.com/usv240/openmha-qnx/actions/workflows/ci.yml/badge.svg)](https://github.com/usv240/openmha-qnx/actions/workflows/ci.yml)
 Category: **Open-Source Contribution & Ports**, plus a [codelab](https://usv240.github.io/openmha-qnx/qnx-audio-qemu/) ([source](codelab/qnx-audio-qemu.md)). Runs in
 QEMU on QNX 8.0, on x86_64 and on 64-bit ARM ([below](#build)). Built from a fresh clone with one command, and every number below was
-measured on the image that build produced, except where marked as an earlier run. 10 openMHA patches, 3
+measured on the image that build produced (before openMHA patch 0010 and driver patch 0003, which change
+only an ARM test tolerance and the ARM device search), except where marked as an earlier run; the kernel traces
+are from the evening before. 10 openMHA patches, 3
 driver patches, all 233 unit tests of the 14 openMHA test runners that build for QNX passing, 132 on-target checks, and 138 on the
 image with a QNX security policy enforced.
 
@@ -63,27 +68,29 @@ and [#77](https://github.com/HoerTech-gGmbH/openMHA/pull/77),
 > A software port and a demonstration. Not a medical device, not fitted or validated for anyone's
 > hearing.
 
-## What the wearer hears when something breaks
+## What the listener hears when something breaks
 
 On QNX 8.0 in QEMU ([`recovery-time.sh`](target/recovery-time.sh), [`load-test.sh`](target/load-test.sh),
 [`chaos.sh`](target/chaos.sh); raw output in [`docs/results`](docs/results); 8 rounds of each fault, 5 with
 the microphone and 3 with a test tone, and 3 of each load). "Missing audio" compares the bytes the sound
 driver played (its own counter, so independent of the parts under test) with the wall clock. With no
-fault it reads -0.03 to +0.02 s over 6 s in this run (-0.16 to +0.15 s in an earlier one), so anything
-within about 0.15 s is noise. The finer check is the guard's own record of every block it played (the
-tone rounds): after 11 of its 12 faults of openMHA it shows no gap at all. After one kill it shows the
-guard waiting 113 ms for its next input block from io-snd, while SLM loaded the new openMHA on both
-emulated CPUs; no block was skipped and none was silent. Two openMHAs run side by side (a hot standby, below), so
-"openMHA" in the table is the one being played and "the standby" is the other.
+fault it reads -0.03 to +0.02 s over 6 s. While an openMHA restarts it wanders more: killing the standby,
+which does not interrupt what is played, reads -0.07 to +0.08 s, so the counter cannot show gaps much
+shorter than 0.1 s. The finer check is the guard's own record of every block it played (the tone rounds,
+3 of the 8 of each fault): after 11 of its 12 faults of openMHA it shows no gap. After one kill it shows
+nothing played for 113 ms: the guard waited that long for its next input block from io-snd while SLM
+loaded the new openMHA on both emulated CPUs. That is the +0.11 s in the first row. The hang row's
++0.12 s is a microphone round, which has no per-block record. Two openMHAs run side by side (a hot
+standby, below), so "openMHA" in the table is the one being played and "the standby" is the other.
 
 | fault | missing audio | unprocessed sound (the guard's fallback) | then |
 |---|---|---|---|
-| `kill -9` of the openMHA being played, mid-sentence | **none** (-0.02 to +0.11 s) | **0-16 ms**: the standby's block for the same 16 ms is played instead (one fallback block in 1 of 8 runs) | SLM restarts it; both serving again after 1.2-1.7 s |
-| that openMHA hangs (`SIGSTOP`) | **none** (-0.01 to +0.12 s) | **0-16 ms** (one block in 2 of 8 runs) | the guard's watchdog sees it stopped and kills it; SLM starts a new one |
-| `kill -9` of the standby | **none** (-0.07 to +0.08 s) | 0 ms (while it is down, a late block of the played openMHA would have no cover) | restarted; both serving again after 1.5-1.8 s |
-| `kill -9` of both openMHAs at once | **none** (-0.01 to +0.03 s) | 1.5-2.0 s | the first one back is played; both serving again after 1.7-2.8 s |
-| a runaway task above openMHA's priority, 10 s | **none** (+0.03 to +0.06 s) | 10.0 s (neither openMHA can run) | the watchdog sees openMHA starved, not hung, and leaves it; its output is back when the load ends |
-| the same runaway task, given a CPU budget (`SCHED_SPORADIC`: 4 ms in every 16 ms at priority 51, then priority 8) | **none** (+0.03 to +0.07 s) | 0-48 ms in 10 s (0, 2 and 3 blocks of 16 ms) | its budget runs out every period, it drops below openMHA, and openMHA keeps up; nothing else needed |
+| `kill -9` of the openMHA being played, mid-sentence | none in 7 of 8; one gap of 0.11 s (-0.02 to +0.11 s) | **0-16 ms**: the standby's block for the same 16 ms is played instead (one fallback block in 1 of 8 runs) | SLM restarts it; both serving again after 1.2-1.7 s |
+| that openMHA hangs (`SIGSTOP`) | -0.01 to +0.12 s; the 3 rounds with a per-block record show no gap | **0-16 ms** (one block in 2 of 8 runs) | the guard's watchdog sees it stopped and kills it; SLM starts a new one |
+| `kill -9` of the standby | none: the played openMHA is not interrupted (-0.07 to +0.08 s, the counter's noise during a restart) | 0 ms (while it is down, a late block of the played openMHA would have no cover) | restarted; both serving again after 1.5-1.8 s |
+| `kill -9` of both openMHAs at once | none (-0.01 to +0.03 s) | 1.5-2.0 s | the first one back is played; both serving again after 1.7-2.8 s |
+| a runaway task above openMHA's priority, 10 s | none beyond the counter's noise (+0.03 to +0.06 s) | 10.0 s (neither openMHA can run) | the watchdog sees openMHA starved, not hung, and leaves it; its output is back when the load ends |
+| the same runaway task, given a CPU budget (`SCHED_SPORADIC`: 4 ms in every 16 ms at priority 51, then priority 8) | none beyond the counter's noise (+0.03 to +0.07 s) | 0-48 ms in 10 s (0, 2 and 3 blocks of 16 ms) | its budget runs out every period, it drops below openMHA, and openMHA keeps up; nothing else needed |
 | `kill -9` of the guard | 0.15-0.27 s with nothing watching ([10 runs](docs/results/guard-gap-qnx.txt)); 0.30-0.49 s while a test polls every 100 ms beside it | 32 ms | SLM restarts it; the same openMHAs reconnect |
 | io-snd (the QNX sound service) aborts | 1.6-2.3 s | 32 ms | io-snd and the guard restart; the same openMHAs reconnect |
 | `kill -9` of `/dev/mha` | none | none | restarted; settings unchanged, still mirrored to both |
@@ -104,7 +111,7 @@ four guard kills: no fault of anything else left a gap ([output](docs/results/ch
 Restart times (the "both serving again" and "kill both" columns) depend on how fast QEMU's emulated CPU
 starts a process, which varies with what else the Windows host is doing; in an earlier run on the same
 host a single openMHA came back in 0.9-1.7 s. With the standby, a single restart no longer reaches the
-wearer at all, whatever it takes.
+listener at all, whatever it takes.
 
 **How this got here.** The first version gave openMHA the sound device, so an openMHA crash meant
 silence: 2.2-4.2 s at first, and 2.1-2.5 s after profiling removed SLM's growing back-off, a fixed 3 s
@@ -121,7 +128,7 @@ about 1,100 lines of C, now does:
 
 openMHA reaches it through a new IO library, `MHAIOqnxmsg` ([patch 0008](docs/porting.md)), which
 reconnects by itself when the guard or io-snd restarts. openMHA no longer restarts with them, so the
-wearer's settings never leave it.
+listener's settings never leave it.
 
 ## Why QNX
 
@@ -136,21 +143,21 @@ wearer's settings never leave it.
 | A learned component that cannot do harm | **Shared memory** (`shm_open`, read-only to others) gives the classifier the guard's input without the guard ever waiting for it; it runs as its own user at priority 8, and the **resource manager's** rules apply to its writes as to anyone's |
 | Limits hold, whoever asks | A **resource manager** at `/dev/mha` that any user may open but whose rules decide every write, a control token only openMHA's user and root can read, and the guard's own ceiling that no control path reaches |
 | A safety chime sounds whatever the processing does | **Message passing** again: the car's alert service sends the guard one message, checked by user (`ConnectClientInfo`), and the guard mixes the chime into whatever block it plays, before its ceiling. It played whole with both openMHAs killed and with one hung, and across a guard restart it was late, not lost ([how](docs/architecture.md#hearing-guard)) |
-| Sound soon after power-on, with no one at a keyboard | **Boot customization**: an `mkqnximage` image ([`50-image.sh`](scripts/50-image.sh)) whose IFS startup script starts the chain as soon as `/data` is mounted, in parallel with the network and sshd ([`early-hearing.sh`](target/early-hearing.sh)), and starts the sound path before openMHA. Over three reboots the first sound plays 4.7-5.1 s after the kernel starts, and the first processed block 6.8-7.0 s; before, both took 10.3 s ([timeline](docs/results/boot-time-qnx.txt), [how](docs/engineering-log.md#early-audio-sound-5-s-sooner-after-power-on-2026-12-10)) |
+| Sound soon after power-on, with no one at a keyboard | **Boot customization**: an `mkqnximage` image ([`50-image.sh`](scripts/50-image.sh)) whose IFS startup script starts the chain as soon as `/data` is mounted, in parallel with the network and sshd ([`early-hearing.sh`](target/early-hearing.sh)), and starts the sound path before openMHA. Over three reboots the first sound plays 4.7-5.1 s after the kernel starts, and the first processed block 6.8-7.0 s; before, the first block took 10.3 s ([timeline](docs/results/boot-time-qnx.txt), [how](docs/engineering-log.md#early-audio-sound-5-s-sooner-after-power-on-2026-12-10)) |
 
 In openMHA's usual set-up the processing owns the sound device, so its crash is silence. Here it is two
 processes among several, separated by the microkernel and talking by messages with deadlines, so the
 crash of one costs nothing audible, and the crash of both costs a few seconds of unprocessed, limited
 sound, not silence.
 
-## The wearer's controls, and what they cannot do
+## The listener's controls, and what they cannot do
 
 The target serves its own control panel ([`panel/`](panel)): open http://127.0.0.1:8080 on the host
 while the QEMU image runs. The page has no scripts or fonts from the network.
 
-[![the wearer's tab of the panel served by the QNX target: processing normally, volume, four programs, automatic program](docs/img/panel-wearer.png)](docs/img/panel-wearer.png)
+[![the listener's tab of the panel served by the QNX target: processing normally, volume, four programs, automatic program](docs/img/panel-listener.png)](docs/img/panel-listener.png)
 
-The **Wearer** tab says what is playing in words and changes volume and program. The **Lab** tab shows
+The **Listener** tab says what is playing in words and changes volume and program. The **Lab** tab shows
 which process made each 16 ms block over the last minute (openMHA A, openMHA B or the guard's
 fallback), the levels, the guard's counters and log, the processes and their users, and a button that
 sends a 40 dB gain table and prints `/dev/mha`'s refusal word for word.
@@ -170,7 +177,7 @@ every change it makes is a line written to `/dev/mha`, the same as the command l
 ```
 
 Every change goes through `/dev/mha`, a QNX resource manager ([`mha-resmgr`](mha-resmgr)):
-- the wearer's volume (up to 0 dB) and compression program (gains -10 … 30 dB) can change within limits;
+- the listener's volume (up to 0 dB) and compression program (gains -10 … 30 dB) can change within limits;
 - recording can be switched on and off;
 - everything else is read-only: output ceiling, calibration, processing chain, audio IO and priority;
 - a write is applied whole or not at all, even if openMHA rejects a later line of it.
@@ -190,8 +197,9 @@ manages "in-car communications, safety alerts" and offers "an extension mechanis
 processing suppliers" to bring their own processing. It runs that processing on the car's central
 computer: a top Chinese automaker is deploying it across its luxury EV lineup in 2026, "eliminating
 traditional DSPs" ([QNX, December 2025](https://finance.yahoo.com/news/leading-chinese-automaker-selects-qnxs-060000912.html)).
-So a hearing-aid processing chain on QNX 8.0, on a general-purpose processor, is the form such a
-supplier component would take.
+So a hearing-aid processing chain on QNX 8.0, on a general-purpose processor, is a form such a
+supplier component could take. This project is not integrated with QNX Sound: it uses io-snd and its own
+guard, and shows what such a component needs when it fails.
 
 **Who it is for.** About 36 million licensed US drivers are 70 or older
 ([IIHS, 2024](https://www.iihs.org/research-areas/older-drivers)), and nearly two-thirds of US adults over
@@ -210,11 +218,11 @@ A software error kept the seat-belt chime from sounding in 817,143 Teslas
 and 57,512 GM trucks lost their door and seat-belt chimes until dealers updated the radio software
 ([14V-301](https://repairpal.com/recall/14V301000)). A hearing-loss component sits in the path of the
 car's speech: if it crashes, hangs or is starved, an occupant who depends on it must keep hearing, and
-no setting may push the sound past a safe level. That is what this project measures:
+no setting may push the sound past the configured output ceiling. That is what this project measures:
 
 | the car's need | here | measured |
 |---|---|---|
-| speech never stops when the processing fails | the guard plays the standby's block, else the limited microphone | 16 kills and hangs of the played openMHA: no silence, and 3 single 16 ms blocks unprocessed in all |
+| speech never stops when the processing fails | the guard plays the standby's block, else the limited microphone | 16 kills and hangs of the played openMHA: 3 single 16 ms blocks unprocessed and one 0.11 s gap in all |
 | a third-party component cannot take over the audio | `secpol`: openMHA's type cannot open the sound card or signal the guard, even as root | 138 of 138 checks under the policy |
 | no request pushes gain past the fitting | `/dev/mha` refuses out-of-range writes from any client, the classifier included | `EPERM`, the setting unchanged |
 | a seat-belt or door chime still sounds | the guard plays it itself, mixed in after it has chosen the block and before its ceiling; only the alert service's user may ask | played whole with both openMHAs killed and with one hung; across a guard restart, late, not lost |
@@ -224,15 +232,14 @@ no setting may push the sound past a safe level. That is what this project measu
 **What is not there yet: delay.** Speech reinforcement in a car has to stay within about 30 ms of the
 direct voice, and QNX's own in-car communication was designed for 5 ms of algorithmic latency
 ([QNX, 2016](http://qnxauto.blogspot.com/2016/08/in-car-communications-icc-solution_8.html)). Here
-openMHA's own delay is 2.7 ms at 1 ms blocks, but the live chain in QEMU measures 82 ms, most of it the
+openMHA's own delay is 2.7 ms at 1 ms blocks, but the live chain in QEMU measures 82 ms after a block is captured, most of it the
 emulated sound card's 16 ms blocks and queue (see [Measured results](#measured-results)). Real hardware
 with 1-2 ms blocks is the next step.
 
 **Also useful to hearing research.** openMHA's portable hearing lab is a BeagleBone on a neckband
 ([openMHA hardware](http://www.openmha.org/hardware/)); a QNX target gives such a lab supervised
-processes and failures that do not end a listening session. Nothing here is a medical device; for
-reference, QNX OS for Safety 8.0, a separate product this project does not use, is assessed to IEC
-62304 Class C and ISO 26262 ASIL D ([QNX](https://qnx.software/en/software/products-and-solutions/qnx-os-and-os-for-safety)).
+processes and failures that do not end a listening session. Nothing here is a medical device, and
+nothing here is certified or assessed to any safety standard.
 
 ## Measured results
 
@@ -265,25 +272,31 @@ times real time at 16 ms blocks and 1.0 times at 1 ms blocks in the latest run, 
 live chain's two openMHAs on QEMU's two emulated CPUs (it varies by up to about 1x between runs; see the
 engineering log).
 
-**End to end, microphone to speaker, in the live chain** ([`delay-test.sh`](target/delay-test.sh): the guard
-plays clicks in place of the microphone and finds them in openMHA's output): **82 ms**. Of that, openMHA's
-processing is 21.3 ms, its answer to each block 12.4 ms, and io-snd's playback queue 47.9 ms (three 16 ms
-periods) ([output](docs/results/delay-qnx.txt)). That is far from a hearing aid's 10 ms. Most of it is
-block size and buffering that QEMU's emulated sound card needs, and it is what real hardware with 1-2 ms
-blocks would cut.
+**Delay through the live chain** ([`delay-test.sh`](target/delay-test.sh): the guard puts clicks into the
+blocks it has captured, in place of the microphone, and finds them in openMHA's output): **82 ms**, the sum
+of three parts ([output](docs/results/delay-qnx.txt)): openMHA's processing delay, 21.3 ms (from the clicks);
+the time from the guard reading a block to handing the answer to io-snd, 12.4 ms (openMHA's answer plus the
+write; averaged per block); and io-snd's playback queue, 47.9 ms (three 16 ms periods). It starts once a
+block has been captured, so it leaves out the 16 ms capture period and QEMU's host audio buffers: the delay
+from microphone to speaker is longer still. That is far from a hearing aid's 10 ms. Most of it is block size
+and buffering that QEMU's emulated sound card needs, and it is what real hardware with 1-2 ms blocks would cut.
 
 Where the 82 ms goes, and what each part would be at 1 ms blocks. The left column is measured here; the
 right one is a projection from the measured parts, not a measurement:
 
 | part | measured, 16 ms blocks (QEMU) | at 1 ms blocks (projected) | why it scales |
 |---|---|---|---|
+| capturing a block (not in the 82 ms) | 16 ms | 1 ms | a block is read only when it is full |
 | openMHA's processing delay | 21.3 ms | 2.7 ms (measured, file run) | its overlap-add window follows the block |
-| openMHA's answer to each block | 12.4 ms | under 1 ms | it must answer inside one block, or the guard plays the fallback |
+| from reading a block to handing its answer to io-snd | 12.4 ms | under 1 ms | openMHA must answer inside one block, or the guard plays the fallback |
 | io-snd's playback queue | 47.9 ms (three periods) | 2-3 ms (two or three 1 ms periods) | the queue is counted in periods |
-| **total** | **82 ms** | **about 6-7 ms** | under the 30 ms a car's speech reinforcement needs |
+| **total** | **82 ms, plus the 16 ms capture** | **about 7-8 ms**, plus the converters' own delay on real hardware | under the 30 ms a car's speech reinforcement needs |
 
-The guard, the standby and the checks add no delay of their own: the guard plays a block as soon as the
-active openMHA's answer is in, and the standby works in parallel.
+The guard adds no buffering of its own: it plays a block as soon as the active openMHA's answer is in. The
+standby runs in parallel but shares QEMU's two CPUs with the active one, so it can make the active one's
+answer later; in the kernel traces 103 and 146 of about 620 blocks were answered after the 14 ms deadline,
+and the standby's answer covered every one (0 fallback blocks; [traces](docs/results/trace-blocks-qnx.txt),
+recorded the evening before the other results).
 
 **Steady state, no faults, 60 s**: 3757 blocks, **0** played from the fallback, 0 silent
 ([output](docs/results/steady-state-qnx.txt)). Before the hot standby, the same 60 s played 33 of 3779
@@ -315,7 +328,7 @@ passed 113 of 113 libopenmha tests on the target (the same runner as `mha_libmha
 ([output](docs/results/test-hearing-qnx.txt)). They cover every rule and known bypass, the control token,
 a flood of refused messages at the guard, the five services as five users (openMHA 1500, the guard
 1501, `/dev/mha` 1502, the classifier 1503, the panel 1504), the web panel's API and its refusals and the guard's locked abilities (`priv-probe`), every fault above with the
-wearer's settings kept, the compressed fallback, a tampered settings file, a rolled-back write, the
+listener's settings kept, the compressed fallback, a tampered settings file, a rolled-back write, the
 `hearing` command, and that no file the chain believes is writable by another user. On the `SECPOL=secure` image it passes 138 of 138
 ([output](docs/results/test-hearing-secure-qnx.txt)).
 
@@ -354,11 +367,11 @@ loopback processed 310 of 1875 blocks at default priority and 1870 of 1875 at SC
 | Path | What it is |
 |---|---|
 | [`guard/`](guard) | `hearing-guard`: owns the sound device, fallback, ceiling, watchdog, safety chime; its message protocol; `hearing-alert`; host tests |
-| [`panel/`](panel) | `hearing-panel`: the wearer's and the lab's web page, served by the target on port 8080 |
+| [`panel/`](panel) | `hearing-panel`: the listener's and the lab's web page, served by the target on port 8080 |
 | [`patches/openmha/`](patches/openmha) | 10 patches to openMHA: QNX build support, the ALSA plugin on QNX's libasound, a robust audio loop, the control token, sound IO by message passing, a unit-test tolerance for ARM ([details](docs/porting.md)) |
 | [`patches/qnx-virtio-snd/`](patches/qnx-virtio-snd) | 3 fixes to the virtio sound driver: QEMU 11 period completion, driver thread priorities, finding the device without PCI (ARM `virt` board) |
 | [`mha-resmgr/`](mha-resmgr) | `/dev/mha`: the resource manager, its rules ([`policy.c`](mha-resmgr/policy.c)) and their host tests |
-| [`target/hearing`](target/hearing) | The wearer's command: status, volume, programs, live level meter, restart log |
+| [`target/hearing`](target/hearing) | The listener's command: status, volume, programs, live level meter, restart log |
 | [`target/slm-hearing.xml`](target/slm-hearing.xml) | QNX SLM configuration: start order, dependencies, restart policy |
 | [`target/hearing-live.cfg`](target/hearing-live.cfg) | The hearing-aid chain (openMHA configuration) |
 | [`target/secpol/hearing.policy`](target/secpol/hearing.policy) | QNX security policy for the `SECPOL=secure` image: a type per service |
@@ -477,7 +490,7 @@ The chain is already running: it started at boot. On the target:
 /data/hearing                  # status, including what the guard is playing
 /data/hearing watch            # live input and output level meter
 sh /data/test-hearing.sh       # 132 checks: rules, bypasses, token, guard, every fault, kept settings, panel, file modes
-sh /data/recovery-time.sh 3    # what the wearer hears after each fault
+sh /data/recovery-time.sh 3    # what the listener hears after each fault
 sh /data/load-test.sh          # CPU hogs below and above openMHA's priority
 sh /data/file-tests.sh         # compression, ceiling, delay and speed at four block sizes
 sh /data/run-unit-tests.sh     # openMHA's unit tests on QNX
@@ -494,10 +507,10 @@ Windows. Use headphones: laptop speakers next to the laptop microphone can howl.
 - So far it has run only in QEMU; real hardware is next.
 - With real host audio (Windows DirectSound), about 1-3% of blocks are lost to host timing, whatever
   the QEMU buffer setting. With QEMU's timed backend the same chain loses almost nothing.
-- The live chain uses 16 ms blocks, and the delay from microphone to speaker is 82 ms (see above).
+- The live chain uses 16 ms blocks, and its delay is 82 ms after a block is captured, more from microphone to speaker (see above).
 - The fallback is the microphone signal through a simple broadband compressor (3:1 above
-  -20 dBFS), then limited, at the broadband gain the wearer was getting just before (within 2 dB of the
-  fitted output in the listening test, where a fixed gain had been 5 dB louder), but not the wearer's
+  -20 dBFS), then limited, at the broadband gain the listener was getting just before (within 2 dB of the
+  fitted output in the listening test, where a fixed gain had been 5 dB louder), but not the listener's
   own 2-band fitting. With one openMHA, about 1 block in 100 missed
   its deadline under QEMU and was played that way; with the standby, none did in 60 s.
 - The two openMHAs run the same code, settings and input, so a fault that is in the input or a setting

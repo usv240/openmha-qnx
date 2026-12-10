@@ -161,7 +161,7 @@ Duration: 10:00
 
 ### Build the driver (host)
 
-Get the driver at the commit this codelab was tested with, and apply the two fixes from the repo:
+Get the driver at the commit this codelab was tested with, and apply the three fixes from the repo:
 
 ```bash
 source ~/qnx800/qnxsdp-env.sh
@@ -172,10 +172,11 @@ git checkout 109716e022f6fabc489b217b2614a41dc83ae62b
 git -c user.name=lab -c user.email=lab@localhost am ~/openmha-qnx/patches/qnx-virtio-snd/*.patch
 ```
 
-You should see no errors, and `git log --oneline -3` should show the two patches on top of `109716e`. What they fix:
+You should see no errors, and `git log --oneline -4` should show the three patches on top of `109716e`. What they fix:
 
 * **0001**: QEMU 11.1 reports a nonzero `latency_bytes` for every played period. The driver treated that as an error, so playback stalled. The patch judges a period by its status only.
 * **0002**: the driver's threads inherited priority 10 from io-snd, so any CPU load above priority 10 stopped the sound, however high the application ran. The patch creates them with io-snd's `ado_thread_create()` at io-snd's configured priorities: 25 for data threads and 50 for the interrupt thread. Step 6 depends on this.
+* **0003**: lets the driver find the sound card without PCI, on QEMU's ARM `virt` board. This codelab runs on x86_64 with PCI, where it changes nothing.
 
 Build the driver (a DLL that io-snd loads) and its status tool:
 
@@ -873,9 +874,9 @@ You now have every QNX piece of the openmha-qnx hearing-aid chain in small form:
 
 | In this codelab | In the full chain |
 |---|---|
-| `tone`, `loopback` with `labpcm.h` | openMHA's `MHAIOalsa` plugin with patches 0003 to 0005 |
+| `tone`, `loopback` with `labpcm.h` | `hearing-guard`'s own libasound loop, which owns the sound card (without the guard, openMHA's `MHAIOalsa` plugin, patches 0003 to 0005) |
 | `SCHED_FIFO` 50 audio thread | `io.priority = 50` in `target/hearing-live.cfg` |
-| `slm-audio.xml` | `target/slm-hearing.xml`: io-snd, openMHA and `/dev/mha` in a session chain |
+| `slm-audio.xml` | `target/slm-hearing.xml`: io-snd, the guard, both openMHAs, `/dev/mha`, the classifier and the panel; only io-snd and the guard restart together |
 | `toned` and `/dev/tone` | `mha-resmgr` and `/dev/mha`: limit rules, read-only by default, kept settings, control token |
 | `guard` and `proc` | `hearing-guard` and openMHA's `MHAIOqnxmsg` plugin (patch 0008): deadline, fallback, ceiling, watchdog |
 | `lab.policy` with `lab_guard_t` and `lab_proc_t` | `target/secpol/hearing.policy`: a type for each of the six services, set by SLM |

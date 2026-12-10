@@ -209,7 +209,7 @@ SIGABRT io-snd:   audio 5.1 / 7.0 / 9.1      /dev/mha 8.2 / 9.5 / 11.5
 
 Every restart in a round took about 1 s longer than the one before: SLM's `backoff` grows with each
 restart. The 3 s gap before `/dev/mha` came back was the fixed `waitfor delay` on openMHA. Worse, in
-that window openMHA played at the configuration's default volume (-10 dB) rather than the wearer's
+that window openMHA played at the configuration's default volume (-10 dB) rather than the listener's
 setting, until the manager replayed it.
 
 Changes:
@@ -229,7 +229,7 @@ SIGABRT io-snd:   audio 3.8 / 2.9 / 3.2      /dev/mha 3.8 / 2.9 / 3.2
 These were still seconds of silence. "No silence at all" below replaces them.
 
 A new check in `test-hearing.sh` asks the restarted openMHA directly, as soon as it answers, and
-requires the wearer's volume.
+requires the listener's volume.
 
 ## Delay and speed at four block sizes (2026-12-09)
 
@@ -254,7 +254,7 @@ block size.
 
 The recovery work above shortened the silence after a crash to 2-4 s, but a crash of openMHA still
 meant silence, because openMHA held the sound device. A judge's review asked what it would take for a
-crash to cost the wearer milliseconds instead. The answer was to take the device away from openMHA.
+crash to cost the listener milliseconds instead. The answer was to take the device away from openMHA.
 
 `hearing-guard` now owns the device. openMHA's new IO library, `MHAIOqnxmsg` (openMHA patch 0008),
 exchanges one block per period with it over QNX message passing. The guard plays openMHA's block if it
@@ -425,7 +425,7 @@ block when the first is late or gone.
 
 `hearing-scene` picks the program from what the microphone hears (details in the
 [architecture](architecture.md#scene-classifier-the-model-proposes-devmha-decides)). Design rule: it may
-only ask, through `/dev/mha`, like the wearer.
+only ask, through `/dev/mha`, like the listener.
 
 - **Same features on both sides.** The features are one C header. The training script does not
   reimplement them in numpy; it pipes its clips through the header compiled for the host
@@ -460,7 +460,7 @@ reach root's hands:
 - The guard refuses a `/hearing-input` shared-memory object that another user created first, and
   hearing-scene uses one only if the guard's user owns it.
 
-## A safety chime the processing cannot lose (2026-12-10)
+## A chime that keeps playing through processing faults (2026-12-10)
 
 In a car, a hearing-loss component sits in the path of the speech, and a seat-belt or door chime must
 still sound whatever that component does: the README cites two recalls where car audio software lost
@@ -538,7 +538,7 @@ boot from 5.2-6.1 s to 4.7-5.1 s. One run each, on QEMU: a direction, not a meas
 Looking at `/tmp` while checking the guard's restart showed `-rw-rw-rw-` on most of the chain's files.
 The IFS startup runs with umask 0, and early audio now starts the chain from there, so SLM and every
 component inherited it. The two that mattered:
-- `/tmp/hearing-kept.cfg`: the wearer's settings that `openmha-run.sh` (root) checks against
+- `/tmp/hearing-kept.cfg`: the listener's settings that `openmha-run.sh` (root) checks against
   `/dev/mha`'s rules and a restarting openMHA then loads, about a second later. The other openMHA runs as
   the same user and could have rewritten the file in that second, handing its peer gains the rules
   refuse; and root's write into `/tmp` could have followed a link left in its place. The checked settings

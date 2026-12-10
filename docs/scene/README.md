@@ -22,7 +22,7 @@ scene has led the averaged probabilities for 3 s, so it comes seconds after the 
 aids switch slowly on purpose, since a program that flips back and forth is worse than one that is late.
 The music is the slowest. Coming from the cafeteria, the classifier wavers between noisy and music for
 a few seconds (middle panel), so no scene leads for 3 s and the noisy program stays on for the first 8.5 s
-of the music: the wearer gets more compression of loud sounds than the music program would give. That
+of the music: the listener gets more compression of loud sounds than the music program would give. That
 is a late switch, not a wrong one, and the price of the hysteresis; music that follows noise is the
 hardest case for 12 features over 1 s windows, and a longer window for the music class is the next
 thing to try.

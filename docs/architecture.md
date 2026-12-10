@@ -9,9 +9,9 @@
 | `hearing-guard` | SLM (via `guard-run.sh`) | 1501, two locked abilities | SCHED_FIFO 53, writer thread 10 | Owns the sound device. Plays openMHA's output, or its own fallback; limits every block; watchdog |
 | `mha` (openMHA A) | SLM (via `openmha-run.sh`) | 1500 | audio thread SCHED_FIFO 50, control 10 | Signal processing; gets its audio from the guard by message passing; control port on 127.0.0.1:33337, token required |
 | `mha-b` (openMHA B) | SLM (via `openmha-run.sh b`) | 1500 | as A | The hot standby: the same binary (a hard link) and chain, control port 33338. Processes every block too; the guard plays whichever one it is following and switches in the same block |
-| `mha-resmgr` | SLM | 1502 once `/dev/mha` is registered | 10 | Registers `/dev/mha`; checks every line against the rules, forwards allowed lines to both openMHAs; keeps the wearer's settings |
+| `mha-resmgr` | SLM | 1502 once `/dev/mha` is registered | 10 | Registers `/dev/mha`; checks every line against the rules, forwards allowed lines to both openMHAs; keeps the listener's settings |
 | `hearing-scene` | SLM (via `hearing-scene-run.sh`) | 1503 | 8 | Classifies the acoustic scene from the guard's input (read-only shared memory) and asks `/dev/mha` for the program that suits it |
-| `hearing-panel` | SLM (via `hearing-panel-run.sh`) | 1504 | 10 | The wearer's and the lab's web page on port 8080: reads the status files, writes to `/dev/mha` like any client |
+| `hearing-panel` | SLM (via `hearing-panel-run.sh`) | 1504 | 10 | The listener's and the lab's web page on port 8080: reads the status files, writes to `/dev/mha` like any client |
 | `hearing-alert` | the car's alert service, when a chime is due (here: the tests) | 1505 | the caller's | Asks the guard for a safety chime by message passing; the guard plays it whatever openMHA is doing |
 
 The sound path runs above everything else: io-snd and the driver (55-60), then the guard (53), then
@@ -41,8 +41,8 @@ with it. The guard's PCM handles die with the old io-snd, so it restarts with it
 Nothing else depends on anything, on purpose: SLM restarts a component's dependents whenever it restarts
 (with or without `state="session"`), and each restart would cost something.
 - openMHA finds the guard by name and reconnects when the guard restarts, so a crash of the sound
-  service or of the guard does not restart openMHA, and the wearer's settings never leave it.
-- `mha-resmgr` reconnects to a restarted openMHA by itself and replays the wearer's kept settings
+  service or of the guard does not restart openMHA, and the listener's settings never leave it.
+- `mha-resmgr` reconnects to a restarted openMHA by itself and replays the listener's kept settings
   (below) to it before anything else, so `/dev/mha` stays up while an openMHA restarts (and a new
   openMHA also loads them itself, `openmha-run.sh`, before its first block).
 - `hearing-scene` waits for the guard's shared memory and for `/dev/mha` itself, and nothing waits for
@@ -96,7 +96,7 @@ For every block the guard:
 3. waits for their output for it, with `TimerTimeout` on `MsgReceive`, until the deadline: 14 ms after
    the input arrived, of the 16 ms period;
 4. plays the active openMHA's block if it came in time; else the standby's, if that came in time (the
-   standby becomes the active one); or else the input itself, at the gain the wearer was getting just before, through a broadband
+   standby becomes the active one); or else the input itself, at the gain the listener was getting just before, through a broadband
    compressor (`-k`, 3:1 above -20 dBFS; the **fallback**);
 5. limits every sample to the ceiling (0.2 full scale; NaN becomes 0) and writes the block to io-snd.
 
@@ -113,7 +113,7 @@ block that was played. Its status reports how many blocks were compared and matc
 and how long a restarted openMHA took to match the running one. On QEMU the two match in nearly every block
 compared: over the 25 minutes of the results run they parted 3 times, for 35-113 ms each, which is
 most likely a setting reaching one openMHA a block before the other (`/dev/mha` writes them one after
-the other), and matched again by themselves (a new one matches 32-160 ms after it connects, median 96 ms over 83 restarts in [the guard log](results/guard-log-qnx.txt)); a restart of either then costs the wearer nothing that can
+the other), and matched again by themselves (a new one matches 32-160 ms after it connects, median 96 ms over 83 restarts in [the guard log](results/guard-log-qnx.txt)); a restart of either then costs the listener nothing that can
 be heard ([listening test](listen)).
 
 Why not a cold spare, started when the first dies? Starting openMHA takes 1.6-4 s under QEMU (the
@@ -145,7 +145,7 @@ for the sound device), and once under the CPU hogs (openMHA's audio thread was w
 own threads, which was starved). `ts.blocked.connect.pid` names the process a send- or reply-blocked
 thread waits on; the other threads are found by asking `DCMD_PROC_TIDSTATUS` for each thread id in turn.
 After the change, three runs in a row passed every check. The new openMHA after a kill
-loads the wearer's kept settings before it processes its first block.
+loads the listener's kept settings before it processes its first block.
 
 **No file I/O on the audio thread.** The SCHED_FIFO 53 thread hands log lines, the per-block level
 record and a seqlock snapshot of its counters to a second thread at priority 10, through lock-free
@@ -181,14 +181,14 @@ level never passes the ceiling, and the sound never stops while io-snd runs. Its
 plain C ([`guard_dsp.h`](../guard/guard_dsp.h)), tested on the host with a property test over arbitrary
 float bit patterns (NaN, infinities, huge values) in CI.
 
-**What the wearer hears during a fallback** is the microphone signal itself, limited, without the
-compression and volume of their program. That is chosen over silence: silence is the failure the wearer
+**What the listener hears during a fallback** is the microphone signal itself, limited, without the
+compression and volume of their program. That is chosen over silence: silence is the failure the listener
 cannot work around. Its gain is the average of (output - input) over openMHA's last ~2 s of blocks with
 sound in them, frozen when the fallback starts, never above `-g` (0 dB here) and never below -40 dB, so
 the fallback is about as loud as the program it stands in for (within 2 dB in the
 [listening test](listen)) and never louder than the configured maximum.
 
-**Safety alerts: a chime the processing cannot lose.** In a car, the hearing-loss component sits in the
+**Alerts: a chime that keeps playing through processing faults.** In a car, the hearing-loss component sits in the
 path of the speech, but a seat-belt or door chime must sound whatever that component is doing. So the
 guard plays it itself. A car's alert service (here uid 1505, `hearing-guard -a 1505`) sends
 `GUARD_MSG_ALERT` with a repeat count ([`hearing-alert`](../guard/hearing-alert.c)); the guard replies at
@@ -203,7 +203,7 @@ clicks, the duck and its release, and that any block with a chime in it stays wi
 
 ## Scene classifier: the model proposes, `/dev/mha` decides
 
-Hearing aids switch programs by the place their wearer is in: more lift for soft speech in a quiet room,
+Hearing aids switch programs by the place their listener is in: more lift for soft speech in a quiet room,
 less low-frequency gain in noise. [`hearing-scene`](../scene/hearing-scene.c) does that here, and is built
 so that being wrong is harmless:
 
@@ -233,7 +233,7 @@ hearing-guard ──► /dev/shmem/hearing-input (mode 0644, the guard's user) �
   ([`scene_model.h`](../scene/scene_model.h): 276 weights and biases). Inference is a few hundred multiply-adds every
   0.5 s.
 - **Decision.** The probabilities are averaged over 3 s; the program changes when one scene has led for
-  3 s with at least 0.6 of the averaged probability. A program the wearer sets by hand (the table in
+  3 s with at least 0.6 of the averaged probability. A program the listener sets by hand (the table in
   openMHA is not the last one hearing-scene set) is left alone for 5 minutes; `hearing auto off` stops it.
 - **Authority.** None of its own. It runs as its own user at priority 8, below everything in the audio
   path, has no openMHA token and changes a program only by writing to `/dev/mha`, where the manager's
@@ -259,8 +259,8 @@ wrong change ([picture and sound](scene)). It has never heard a real room: this 
 launchers forward `127.0.0.1:8080` to it) that serves [one page](../panel/index.html), with no scripts
 or fonts from the network, and a JSON API. The page polls `GET /api/state` four times a second.
 
-- **Wearer tab**: what is playing now in words (processing, the guard's unprocessed fallback, or the
-  sound restarting), the level around the wearer and at the ear, volume, the four programs, the
+- **Listener tab**: what is playing now in words (processing, the guard's unprocessed fallback, or the
+  sound restarting), the level around the listener and at the ear, volume, the four programs, the
   automatic program switch with what the classifier hears, and each change with `/dev/mha`'s answer,
   refusals included.
 - **Lab tab**: which process made each block over the last 60 s (openMHA A, openMHA B or the fallback,
@@ -440,11 +440,11 @@ is added.
 ### Kept settings
 
 `mha-resmgr -s /data/var/hearing/user.state` saves the last accepted value of every limit-rule variable (the
-wearer's volume and program). It writes a temporary file, calls `fsync`, then renames it over the state
+listener's volume and program). It writes a temporary file, calls `fsync`, then renames it over the state
 file. When the manager starts, it replays each saved line through the same rules before registering
 `/dev/mha`, and `openmha-run.sh` loads the same lines (checked by `mha-resmgr -C`) before openMHA
 starts. So:
-- after any crash, the wearer gets their own settings back, not the defaults;
+- after any crash, the listener gets their own settings back, not the defaults;
 - an edited state file cannot carry an out-of-range value (`test-hearing.sh` checks both).
 
 The checked lines go to `/data/var/run/hearing-kept/a.cfg` (and `b.cfg`), in a directory only root may
@@ -454,7 +454,7 @@ by another user; `test-hearing.sh` checks seven of them.
 
 ## Failure handling
 
-| Fault | Detected by | What the wearer hears | Recovery |
+| Fault | Detected by | What the listener hears | Recovery |
 |---|---|---|---|
 | the openMHA being played crashes | the guard (disconnect pulse, or the deadline) | the standby's output for that same block; 0-16 ms of fallback measured | SLM restarts it (back-off 0) with the kept settings; `/dev/mha` mirrors to it again when it is back |
 | the openMHA being played hangs | the guard (deadline, then 500 ms watchdog, which asks the kernel for its thread state) | the standby's output; 0-16 ms of fallback measured | the guard kills it, SLM restarts it |
