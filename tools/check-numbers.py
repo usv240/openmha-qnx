@@ -10,6 +10,7 @@ Usage: python tools/check-numbers.py [repo root]
 import pathlib
 import re
 import sys
+import wave
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import fault_table  # noqa: E402
@@ -148,13 +149,27 @@ def main() -> int:
                ("docs/impact.md", impact, f"{peaks.pop() if len(peaks) == 1 else 'MIXED'} dB in all five chimes"),
                ("docs/impact.md", impact, f"{min(ms)}-{max(ms)} ms, and {ms_restart} ms"),
                ("docs/impact.md", impact, f"paused {pause} s")]
+    # the baseline: the same chain before the guard, openMHA killed and restarted by SLM, and what that gap
+    # is in words of the test speech (host/make-speech.ps1's text over docs/listen/input.wav's length)
+    before = (ROOT / "docs/results/recovery-time-before-guard.txt").read_text(encoding="utf-8")
+    gaps = [float(x) for x in re.findall(r"^kill -9 openMHA: .*?audio ([\d.]+)s", before, re.M)]
+    ps1 = (ROOT / "host/make-speech.ps1").read_text(encoding="utf-8")
+    said = " ".join(re.findall(r'"([^"]*)"', ps1[ps1.index("Speak("):ps1.index("$s.Dispose")]))
+    with wave.open(str(ROOT / "docs/listen/input.wav")) as w:
+        rate = len(said.split()) / (w.getnframes() / w.getframerate())
+    names = "zero one two three four five six seven eight nine ten".split()
+    lo, hi = names[round(min(gaps) * rate)], names[round(max(gaps) * rate)]
+    words = f"{lo} or {hi} words" if lo != hi else f"{lo} words"
+    for where, text in (("README.md", flat), ("docs/impact.md", impact)):
+        expect += [(where, text, f"{min(gaps):.1f} to {max(gaps):.1f} s of silence"),
+                   (where, text, f"{len(gaps)} of {len(gaps)} kills"), (where, text, words)]
     extra += len(expect)
     for where, text, e in expect:
         if e not in text:
-            print(f"FAIL impact: {where} should say {e!r} (from the recall records and recall-modes output)")
+            print(f"FAIL impact: {where} should say {e!r} (from the recall records, recall-modes output and the before-guard run)")
             bad += 1
     if all(e in text for _, text, e in expect):
-        print(f"ok   impact: {len(expect)} figures match nhtsa-recalls.txt and recall-modes-qnx.txt")
+        print(f"ok   impact: {len(expect)} figures match nhtsa-recalls.txt, recall-modes-qnx.txt and the before-guard run")
     print(f"{'FAILED' if bad else 'all'}: {bad} mismatch(es) in {len(CLAIMS) + 1 + len(rows) + extra} checks")
     return 1 if bad else 0
 

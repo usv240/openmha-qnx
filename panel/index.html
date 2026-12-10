@@ -548,7 +548,8 @@ function renderWearer(s) {
   if (!failing && guardFresh(s) && Date.now() - chimeAt < 1500) {
     if ($("status").dataset.tone === "ok") $("status").dataset.tone = "chime";
     $("stateWord").textContent = "Warning chime";
-    $("sayMore").textContent = "A warning chime from the car is sounding. The guard plays it at its own level and turns everything else down under it; your volume does not change it.";
+    $("say").textContent = "A warning from the car is sounding";
+    $("sayMore").textContent = "The guard plays the car's chime at its own level and turns everything else down under it. Your volume does not change it" + (g.mode === "fallback" ? "; you hear your surroundings unprocessed under it." : ".");
   }
   chimeSeen = isFinite(ab) ? ab : null;
 

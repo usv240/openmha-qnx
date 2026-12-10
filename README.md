@@ -2,7 +2,10 @@
 
 A passenger with hearing loss follows the conversation in a car because a processing component boosts
 and compresses the speech for their hearing. That component is someone else's software on the car's
-computer. If it crashes, they hear nothing until it restarts, and then perhaps at the wrong volume.
+computer. If it crashes, they hear nothing until it restarts: on this chain before the work below,
+2.1 to 2.5 s of silence each time (5 of 5 kills, openMHA restarted by QNX's launcher), five or six words
+of the conversation at the pace of our test speech. With it, the same kill, 8 times, left them hearing
+no change 7 times and missing 0.11 s once.
 
 The same speakers carry the car's warnings, and car audio software has lost them before: in 11 NHTSA
 recalls covering 1.78 million vehicles, a required seat-belt or pedestrian warning was silenced, cut
@@ -162,14 +165,15 @@ sound, not silence.
 The target serves its own control panel ([`panel/`](panel)): open http://127.0.0.1:8080 on the host
 while the QEMU image runs. The page has no scripts or fonts from the network.
 
-[![the listener's tab of the panel served by the QNX target: processing normally, volume, four programs, automatic program](docs/img/panel-listener.png)](docs/img/panel-listener.png)
+[![the listener's tab of the panel served by the QNX target while a warning chime from the car sounds: volume, four programs, automatic program](docs/img/panel-listener.png)](docs/img/panel-listener.png)
 
-The **Listener** tab says what is playing in words and changes volume and program. The **Lab** tab shows
+The **Listener** tab says what is playing in words and changes volume and program; above, a warning chime
+from the car is sounding over speech, and the page says so. The **Lab** tab shows
 which process made each 16 ms block over the last minute (openMHA A, openMHA B or the guard's
 fallback), the levels, the guard's counters and log, the processes and their users, and a button that
 sends a 40 dB gain table and prints `/dev/mha`'s refusal word for word.
 
-[![the lab tab: blocks from openMHA A and B and the fallback while openMHA is killed, levels, counters](docs/img/panel-lab.png)](docs/img/panel-lab.png)
+[![the lab tab: blocks from openMHA A and B and the fallback while openMHA is killed, both are killed and one hangs, levels, and counters including a chime played over the fallback](docs/img/panel-lab.png)](docs/img/panel-lab.png)
 
 The panel has no authority of its own: it is `hearing-panel`, its own user (1504) at priority 10, and
 every change it makes is a line written to `/dev/mha`, the same as the command line below
