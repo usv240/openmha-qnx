@@ -330,7 +330,7 @@ wearer's settings kept, the compressed fallback, a tampered settings file, a rol
 ## Codelab: sound on QNX 8.0 in QEMU
 
 [**Open the codelab**](https://usv240.github.io/openmha-qnx/qnx-audio-qemu/) (rendered with Google's `claat` from
-[`codelab/qnx-audio-qemu.md`](codelab/qnx-audio-qemu.md) on every push). It is a 75-minute hands-on lab in the format of
+[`codelab/qnx-audio-qemu.md`](codelab/qnx-audio-qemu.md) on every push). It is a 90-minute hands-on lab in the format of
 [QNX's codelabs](https://qnx.github.io/codelabs/), and needs no openMHA build. It goes from a silent
 VM to a supervised real-time audio app:
 - give QEMU a virtio sound card and start io-snd;
@@ -340,7 +340,10 @@ VM to a supervised real-time audio app:
 - guard one setting with a small resource manager;
 - keep sound playing while the processing crashes, with a small guard process over message passing:
   `MsgSend`/`MsgReply` per block and a deadline on `MsgReceive` (the design of `hearing-guard`, in
-  under 190 lines).
+  under 190 lines);
+- confine the processing with a security policy: record what the guard and the processing do with
+  `secpolgenerate`, read the two types it wrote, and enforce them, so the processing cannot open the
+  sound card or kill the guard, even as root.
 
 Every step has been run on QNX 8.0, and the outputs shown are from that run. Under two CPU hogs, the
 loopback processed 310 of 1875 blocks at default priority and 1870 of 1875 at SCHED_FIFO 50.
