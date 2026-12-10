@@ -170,6 +170,8 @@ static void signals_and_watchdog(void)
     CHECK(guard_judge(GUARD_TH_RUNNING, I, I) == GUARD_LIVELOCK, "client on a CPU all the time is livelocked");
     CHECK(guard_judge(GUARD_TH_READY, I * 3 / 4, I) == GUARD_LIVELOCK, "client mostly on a CPU is livelocked");
     CHECK(guard_judge(GUARD_TH_GONE, 0, I) == GUARD_WAIT, "gone client: wait for its disconnect pulse");
+    CHECK(guard_judge(GUARD_TH_ON_GUARD, 0, I) == GUARD_WAIT, "client blocked on the guard itself: the wait is the guard's");
+    CHECK(guard_judge(GUARD_TH_ON_STARVED, 0, I) == GUARD_STARVED, "client waiting for its own starved thread is starved");
     printf("test signals, level meter, peak finder, watchdog decision: checked\n");
 }
 
@@ -245,6 +247,86 @@ static void loudness_match(void)
     printf("fallback loudness match: checked\n");
 }
 
+static void broken_blocks(void)
+{
+    static float b[1536];
+    for (int i = 0; i < 1536; ++i)
+        b[i] = 0.19f * (float)sin(i * 0.1);
+    CHECK(!guard_block_broken(b, 1536), "a sane block called broken");
+    b[700] = 1.0f;
+    CHECK(!guard_block_broken(b, 1536), "full scale called broken");
+    const float bad[] = { NAN, INFINITY, -INFINITY, 1.0001f, -3.0f, 1e30f };
+    for (unsigned k = 0; k < sizeof bad / sizeof *bad; ++k) {
+        b[1535] = bad[k];
+        CHECK(guard_block_broken(b, 1536), "%g not called broken", (double)bad[k]);
+        b[1535] = 0;
+    }
+    for (int k = 0; k < 100000; ++k) { /* any one sample: broken exactly when not within [-1, 1] */
+        float x = any_float();
+        b[k % 1536] = x;
+        CHECK(guard_block_broken(b, 1536) == !(fabsf(x) <= 1.0f), "sample %g", (double)x);
+        b[k % 1536] = 0;
+    }
+    printf("broken blocks: checked\n");
+}
+
+/* The safety chime: refused out of range; one repeat lasts 500 ms (32 blocks of 768 frames); its peak
+ * is the requested level; it has no clicks; the rest of the sound is ducked by 12 dB while it plays and
+ * comes back afterwards; and mixed into any block, then limited, every sample stays within the ceiling. */
+static void chime(void)
+{
+    enum { F = 768, C = 2 };
+    static float b[F * C];
+    struct guard_chime c;
+    memset(&c, 0, sizeof c);
+    CHECK(guard_chime_start(&c, 0, -20.0f, 48000) == -1 && guard_chime_start(&c, GUARD_CHIME_MAX_REPEATS + 1, -20.0f, 48000) == -1 &&
+          guard_chime_start(&c, 1, 3.0f, 48000) == -1 && guard_chime_start(&c, 1, NAN, 48000) == -1 && !guard_chime_active(&c),
+          "out-of-range chime requests accepted");
+    CHECK(guard_chime_mix(&c, b, F, C) == 0 && b[0] == 0.0f, "an idle chime changed a block");
+    CHECK(guard_chime_start(&c, 1, -20.0f, 48000) == 0 && guard_chime_active(&c), "chime did not start");
+    int blocks = 0;
+    float peak = 0, jump = 0, prev = 0;
+    for (int k = 0; k < 40; ++k) {
+        memset(b, 0, sizeof b);
+        blocks += guard_chime_mix(&c, b, F, C);
+        for (int f = 0; f < F; ++f) {
+            peak = fabsf(b[f * C]) > peak ? fabsf(b[f * C]) : peak;
+            jump = fabsf(b[f * C] - prev) > jump ? fabsf(b[f * C] - prev) : jump;
+            prev = b[f * C];
+            CHECK(b[f * C] == b[f * C + 1], "channels differ");
+        }
+    }
+    CHECK(blocks == 32, "one repeat took %d blocks, want 32 (500 ms)", blocks);
+    CHECK(fabsf(peak - 0.1f) < 0.002f, "peak %g, want 0.1 (-20 dB)", (double)peak);
+    CHECK(jump < 0.015f, "a step of %g between samples: a click", (double)jump);
+    /* ducking: a steady 0.1 during the chime's pause is at -12 dB, and whole again 10 ms after the end */
+    CHECK(guard_chime_start(&c, 1, -20.0f, 48000) == 0, "restart");
+    for (int k = 0; k < 32; ++k) {
+        for (int i = 0; i < F * C; ++i)
+            b[i] = 0.1f;
+        guard_chime_mix(&c, b, F, C);
+        if (k == 30) /* 470 ms in: the pause after the two notes */
+            CHECK(fabsf(b[0] - 0.1f * powf(10.0f, -12.0f / 20.0f)) < 1e-4f, "ducked to %g", (double)b[0]);
+    }
+    for (int i = 0; i < F * C; ++i)
+        b[i] = 0.1f;
+    guard_chime_mix(&c, b, F, C);
+    CHECK(b[F * C - 1] == 0.1f && !guard_chime_active(&c), "not back to full level after the chime: %g", (double)b[F * C - 1]);
+    /* any block, any repeat count: after the guard's limiter every sample is finite and within the ceiling */
+    for (int k = 0; k < 400; ++k) {
+        if (!guard_chime_active(&c))
+            guard_chime_start(&c, 1 + (int)(next32() % GUARD_CHIME_MAX_REPEATS), -(float)(next32() % 61), 48000);
+        for (int i = 0; i < F * C; ++i)
+            b[i] = (next32() & 7) ? (float)((int32_t)next32()) / 2147483648.0f : any_float();
+        guard_chime_mix(&c, b, F, C);
+        guard_limit_block(b, F * C, 0.2f);
+        for (int i = 0; i < F * C; ++i)
+            if (!(isfinite(b[i]) && fabsf(b[i]) <= 0.2f))
+                CHECK(0, "chime block sample %g beyond the ceiling", (double)b[i]);
+    }
+    printf("safety chime: checked\n");
+}
+
 int main(int argc, char **argv)
 {
     long samples = argc > 1 ? atol(argv[1]) : 1000000;
@@ -252,6 +334,8 @@ int main(int argc, char **argv)
     signals_and_watchdog();
     compressor();
     loudness_match();
+    broken_blocks();
+    chime();
     properties(samples);
     printf("%ld checks, %ld failed\n", checks, failed);
     return failed != 0;

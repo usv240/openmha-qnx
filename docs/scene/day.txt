@@ -1,9 +1,9 @@
-3630 blocks played over 58.1 s; classifier status sampled 79 times
+3591 blocks played over 57.5 s; classifier status sampled 91 times
 program at the start: everyday (set by scene-demo.sh)
-  4.9 s  program quiet      4.9 s after a quiet room began
- 15.7 s  program everyday   5.7 s after a conversation began
+  4.3 s  program quiet      4.3 s after a quiet room began
+ 15.2 s  program everyday   5.2 s after a conversation began
  27.9 s  program noisy      5.9 s after a cafeteria began
- 42.1 s  program music      8.1 s after music began
- 51.2 s  program everyday   5.2 s after a conversation began
+ 42.5 s  program music      8.5 s after music began
+ 51.1 s  program everyday   5.1 s after a conversation began
 places whose program was in openMHA by the time they ended: 5 of 5; changes to a program that did not fit the place: 0
 each change waits until one scene has led for 3 s (hysteresis), so it comes some seconds after the place changes

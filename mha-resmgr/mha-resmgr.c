@@ -58,6 +58,7 @@
 #include <netinet/in.h>
 #include <netinet/tcp.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <sys/time.h>
 #include <sys/procmgr.h>
 
@@ -676,6 +677,7 @@ int main(int argc, char **argv)
     mode_t mode = 0660;
     int c;
     const char *check_path = NULL;
+    umask(022); /* the wearer's kept settings: this user writes them, no other user may */
     while ((c = getopt(argc, argv, "p:H:P:l:x:a:m:s:t:C:U:d")) != -1) {
         switch (c) {
         case 'p': path = optarg; break;

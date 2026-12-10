@@ -11,25 +11,28 @@ import pathlib
 import re
 import sys
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import fault_table  # noqa: E402
+
 ROOT = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else pathlib.Path(__file__).resolve().parent.parent)
 
 # (README phrase, results file, regex that must match in it, what it is)
 CLAIMS = [
-    ("passes 102 of 102 checks", "docs/results/test-hearing-qnx.txt", r"^summary: 102 passed, 0 failed", "on-target checks"),
-    ("passes 108 of 108", "docs/results/test-hearing-secure-qnx.txt", r"^summary: 108 passed, 0 failed", "checks under secpol"),
+    ("passes 132 of 132 checks", "docs/results/test-hearing-qnx.txt", r"^summary: 132 passed, 0 failed", "on-target checks"),
+    ("passes 138 of 138", "docs/results/test-hearing-secure-qnx.txt", r"^summary: 138 passed, 0 failed", "checks under secpol"),
     ("all 233 unit tests", "docs/results/unit-tests-qnx.txt", r"^total tests: 233$", "openMHA unit tests"),
     ("14 test runners", "docs/results/unit-tests-qnx.txt", r"^runners passed=14 failed=0", "test runners"),
-    ("3772 blocks, **0** played from the fallback", "docs/results/steady-state-qnx.txt",
-     r"^3772 blocks, 0 played from the fallback", "steady state"),
-    ("it played 16,007 blocks and none of them was silent; 423 came from the fallback",
-     "docs/results/guard-levels-summary.txt", r"^16007 blocks .* 423 the guard's fallback, 0 silent", "tone run"),
-    ("The guard played 8053 blocks, 1034 of them from the fallback", "docs/results/chaos-qnx.txt",
-     r"^27 faults in 120 s: 8053 blocks played, 1034 from the fallback, 0 silent; 7 gaps", "chaos run"),
-    ("**80 ms**", "docs/results/delay-qnx.txt", r"^end to end: (79\.[5-9]|80\.[0-4]) ms", "end-to-end delay"),
-    ("processed all 1565 expected blocks, against 265 of 1513", "docs/results/measurements.jsonl",
-     r'"prio": 50,.*"expected_blocks": 1565, "processed_blocks": 1567', "SCHED_FIFO 50 under load"),
-    ("29.9 s of it is openMHA's processed output", "docs/listen/heard.txt", r"^openMHA \(active\): 29936 ms", "listening test"),
-    ("0.62 s nothing", "docs/listen/heard.txt", r"^nothing played .*: 620 ms", "listening test gap"),
+    ("3757 blocks, **0** played from the fallback", "docs/results/steady-state-qnx.txt",
+     r"^3757 blocks, 0 played from the fallback", "steady state"),
+    ("it played 13,745 blocks and none of them was silent; 317 came from the fallback",
+     "docs/results/guard-levels-summary.txt", r"^13745 blocks .* 317 the guard's fallback, 0 silent", "tone run"),
+    ("The guard played 8138 blocks, 819 of them from the\nfallback", "docs/results/chaos-qnx.txt",
+     r"^32 faults in 120 s: 8138 blocks played, 819 from the fallback, 0 silent; 4 gaps", "chaos run"),
+    ("**82 ms**", "docs/results/delay-qnx.txt", r"^end to end: (81\.[5-9]|82\.[0-4]) ms", "end-to-end delay"),
+    ("processed 1546 of 1546 expected blocks, against 298 of 1548", "docs/results/measurements.jsonl",
+     r'"prio": 50,.*"expected_blocks": 1546, "processed_blocks": 1546', "SCHED_FIFO 50 under load"),
+    ("30.1 s of it is openMHA's processed output", "docs/listen/heard.txt", r"^openMHA \(active\): 30096 ms", "listening test"),
+    ("0.33 s nothing", "docs/listen/heard.txt", r"^nothing played .*: 327 ms", "listening test gap"),
     ("**The guard played its\nfallback for 0 blocks in all three**", "docs/results/trace-blocks-qnx.txt",
      r"^hearing-guard fallback blocks during the trace: 0", "trace runs"),
 ]
@@ -57,7 +60,28 @@ def main() -> int:
     if n != 3:
         print(f"FAIL trace runs: {n} of 3 traces had no fallback blocks")
         bad += 1
-    print(f"{'FAILED' if bad else 'all'}: {bad} mismatch(es) in {len(CLAIMS) + 1} checks")
+    # The fault table: every figure in each row is worked out from the raw results by fault_table.py.
+    lines = readme.splitlines()
+    rows = fault_table.rows(ROOT)
+    for prefix, cells, n in rows:
+        first = prefix.splitlines()[0]
+        hit = [i for i, l in enumerate(lines) if l.startswith(first) or (not first.startswith("|") and first in l)]
+        if not hit:
+            print(f"FAIL fault table: no README line starts with {first!r}")
+            bad += 1
+            continue
+        # a table row is checked once; a phrase in the prose is checked wherever it appears
+        rows_at = hit[:1] if first.startswith("|") else hit
+        missing = []
+        for i in rows_at:
+            row = lines[i] if first.startswith("|") else " ".join(lines[i:i + 2])
+            missing += [c for c in cells if c not in row]
+        if missing:
+            print(f"FAIL fault table: {first!r} should show {missing} ({n} runs)")
+            bad += 1
+        else:
+            print(f"ok   fault table: {first[:50]}")
+    print(f"{'FAILED' if bad else 'all'}: {bad} mismatch(es) in {len(CLAIMS) + 1 + len(rows)} checks")
     return 1 if bad else 0
 
 

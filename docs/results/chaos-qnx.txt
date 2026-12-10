@@ -1,45 +1,47 @@
-# target/chaos.sh 120 (random faults, test tone in place of the microphone) - 2026-12-09T23:41Z - QNX qnxmha 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+# target/chaos.sh 120 (random faults, test tone in place of the microphone) - 2026-12-10T07:59Z - QNX qnxmha 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
 fault 1: kill -9 mha-resmgr
-fault 2: kill -9 both openMHAs
-fault 3: kill -9 both openMHAs
-fault 4: SIGSTOP openMHA mha
+fault 2: kill -9 mha-resmgr
+fault 3: SIGSTOP openMHA mha
+fault 4: SIGSTOP openMHA mha-b
 fault 5: starve openMHA 2 s
-fault 6: kill -9 openMHA mha-b
-fault 7: starve openMHA 2 s
+fault 6: starve openMHA 2 s
+fault 7: kill -9 hearing-guard
 fault 8: kill -9 mha-resmgr
-fault 9: SIGSTOP openMHA mha-b
-fault 10: SIGSTOP openMHA mha-b
+fault 9: kill -9 openMHA mha
+fault 10: kill -9 openMHA mha-b
 fault 11: starve openMHA 2 s
-fault 12: kill -9 hearing-guard
+fault 12: kill -9 openMHA mha
 fault 13: SIGSTOP openMHA mha
-fault 14: starve openMHA 2 s
-fault 15: kill -9 openMHA mha
-fault 16: kill -9 hearing-guard
-fault 17: kill -9 both openMHAs
-fault 18: kill -9 openMHA mha-b
-fault 19: SIGSTOP openMHA mha
-fault 20: kill -9 both openMHAs
-fault 21: kill -9 openMHA mha
+fault 14: kill -9 mha-resmgr
+fault 15: starve openMHA 2 s
+fault 16: starve openMHA 2 s
+fault 17: SIGSTOP openMHA mha-b
+fault 18: kill -9 mha-resmgr
+fault 19: kill -9 both openMHAs
+fault 20: kill -9 mha-resmgr
+fault 21: kill -9 mha-resmgr
 fault 22: kill -9 hearing-guard
-fault 23: kill -9 both openMHAs
-fault 24: kill -9 openMHA mha-b
-fault 25: kill -9 hearing-guard
-fault 26: kill -9 openMHA mha
-fault 27: kill -9 openMHA mha-b
-        3  SIGSTOP openMHA mha
-        2  SIGSTOP openMHA mha-b
-        5  kill -9 both openMHAs
+fault 23: kill -9 openMHA mha-b
+fault 24: kill -9 hearing-guard
+fault 25: kill -9 openMHA mha
+fault 26: kill -9 mha-resmgr
+fault 27: SIGSTOP openMHA mha-b
+fault 28: kill -9 openMHA mha-b
+fault 29: kill -9 hearing-guard
+fault 30: starve openMHA 2 s
+fault 31: SIGSTOP openMHA mha
+fault 32: SIGSTOP openMHA mha
+        4  SIGSTOP openMHA mha
+        3  SIGSTOP openMHA mha-b
+        1  kill -9 both openMHAs
         4  kill -9 hearing-guard
-        2  kill -9 mha-resmgr
+        8  kill -9 mha-resmgr
         3  kill -9 openMHA mha
-        4  kill -9 openMHA mha-b
-        4  starve openMHA 2 s
-27 faults in 120 s: 8053 blocks played, 1034 from the fallback, 0 silent; 7 gaps (2976 ms in all)
-  gap 62 ms, 5.84 s after kill -9 openMHA mha-b
-  gap 730 ms, 0.84 s after kill -9 hearing-guard
-  gap 828 ms, 0.92 s after kill -9 hearing-guard
-  gap 45 ms, 1.96 s after kill -9 openMHA mha
-  gap 60 ms, 2.07 s after kill -9 openMHA mha
-  gap 745 ms, 0.99 s after kill -9 hearing-guard
-  gap 506 ms, 0.53 s after kill -9 hearing-guard
+        3  kill -9 openMHA mha-b
+        6  starve openMHA 2 s
+32 faults in 120 s: 8138 blocks played, 819 from the fallback, 0 silent; 4 gaps (1238 ms in all)
+  gap 294 ms, 0.34 s after kill -9 hearing-guard
+  gap 348 ms, 0.39 s after kill -9 hearing-guard
+  gap 307 ms, 0.33 s after kill -9 hearing-guard
+  gap 289 ms, 0.38 s after kill -9 hearing-guard
 hearing chain back on the microphone

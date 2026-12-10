@@ -1,0 +1,49 @@
+# host/boot-time.sh 3: three reboots, seconds since the kernel started - 2026-12-10T07:38Z - QNX qnxmha 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+== boot 1
+  1.817 s hearing-up.sh started
+  2.492 s sound stack and openMHA staged
+  2.948 s control token made
+  3.239 s set up (unpacking only what changed, the control token, permissions); starting SLM
+  7.161 s /dev/mha registered
+hearing chain up: controlC0 pcmC0D0p pcmC0D1c pcmPreferredc pcmPreferredp virtio_mix /dev/mha
+5.134 s: the guard played its first block (sound)
+6.960 s: first block of openMHA's output played (processed sound)
+each component's start, as SLM ran it:
+  4.054 s io-snd starting
+  4.407 s io-snd: capture device up
+  4.879 s hearing-guard starting
+  5.523 s openMHA b starting
+  5.525 s openMHA a starting
+
+== boot 2
+  1.841 s hearing-up.sh started
+  2.617 s sound stack and openMHA staged
+  3.192 s control token made
+  3.497 s set up (unpacking only what changed, the control token, permissions); starting SLM
+  7.000 s /dev/mha registered
+hearing chain up: controlC0 pcmC0D0p pcmC0D1c pcmPreferredc pcmPreferredp virtio_mix /dev/mha
+4.762 s: the guard played its first block (sound)
+6.752 s: first block of openMHA's output played (processed sound)
+each component's start, as SLM ran it:
+  3.896 s io-snd starting
+  4.227 s io-snd: capture device up
+  4.545 s hearing-guard starting
+  5.286 s openMHA b starting
+  5.288 s openMHA a starting
+
+== boot 3
+  1.870 s hearing-up.sh started
+  2.412 s sound stack and openMHA staged
+  2.805 s control token made
+  3.059 s set up (unpacking only what changed, the control token, permissions); starting SLM
+  7.746 s /dev/mha registered
+hearing chain up: controlC0 pcmC0D0p pcmC0D1c pcmPreferredc pcmPreferredp virtio_mix /dev/mha
+4.679 s: the guard played its first block (sound)
+6.842 s: first block of openMHA's output played (processed sound)
+each component's start, as SLM ran it:
+  3.640 s io-snd starting
+  3.976 s io-snd: capture device up
+  4.439 s hearing-guard starting
+  5.159 s openMHA b starting
+  5.161 s openMHA a starting
+

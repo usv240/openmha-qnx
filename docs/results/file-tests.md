@@ -1,4 +1,4 @@
-# tools/levels_report.py on the recordings of target/file-tests.sh (2026-12-09)
+# tools/levels_report.py on the recordings of target/file-tests.sh (2026-12-10)
 
 Compression and output ceiling (768-sample blocks, the live configuration):
 
@@ -13,7 +13,7 @@ At every block size:
 
 | block | samples | window / FFT | processing delay | output peak, max over all steps | processing speed on the QNX VM |
 |---|---|---|---|---|---|
-| 16.0 ms | 768 | 1536 / 2048 | 21.3 ms | 0.2000 | 2.3x real time |
-| 5.3 ms | 256 | 512 / 1024 | 10.7 ms | 0.2000 | 1.9x real time |
-| 2.0 ms | 96 | 192 / 512 | 5.3 ms | 0.2000 | 0.9x real time |
-| 1.0 ms | 48 | 96 / 256 | 2.7 ms | 0.2000 | 0.6x real time |
+| 16.0 ms | 768 | 1536 / 2048 | 21.3 ms | 0.2000 | 4.0x real time |
+| 5.3 ms | 256 | 512 / 1024 | 10.7 ms | 0.2000 | 2.2x real time |
+| 2.0 ms | 96 | 192 / 512 | 5.3 ms | 0.2000 | 1.6x real time |
+| 1.0 ms | 48 | 96 / 256 | 2.7 ms | 0.2000 | 1.0x real time |

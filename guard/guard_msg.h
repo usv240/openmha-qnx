@@ -19,6 +19,9 @@
 /* Above _IO_MAX (0x1FF), so never confused with the resource-manager messages a name_open() sends. */
 #define GUARD_MSG_HELLO 0x4801u
 #define GUARD_MSG_BLOCK 0x4802u
+/* A safety alert: frames = repeats of the chime (guard_dsp.h), channels = 0, no data. Accepted only
+ * from the alert user (hearing-guard -a); the guard replies at once, before the chime is played. */
+#define GUARD_MSG_ALERT 0x4803u
 #define GUARD_MAGIC 0x31474d48u /* "HMG1" */
 
 struct guard_hdr {

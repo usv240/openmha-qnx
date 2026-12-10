@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hearing aid on QNX</title>
+<meta name="description" content="Control panel served by the QNX target: the wearer's volume and program, and the lab's view of what the guard played.">
+<style>
+/* One file, no network: the page is served by hearing-panel on the QNX target and must work with no internet.
+   Style: achromatic ledger. Chrome in ink and greys; the one hue (--hue) marks openMHA's output, the main data;
+   red appears only where something was refused or fell back. Wearer text is held at 7:1 or more. */
+:root {
+  --ground: #f2f4f7; --surface: #ffffff; --raised: #eef0f3; --active: #e4e7ec;
+  --border: #e3e6ea; --rule: #eef0f2; --control: #c9ced6;
+  --text: #0a0a0a; --muted: #474c55; --faint: #5b616b;
+  --primary: #141414; --hue: #1d5fbf; --hue-pale: #dbe6f6; --grey-data: #8a8f98;
+  --negative: #b42318; --pill-negative-bg: #ffedea; --pill-negative-ink: #831c1e;
+  --pill-positive-bg: #dcfae5; --pill-positive-ink: #04250e;
+  --pill-warning-bg: #fffbeb; --pill-warning-ink: #92400e;
+  --pill-neutral-bg: #eceef1; --pill-neutral-ink: #30343a;
+  --radius-card: 8px; --radius-control: 6px;
+  --gap: 12px; --pad: 24px; --card-pad: 20px;
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Roboto, sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, "SF Mono", Menlo, monospace;
+  --ease: cubic-bezier(.23, 1, .32, 1);
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--ground); color: var(--text); font: 400 15px/1.5 var(--font);
+  font-variant-numeric: tabular-nums; }
+::selection { background: var(--hue-pale); color: var(--text); }
+:focus-visible { outline: 2px solid var(--hue); outline-offset: 2px; border-radius: 4px; }
+button, input { font: inherit; color: inherit; }
+h1, h2, h3, p { margin: 0; }
+.muted { color: var(--muted); }
+.num { font-variant-numeric: tabular-nums; }
+[hidden] { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ---------- shell: one plain bar ---------- */
+.bar { position: sticky; top: 0; z-index: 2; background: var(--surface); border-bottom: 1px solid var(--border); }
+.bar-in { max-width: 1240px; margin: 0 auto; padding: 0 var(--pad); height: 60px; display: flex; align-items: center; gap: 28px; }
+.mark { font-weight: 700; font-size: 16px; letter-spacing: -0.01em; white-space: nowrap; }
+.mark span { font-weight: 400; color: var(--muted); margin-left: 8px; }
+.tabs { display: flex; gap: 4px; height: 100%; }
+.tab { appearance: none; background: none; border: 0; padding: 0 14px; height: 100%; cursor: pointer; font-size: 15px;
+  color: var(--muted); box-shadow: inset 0 -2px 0 transparent; transition: color .15s var(--ease), box-shadow .15s var(--ease); }
+.tab:hover { color: var(--text); }
+.tab[aria-selected="true"] { color: var(--text); font-weight: 600; box-shadow: inset 0 -2px 0 var(--text); }
+.fresh { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--grey-data); flex: none; }
+.fresh.live .dot { background: #247b50; }
+.fresh.lost .dot { background: var(--negative); }
+.fresh button { font-size: 13px; }
+
+main { max-width: 1240px; margin: 0 auto; padding: 28px var(--pad) 48px; }
+[role="tabpanel"][hidden] { display: none; }
+
+/* ---------- surfaces ---------- */
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); padding: var(--card-pad); min-width: 0; }
+.card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 14px; flex-wrap: wrap; }
+.card h2 { font-size: 16px; font-weight: 600; letter-spacing: -0.005em; }
+.card-head .meta { font-size: 13px; color: var(--muted); }
+
+.btn { appearance: none; border: 1px solid var(--control); background: var(--surface); border-radius: var(--radius-control);
+  min-height: 40px; padding: 0 16px; cursor: pointer; font-weight: 500; white-space: nowrap;
+  transition: background-color .15s var(--ease), border-color .15s var(--ease), transform .12s var(--ease); }
+.btn:hover:not(:disabled) { background: var(--raised); }
+.btn:active:not(:disabled) { transform: scale(.97); }
+.btn:disabled { color: var(--faint); background: var(--raised); border-color: var(--border); cursor: not-allowed; }
+.btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+.btn.primary:hover:not(:disabled) { background: #2b2b2b; }
+.btn.text { border: 0; background: none; min-height: 0; padding: 0; text-decoration: underline; text-underline-offset: 3px; font-weight: 500; }
+
+.pill { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 500; white-space: nowrap; }
+.pill.ok { background: var(--pill-positive-bg); color: var(--pill-positive-ink); }
+.pill.no { background: var(--pill-negative-bg); color: var(--pill-negative-ink); }
+.pill.warn { background: var(--pill-warning-bg); color: var(--pill-warning-ink); }
+.pill.neutral { background: var(--pill-neutral-bg); color: var(--pill-neutral-ink); }
+
+.skel { display: inline-block; background: var(--raised); border-radius: 4px; color: transparent !important; min-width: 3ch; }
+
+/* ---------- wearer ---------- */
+.wearer { display: grid; gap: var(--gap); grid-template-columns: repeat(12, minmax(0, 1fr)); }
+.status { grid-column: 1 / -1; padding: 28px 28px 26px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px 48px; align-items: center; }
+.hear { display: flex; flex-wrap: wrap; gap: 4px 36px; align-content: start; }
+.hear p { flex-basis: 100%; margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+.hear div { font-size: 14px; color: var(--muted); }
+.hear b { display: block; font-size: 30px; font-weight: 600; color: var(--text); letter-spacing: -0.02em; line-height: 1.15; margin-top: 4px; }
+.hear b small { font-size: 16px; font-weight: 400; color: var(--muted); margin-left: 4px; }
+.hear .to b { color: var(--hue); }
+.status[data-tone="fallback"] .hear .to b { color: var(--text); }
+.status [data-title] { font-size: 30px; line-height: 1.2; font-weight: 600; letter-spacing: -0.02em; text-wrap: balance; }
+.status p { margin-top: 10px; font-size: 18px; line-height: 1.5; color: var(--muted); max-width: 70ch; }
+.status .state { display: inline-flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 500; margin-bottom: 14px; }
+.status .state .dot { width: 10px; height: 10px; }
+.status[data-tone="ok"] .state .dot { background: #247b50; }
+.status[data-tone="fallback"] .state .dot { background: #b54708; }
+.status[data-tone="down"] .state .dot { background: var(--negative); }
+.status[data-tone="fallback"] { background: var(--pill-warning-bg); border-color: #fde68a; }
+.status[data-tone="fallback"] p { color: #5c2c05; }
+
+.vol { grid-column: span 5; display: flex; flex-direction: column; }
+.vol-figure { display: flex; align-items: baseline; gap: 8px; margin: 2px 0 18px; }
+.vol-figure output { font-size: 40px; font-weight: 600; letter-spacing: -0.02em; line-height: 1; }
+.vol-figure span { font-size: 18px; color: var(--muted); }
+.vol-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.vol-row .btn { min-height: 52px; font-size: 17px; }
+.range { margin: 22px 0 6px; }
+.range input { width: 100%; accent-color: var(--text); height: 28px; cursor: pointer; }
+.range-ends { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); }
+.note { margin-top: 14px; font-size: 14px; color: var(--muted); max-width: 60ch; }
+.vol .note { margin-top: auto; padding-top: 14px; }
+.answer { margin-top: 14px; font-size: 15px; min-height: 22px; }
+.answer:empty { display: none; }
+.answer.no { color: var(--negative); }
+.answer b { font-weight: 600; }
+
+.prog { grid-column: span 7; }
+.programs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.p-opt { appearance: none; text-align: left; background: var(--surface); border: 1px solid var(--control); border-radius: var(--radius-control);
+  padding: 14px 16px; cursor: pointer; min-height: 92px; display: flex; flex-direction: column; gap: 4px;
+  transition: border-color .15s var(--ease), background-color .15s var(--ease), transform .12s var(--ease); }
+.p-opt:hover:not(:disabled) { background: var(--raised); }
+.p-opt:active:not(:disabled) { transform: scale(.985); }
+.p-opt .p-name { font-size: 18px; font-weight: 600; display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.p-opt .p-what { font-size: 14px; color: var(--muted); line-height: 1.4; }
+.p-opt[aria-checked="true"] { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
+.p-opt:disabled { cursor: not-allowed; color: var(--faint); }
+
+.auto { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--rule); }
+.switch-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.switch-row label { font-size: 17px; font-weight: 500; cursor: pointer; }
+.switch { appearance: none; flex: none; width: 56px; height: 32px; border-radius: 999px; border: 0; padding: 0; position: relative; cursor: pointer;
+  background: var(--control); transition: background-color .2s var(--ease); }
+.switch::after { content: ""; position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 2px rgba(0,0,0,.18); transition: transform .2s var(--ease); }
+.switch[aria-checked="true"] { background: var(--text); }
+.switch[aria-checked="true"]::after { transform: translateX(24px); }
+.switch:disabled { opacity: .5; cursor: not-allowed; }
+.scene-say { margin-top: 8px; font-size: 16px; line-height: 1.5; }
+
+.history { grid-column: 1 / -1; }
+.hist { list-style: none; margin: 0; padding: 0; }
+.hist li { display: grid; grid-template-columns: 76px 1fr auto; gap: 12px; align-items: baseline; padding: 10px 0; border-top: 1px solid var(--rule); font-size: 15px; }
+.hist li:first-child { border-top: 0; padding-top: 0; }
+.hist time { color: var(--muted); font-size: 13px; }
+.hist .why { grid-column: 2 / -1; font-size: 13px; color: var(--muted); margin-top: -4px; overflow-wrap: anywhere; }
+.empty { font-size: 15px; color: var(--muted); }
+.hist li.empty { display: block; border: 0; padding: 0; }
+
+/* ---------- lab ---------- */
+.lab { display: grid; gap: var(--gap); grid-template-columns: repeat(12, minmax(0, 1fr)); }
+.lab-title { grid-column: 1 / -1; display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap; padding: 4px 0 8px; }
+.lab-title [data-title] { font-size: 24px; font-weight: 600; letter-spacing: -0.015em; }
+.lab-title p { margin-top: 6px; font-size: 15px; color: var(--muted); max-width: 78ch; }
+.lab-title p b { color: var(--text); font-weight: 600; }
+
+.strip-card { grid-column: 1 / -1; }
+.legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.strip { display: grid; grid-template-columns: 168px 1fr; row-gap: 6px; column-gap: 14px; align-items: center; }
+.lane-name { font-size: 14px; line-height: 1.3; }
+.lane-name small { display: block; font-size: 12px; color: var(--muted); }
+.lane { height: 30px; background: var(--raised); border-radius: 4px; overflow: hidden; }
+.lane svg { display: block; width: 100%; height: 100%; }
+.axis { grid-column: 2; display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+.strip-say { margin-top: 14px; font-size: 14px; color: var(--muted); }
+
+.levels { grid-column: span 7; }
+.chart svg { display: block; width: 100%; height: 300px; overflow: visible; }
+.levels { display: flex; flex-direction: column; }
+.levels .note { margin-top: auto; padding-top: 14px; }
+.chart text { font: 12px var(--font); fill: var(--muted); }
+.lv-now { display: flex; gap: 32px; margin-top: 12px; flex-wrap: wrap; }
+.lv-now div { font-size: 13px; color: var(--muted); }
+.lv-now b { display: block; font-size: 22px; font-weight: 500; color: var(--text); letter-spacing: -0.01em; }
+
+.counts { grid-column: span 5; }
+.dl { display: grid; grid-template-columns: 1fr auto; margin: 0; }
+.dl dt, .dl dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--rule); font-size: 14px; }
+.dl dt { color: var(--muted); }
+.dl dd { text-align: right; font-weight: 500; }
+.dl dt:first-of-type, .dl dd:first-of-type { border-top: 0; padding-top: 0; }
+.dl dd.zero { color: var(--muted); font-weight: 400; }
+
+.col5 { grid-column: span 5; display: flex; flex-direction: column; gap: var(--gap); }
+.col5 .attack { flex: 1; }
+.col7 { grid-column: span 7; display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
+.col7 .logcard { flex: 1; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th { font-weight: 500; font-size: 12px; color: var(--muted); text-align: left; padding: 0 0 8px; }
+td { padding: 9px 0; border-top: 1px solid var(--rule); vertical-align: baseline; }
+th.num, td.num { text-align: right; }
+td + td, th + th { padding-left: 16px; }
+td .sub { display: block; font-size: 12px; color: var(--muted); }
+.gtable td.num { font-size: 15px; }
+
+.attack p { font-size: 14px; color: var(--muted); max-width: 60ch; }
+.attack .reply { margin-top: 16px; }
+.attack .btn { margin-top: 14px; }
+.reply { font-size: 14px; }
+.reply code, .log { font-family: var(--mono); font-size: 12.5px; }
+.reply code { display: block; margin-top: 6px; background: var(--raised); border-radius: 4px; padding: 10px 12px; overflow-wrap: anywhere; color: var(--text); }
+
+.log { margin: 0; padding: 0; list-style: none; line-height: 1.55; }
+.log li { padding: 3px 0; overflow-wrap: anywhere; }
+.log li.bad { color: var(--negative); }
+
+footer { max-width: 1240px; margin: 0 auto; padding: 0 var(--pad) 40px; font-size: 13px; color: var(--muted); }
+
+/* ---------- tablet and phone ---------- */
+@media (max-width: 1000px) {
+  .status { grid-template-columns: 1fr; }
+  .vol, .prog, .history, .levels, .counts, .col7 { grid-column: 1 / -1; }
+  .col5 { grid-column: 1 / -1; }
+}
+@media (max-width: 640px) {
+  :root { --pad: 16px; --card-pad: 16px; }
+  .bar-in { gap: 12px; height: 56px; }
+  .mark span { display: none; }
+  .fresh .label { display: none; }
+  main { padding-top: 16px; }
+  .status { padding: 20px; }
+  .status { grid-template-columns: 1fr; }
+  .status [data-title] { font-size: 24px; }
+  .hear b { font-size: 24px; }
+  .status p { font-size: 16px; }
+  .programs { grid-template-columns: 1fr; }
+  .p-opt { min-height: 0; }
+  .strip { grid-template-columns: 1fr; row-gap: 4px; }
+  .lane-name { margin-top: 6px; }
+  .axis { grid-column: 1; }
+  .hist li { grid-template-columns: 64px 1fr; }
+  .hist li .pill { grid-column: 2; justify-self: start; }
+  .procs .uidcol { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::after { transition: none !important; }
+}
+</style>
+</head>
+<body>
+<header class="bar">
+  <div class="bar-in">
+    <div class="mark">openmha-qnx<span>hearing aid on QNX 8.0</span></div>
+    <nav class="tabs" role="tablist" aria-label="Panel">
+      <button class="tab" role="tab" id="tab-wearer" aria-controls="wearer" aria-selected="true">Wearer</button>
+      <button class="tab" role="tab" id="tab-lab" aria-controls="lab" aria-selected="false" tabindex="-1">Lab</button>
+    </nav>
+    <div class="fresh" id="fresh" aria-live="polite"><span class="dot"></span><span class="label" id="freshText">Connecting</span></div>
+  </div>
+</header>
+
+<main>
+  <!-- ================= WEARER ================= -->
+  <section id="wearer" role="tabpanel" aria-labelledby="tab-wearer" class="wearer">
+    <div class="card status" id="status" data-tone="wait" aria-live="polite">
+      <div>
+      <div class="state"><span class="dot"></span><span id="stateWord">Connecting</span></div>
+      <h1 id="say" data-title>Reading the hearing aid</h1>
+      <p id="sayMore">The panel asks the QNX target four times a second.</p>
+      </div>
+      <div class="hear" aria-label="Sound level now">
+        <div>Around you<b id="hearIn">-</b></div>
+        <div class="to">To your ears<b id="hearOut">-</b></div>
+        <p>Nominal dB SPL, not measured at the ear</p>
+      </div>
+    </div>
+
+    <section class="card vol" aria-labelledby="h-vol">
+      <div class="card-head"><h2 id="h-vol">Volume</h2><span class="meta">Both ears</span></div>
+      <div class="vol-figure"><output id="volOut" class="skel">-10</output><span>dB</span></div>
+      <div class="vol-row">
+        <button class="btn" id="volDown">Quieter</button>
+        <button class="btn" id="volUp">Louder</button>
+      </div>
+      <div class="range">
+        <label class="sr" for="volRange">Volume in dB</label>
+        <input type="range" id="volRange" min="-40" max="0" step="1" value="-10">
+        <div class="range-ends"><span>-40 dB</span><span>0 dB</span></div>
+      </div>
+      <p class="answer" id="volAnswer" aria-live="polite"></p>
+      <p class="note">Your fitter set the range: -40 to 0 dB. The hearing aid itself refuses anything outside it, whoever asks.</p>
+    </section>
+
+    <section class="card prog" aria-labelledby="h-prog">
+      <div class="card-head"><h2 id="h-prog">Program</h2><span class="meta" id="progMeta"></span></div>
+      <div class="programs" role="radiogroup" aria-labelledby="h-prog" id="programs"></div>
+      <p class="answer" id="progAnswer" aria-live="polite"></p>
+      <div class="auto" role="group" aria-labelledby="autoLabel">
+      <div class="switch-row">
+        <label for="autoSw" id="autoLabel">Choose the program for me automatically</label>
+        <button class="switch" role="switch" id="autoSw" aria-checked="false" aria-labelledby="autoLabel"></button>
+      </div>
+      <p class="scene-say" id="sceneSay">Waiting for the scene classifier.</p>
+      <p class="note">A small learned model listens to the same microphone and asks for a program like any other client, so the same rules apply to it.</p>
+      </div>
+    </section>
+
+    <section class="card history" aria-labelledby="h-hist">
+      <div class="card-head"><h2 id="h-hist">Your changes</h2><span class="meta">This visit</span></div>
+      <ul class="hist" id="hist"><li class="empty">No changes yet. Each one appears here with the hearing aid's answer, including refusals.</li></ul>
+    </section>
+  </section>
+
+  <!-- ================= LAB ================= -->
+  <section id="lab" role="tabpanel" aria-labelledby="tab-lab" class="lab" hidden>
+    <div class="lab-title">
+      <div>
+        <h1 data-title>What the wearer heard</h1>
+        <p id="finding">Reading the guard's counters.</p>
+      </div>
+    </div>
+
+    <section class="card strip-card" aria-labelledby="h-strip">
+      <div class="card-head">
+        <h2 id="h-strip">Who made each block, last 60 s</h2>
+        <div class="legend"><span><i style="background:var(--hue)"></i>openMHA output played</span><span><i style="background:var(--text)"></i>Guard's fallback played</span></div>
+      </div>
+      <div class="strip" id="strip">
+        <div class="lane-name">openMHA A<small id="pidA">pid -</small></div><div class="lane"><svg id="laneA" viewBox="0 0 600 30" preserveAspectRatio="none" role="img" aria-label="Blocks played from openMHA A"></svg></div>
+        <div class="lane-name">openMHA B<small id="pidB">pid -</small></div><div class="lane"><svg id="laneB" viewBox="0 0 600 30" preserveAspectRatio="none" role="img" aria-label="Blocks played from openMHA B"></svg></div>
+        <div class="lane-name">Fallback<small>unprocessed, limited</small></div><div class="lane"><svg id="laneF" viewBox="0 0 600 30" preserveAspectRatio="none" role="img" aria-label="Blocks played from the guard's fallback"></svg></div>
+        <div class="axis"><span>60 s ago</span><span>45</span><span>30</span><span>15</span><span>now</span></div>
+      </div>
+      <p class="strip-say" id="stripSay">The strip fills as the guard reports, every half second.</p>
+    </section>
+
+    <section class="card levels chart" aria-labelledby="h-lv">
+      <div class="card-head">
+        <h2 id="h-lv">Levels, last 60 s</h2>
+        <div class="legend"><span><i style="background:var(--grey-data)"></i>Microphone</span><span><i style="background:var(--hue)"></i>openMHA output</span></div>
+      </div>
+      <svg id="lvChart" viewBox="0 0 640 300" preserveAspectRatio="none" role="img" aria-label="Input and output level over the last 60 seconds"></svg>
+      <div class="lv-now">
+        <div>Microphone<b id="lvIn">-</b></div>
+        <div>Output<b id="lvOut">-</b></div>
+        <div>Output ceiling<b id="ceil">-</b></div>
+      </div>
+      <p class="note">Nominal dB SPL: the input is calibrated to 100 dB at full scale. Below 20 dB reads as silence.</p>
+    </section>
+
+    <section class="card counts" aria-labelledby="h-c">
+      <div class="card-head"><h2 id="h-c">Guard counters</h2><span class="meta" id="cAge"></span></div>
+      <dl class="dl" id="counters"></dl>
+    </section>
+
+    <div class="col5">
+    <section class="card gains" aria-labelledby="h-g">
+      <div class="card-head"><h2 id="h-g">Gain table in use</h2><span class="meta" id="gName"></span></div>
+      <table class="gtable">
+        <thead><tr><th>Band</th><th class="num">Soft (0 dB)</th><th class="num">Speech (40 dB)</th><th class="num">Loud (80 dB)</th></tr></thead>
+        <tbody id="gBody"><tr><td colspan="4" class="muted">Reading openMHA.</td></tr></tbody>
+      </table>
+      <p class="note">dB of gain at each input level. Every entry must lie between -10 and 30 dB, or /dev/mha refuses the table.</p>
+    </section>
+
+    <section class="card attack" aria-labelledby="h-a">
+      <div class="card-head"><h2 id="h-a">Try an unsafe change</h2></div>
+      <div>
+        <p>Sends what a corrupted or hostile client would: a gain table of 40 dB in every band, 10 dB over the fitted maximum. The panel has no privilege of its own, so /dev/mha decides, exactly as it would for any other writer.</p>
+        <button class="btn primary" id="unsafe">Send a 40 dB gain table</button>
+      </div>
+      <div class="reply" id="unsafeReply" aria-live="polite"><p class="muted">It will write this one line to /dev/mha, as any client could:</p><code>mha.mhachain.overlapadd.mhachain.dc.gtdata=[[40 30 20];[40 30 20];[40 30 20];[40 30 20]]</code><p class="muted" style="margin-top:10px">Expected: refused with &ldquo;Operation not permitted&rdquo;, and the gain table above unchanged. The answer will replace this text.</p></div>
+    </section>
+
+    </div>
+
+    <div class="col7">
+    <section class="card procs" aria-labelledby="h-p">
+      <div class="card-head"><h2 id="h-p">Processes in the chain</h2><span class="meta">Each runs as its own user; read from /proc as this page's user</span></div>
+      <table>
+        <thead><tr><th>Process</th><th>Job</th><th class="num">pid</th><th class="num uidcol">uid</th></tr></thead>
+        <tbody id="pBody"><tr><td colspan="4" class="muted">Reading /proc.</td></tr></tbody>
+      </table>
+    </section>
+
+    <section class="card logcard" aria-labelledby="h-log">
+      <div class="card-head"><h2 id="h-log">Guard log</h2><span class="meta">/tmp/hearing-guard.log, last 8 lines</span></div>
+      <ul class="log" id="log"><li class="muted">Reading the log.</li></ul>
+    </section>
+    </div>
+
+  </section>
+</main>
+<footer>A software port and a demonstration on QNX 8.0. Not a medical device, not fitted or validated for anyone's hearing.</footer>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const WINDOW_S = 60, POLL_MS = 250, STEP = 3;
+const ROLE = { 1500: "openMHA", 1501: "hearing-guard", 1502: "mha-resmgr (/dev/mha)", 1503: "hearing-scene", 1504: "hearing-panel" };
+const JOB = { 1501: "Plays every block: deadline, fallback, ceiling", 1502: "Rules for every change, whoever asks",
+  1503: "Scene classifier (learned model), priority 8", 1504: "This page; priority 10, no privileges" };
+const lanes = [0, 0]; /* the two openMHA pids, each kept in its lane across the other's restart */
+const fmt = (n) => (n == null || isNaN(n)) ? "-" : Math.round(n).toLocaleString("en-US");
+const sign = (n) => (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n);
+const nums = (s) => (String(s || "").match(/-?\d+(\.\d+)?/g) || []).map(Number);
+const clock = (t) => new Date(t * 1000).toTimeString().slice(0, 8);
+const cap = (s) => s ? s[0].toUpperCase() + s.slice(1) : s;
+
+let S = null, lastOk = 0, failing = false, busy = false;
+const lv = [];      /* {t, in, out} per poll */
+const segs = [];    /* {t0, t1, a, b, f, n} per guard status update */
+let prevG = null;
+
+/* ---------- tabs ---------- */
+const tabs = [$("tab-wearer"), $("tab-lab")];
+function show(tab) {
+  tabs.forEach((t) => { const on = t === tab; t.setAttribute("aria-selected", on); t.tabIndex = on ? 0 : -1; $(t.getAttribute("aria-controls")).hidden = !on; });
+  history.replaceState(null, "", tab.id === "tab-lab" ? "#lab" : "#wearer");
+  /* one h1 on the screen: the visible tab's title */
+  document.querySelectorAll("[data-title]").forEach((h) => {
+    const want = $(tab.getAttribute("aria-controls")).contains(h) ? "H1" : "H2";
+    if (h.tagName === want) return;
+    const n = document.createElement(want);
+    [...h.attributes].forEach((a) => n.setAttribute(a.name, a.value));
+    n.innerHTML = h.innerHTML; h.replaceWith(n);
+  });
+  render();
+}
+tabs.forEach((t, i) => {
+  t.addEventListener("click", () => show(t));
+  t.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") { const n = tabs[(i + 1) % 2]; n.focus(); show(n); e.preventDefault(); }
+  });
+});
+if (location.hash === "#lab") show(tabs[1]);
+
+/* ---------- the target ---------- */
+async function post(path, body) {
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", "X-Hearing-Panel": "1" }, body });
+  if (!r.ok) throw new Error((await r.text()).trim() || "HTTP " + r.status);
+  return r.json();
+}
+async function poll() {
+  try {
+    const r = await fetch("/api/state", { cache: "no-store" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    S = await r.json();
+    lastOk = Date.now(); failing = false;
+    record(S);
+  } catch (e) {
+    failing = true;
+  }
+  render();
+  setTimeout(poll, POLL_MS);
+}
+
+/* history for the strip and the level chart */
+function record(s) {
+  const t = s.time, g = s.guard || {};
+  const lvl = (v) => { const n = nums(v); return n.length ? Math.max(...n) : NaN; }; /* "[-31.2 -30.8]": the louder ear */
+  const lin = lvl(s.mha && s.mha.in_db), lout = lvl(s.mha && s.mha.out_db);
+  lv.push({ t, in: isFinite(lin) && lin > 20 ? lin : null, out: isFinite(lout) && lout > 20 ? lout : null });
+  while (lv.length && lv[0].t < t - WINDOW_S) lv.shift();
+
+  const blocks = +g.blocks;
+  if (!isFinite(blocks)) { prevG = null; return; }
+  const cur = { t, blocks, processed: +g.processed, fallback: +g.fallback, cov: +g.covered_by_standby || 0, pid: +g.client_pid };
+  if (prevG && blocks !== prevG.blocks) {
+    const n = blocks - prevG.blocks;
+    if (n > 0 && n < 2000) {
+      updateLanes(s);
+      const pidA = lanes[0], pidB = lanes[1];
+      const dp = Math.max(0, cur.processed - prevG.processed), df = Math.max(0, cur.fallback - prevG.fallback);
+      const dc = Math.min(dp, Math.max(0, cur.cov - prevG.cov));
+      const onA = cur.pid === pidA, onB = cur.pid === pidB;
+      const own = dp - dc;
+      segs.push({ t0: prevG.t, t1: t, n,
+        a: (onA ? own : onB ? dc : 0) / n, b: (onB ? own : onA ? dc : 0) / n, f: df / n });
+    }
+  }
+  if (!prevG || blocks !== prevG.blocks) prevG = cur;
+  while (segs.length && segs[0].t1 < t - WINDOW_S) segs.shift();
+}
+function mhaPids(s) { return (s.processes || []).filter((p) => p.uid === 1500).map((p) => p.pid); }
+function updateLanes(s) {
+  const live = mhaPids(s);
+  for (let i = 0; i < 2; i++) if (lanes[i] && !live.includes(lanes[i])) lanes[i] = 0;
+  live.filter((p) => !lanes.includes(p)).sort((x, y) => x - y).forEach((p) => { const i = lanes.indexOf(0); if (i >= 0) lanes[i] = p; });
+}
+
+/* ---------- reading the state ---------- */
+const SCENE = { quiet: "like a quiet room", everyday: "like an everyday place", noisy: "like a noisy place", music: "like music" };
+const like = (sc) => SCENE[sc] || sc;
+function program(s) {
+  const now = nums(s.mha && s.mha.gtdata).join(" ");
+  if (!now) return null;
+  const p = (s.programs || []).find((x) => nums(x.table).join(" ") === now);
+  return p ? p.name : "custom";
+}
+function volume(s) { const v = nums(s.mha && s.mha.volume); return v.length ? v[0] : null; }
+function guardFresh(s) { const g = s.guard || {}; return g.mode && (g._age_s == null || g._age_s <= 3); }
+
+/* ---------- render ---------- */
+function render() {
+  renderFresh();
+  if (!S) return;
+  renderWearer(S);
+  if (!$("lab").hidden) renderLab(S);
+}
+
+function renderFresh() {
+  const f = $("fresh"), txt = $("freshText");
+  f.classList.toggle("live", !failing && !!S);
+  f.classList.toggle("lost", failing);
+  if (failing) {
+    txt.textContent = lastOk ? "Not reaching the target since " + new Date(lastOk).toTimeString().slice(0, 8) : "Not reaching the target";
+  } else if (S) {
+    txt.textContent = "Live from the QNX target, " + clock(S.time);
+  }
+}
+
+function setStatus(tone, word, head, more) {
+  const st = $("status");
+  st.dataset.tone = tone;
+  $("stateWord").textContent = word;
+  $("say").textContent = head;
+  $("sayMore").textContent = more;
+}
+
+function renderWearer(s) {
+  const g = s.guard || {}, prog = program(s), vol = volume(s), reach = !!s.mha_reachable;
+  const progName = prog === "custom" ? "a custom table" : prog ? cap(prog) + " program" : null;
+  const setting = [progName, vol != null ? "volume " + sign(vol) + " dB" : null].filter(Boolean).join(", ");
+
+  if (failing) {
+    setStatus("down", "Panel offline", "The panel cannot reach the hearing aid",
+      "Sound is not affected: the panel is outside the audio path. It tries again four times a second.");
+  } else if (!guardFresh(s)) {
+    setStatus("down", "Restarting", "Sound is restarting",
+      "The guard, which plays every block, has not reported for " + (g._age_s != null ? g._age_s + " s" : "a moment") + ". The supervisor restarts it by itself; it usually takes under a second.");
+  } else if (g.mode === "fallback") {
+    setStatus("fallback", "Unprocessed sound", "You hear your surroundings unprocessed, at your usual loudness",
+      "openMHA did not answer in time, so the guard plays the microphone through a compressor and the output ceiling. Processing returns by itself" + (setting ? ", with " + setting + "." : "."));
+  } else {
+    const standby = +g.openmha_connected >= 2;
+    setStatus("ok", "Normal", "Processing sound for your hearing",
+      (setting ? cap(setting) + ". " : "") + (standby ? "A second openMHA is ready to take over the same block if the first one fails." : "One openMHA is running; the second is starting."));
+  }
+
+  const last = lv[lv.length - 1] || {};
+  const db = (v) => v == null ? "quiet" : Math.round(v) + "<small>dB</small>";
+  $("hearIn").innerHTML = failing ? "-" : db(last.in);
+  $("hearOut").innerHTML = failing ? "-" : db(last.out);
+
+  /* volume */
+  const vo = $("volOut");
+  vo.classList.toggle("skel", vol == null);
+  vo.textContent = vol == null ? "-" : sign(vol);
+  const r = $("volRange");
+  if (vol != null && document.activeElement !== r && !busy) r.value = vol;
+  const lock = busy || failing || !reach;
+  $("volDown").disabled = lock || vol == null || vol <= -40;
+  $("volUp").disabled = lock || vol == null || vol >= 0;
+  r.disabled = lock;
+
+  /* programs */
+  const box = $("programs");
+  if (!box.children.length && s.programs) {
+    s.programs.forEach((p) => {
+      const b = document.createElement("button");
+      b.className = "p-opt"; b.setAttribute("role", "radio"); b.dataset.name = p.name;
+      b.innerHTML = '<span class="p-name"><span></span><span class="pill neutral" hidden>In use</span></span><span class="p-what"></span>';
+      b.querySelector(".p-name span").textContent = cap(p.name);
+      b.querySelector(".p-what").textContent = p.what;
+      b.addEventListener("click", () => setProgram(p.name));
+      box.appendChild(b);
+    });
+  }
+  [...box.children].forEach((b) => {
+    const on = b.dataset.name === prog;
+    b.setAttribute("aria-checked", on); b.tabIndex = on || (!prog && b === box.firstChild) ? 0 : -1;
+    b.querySelector(".pill").hidden = !on;
+    b.disabled = lock;
+  });
+  $("progMeta").textContent = prog === "custom" ? "A table none of these matches is in use" : !reach ? "/dev/mha is not answering" : "";
+
+  /* automatic program */
+  const sc = s.scene || {}, sw = $("autoSw");
+  sw.setAttribute("aria-checked", !!s.auto);
+  sw.disabled = busy || failing;
+  let say;
+  if (!sc.scene) say = "The scene classifier is not reporting.";
+  else if (!s.auto || sc.state === "off") say = "Off. Your program stays as you set it. The classifier still listens: it thinks it sounds " + like(sc.scene) + " here (" + Math.round(sc.confidence * 100) + "% sure).";
+  else if (sc.state === "paused") say = "Paused, because you chose a program by hand. It sounds " + like(sc.scene) + " (" + Math.round(sc.confidence * 100) + "% sure); automatic changes resume after a while.";
+  else say = "On. It sounds " + like(sc.scene) + " here (" + Math.round(sc.confidence * 100) + "% sure). " + fmt(sc.changes) + " change" + (+sc.changes === 1 ? "" : "s") + " so far, " + fmt(sc.refused) + " refused.";
+  $("sceneSay").textContent = say;
+}
+
+function renderLab(s) {
+  const g = s.guard || {};
+  const nPlayed = +g.blocks, byM = +g.processed, byF = +g.fallback, silent = +g.silent_blocks;
+  $("finding").innerHTML = isFinite(nPlayed)
+    ? "<b>" + fmt(nPlayed) + " blocks of 16 ms played since the guard started, " + (silent === 0 ? "none of them silent" : fmt(silent) + " silent") + ".</b> openMHA made " + fmt(byM) +
+      " (" + (nPlayed ? (100 * byM / nPlayed).toFixed(1) : "0") + "%); the guard's fallback covered " + fmt(byF) + ", the longest stretch " + fmt(g.longest_fallback_ms) + " ms. The standby covered " + fmt(g.covered_by_standby) + " block" + (+g.covered_by_standby === 1 ? "" : "s") + " the played openMHA missed."
+    : "The guard is not reporting.";
+
+  /* strip */
+  updateLanes(s);
+  const played = +g.client_pid;
+  [["pidA", lanes[0]], ["pidB", lanes[1]]].forEach(([id, p]) => { $(id).textContent = p ? "pid " + p + (p === played ? ", played now" : ", standby") : "not running"; });
+  const tEnd = s.time, x = (t) => Math.max(0, Math.min(600, 600 * (1 - (tEnd - t) / WINDOW_S)));
+  const lane = (key, color) => segs.map((sg) => {
+    const v = sg[key]; if (!(v > 0.001)) return "";
+    const h = Math.max(4, 30 * Math.min(1, v));
+    return '<rect x="' + x(sg.t0).toFixed(1) + '" y="' + (30 - h).toFixed(1) + '" width="' + Math.max(0.8, x(sg.t1) - x(sg.t0)).toFixed(1) + '" height="' + h.toFixed(1) + '" fill="' + color + '"/>';
+  }).join("");
+  $("laneA").innerHTML = lane("a", "var(--hue)");
+  $("laneB").innerHTML = lane("b", "var(--hue)");
+  $("laneF").innerHTML = lane("f", "var(--text)");
+  const tot = segs.reduce((o, sg) => { o.n += sg.n; o.a += sg.a * sg.n; o.b += sg.b * sg.n; o.f += sg.f * sg.n; return o; }, { n: 0, a: 0, b: 0, f: 0 });
+  $("stripSay").textContent = tot.n
+    ? "In this window: " + fmt(tot.n) + " blocks, " + fmt(tot.a) + " from A, " + fmt(tot.b) + " from B, " + fmt(tot.f) + " from the fallback. Bar height is the share of blocks in each half-second report."
+    : "The strip fills as the guard reports, every half second.";
+
+  /* levels */
+  drawLevels(tEnd);
+  const last = lv[lv.length - 1] || {};
+  $("lvIn").textContent = last.in != null ? last.in.toFixed(1) + " dB" : "silent";
+  $("lvOut").textContent = last.out != null ? last.out.toFixed(1) + " dB" : "silent";
+  const c = parseFloat(g.ceiling);
+  $("ceil").textContent = isFinite(c) ? c.toFixed(2) + " full scale" : "-";
+
+  /* counters */
+  const rows = [
+    ["Blocks played", g.blocks], ["By openMHA", g.processed], ["By the fallback", g.fallback],
+    ["Covered by the standby", g.covered_by_standby], ["Broken blocks refused (NaN, over full scale)", g.broken_blocks],
+    ["Late blocks", g.late], ["Silent blocks", g.silent_blocks], ["Hung openMHA stopped by the watchdog", g.watchdog_kills],
+    ["Waits for a starved openMHA", g.starved_waits], ["Sound device restarts", g.device_restarts],
+    ["Delay, microphone to speaker", g.end_to_end_ms != null ? parseFloat(g.end_to_end_ms).toFixed(1) + " ms" : null],
+  ];
+  $("counters").innerHTML = rows.map(([k, v]) => {
+    const n = typeof v === "string" && / ms$/.test(v) ? v : (v == null || v === "" ? null : +v);
+    const shown = n == null ? "-" : typeof n === "number" ? fmt(n) : n;
+    return "<dt>" + k + "</dt><dd class=\"num" + (n === 0 || n == null ? " zero" : "") + "\">" + shown + "</dd>";
+  }).join("");
+  $("cAge").textContent = g._age_s != null ? "updated " + g._age_s + " s ago" : "";
+
+  /* gain table */
+  const gt = nums(s.mha && s.mha.gtdata), prog = program(s);
+  $("gName").textContent = prog ? (prog === "custom" ? "Custom" : cap(prog)) : "";
+  const bands = ["Left, below 2 kHz", "Left, above 2 kHz", "Right, below 2 kHz", "Right, above 2 kHz"];
+  $("gBody").innerHTML = gt.length === 12
+    ? bands.map((b, i) => "<tr><td>" + b + "</td>" + [0, 1, 2].map((j) => '<td class="num">' + sign(gt[i * 3 + j]) + "</td>").join("") + "</tr>").join("")
+    : '<tr><td colspan="4" class="muted">openMHA is not answering through /dev/mha.</td></tr>';
+
+  /* processes */
+  const ps = (s.processes || []).slice().sort((x, y) => x.uid - y.uid || x.pid - y.pid);
+  const job = (p) => p.uid === 1500 ? (p.pid === played ? "Hearing-aid processing, played now" : "The same processing, hot standby") : JOB[p.uid] || "";
+  const want = [1500, 1500, 1501, 1502, 1503];
+  const missing = want.filter((u, i) => ps.filter((p) => p.uid === u).length < want.slice(0, i + 1).filter((x) => x === u).length);
+  $("pBody").innerHTML = ps.map((p) =>
+    "<tr><td>" + esc(ROLE[p.uid]) + "</td><td>" + esc(job(p)) + '</td><td class="num">' + p.pid + '</td><td class="num uidcol">' + p.uid + "</td></tr>").join("") +
+    missing.map((u) => "<tr><td>" + esc(ROLE[u]) + '</td><td><span class="pill warn">Not running</span> the supervisor restarts it</td><td class="num">-</td><td class="num uidcol">' + u + "</td></tr>").join("") +
+    '<tr><td class="muted">' + fmt(s.root_processes) + ' root processes</td><td class="muted" colspan="3">Including slm and io-snd. Their names are hidden from this page: its user may not read another user\'s /proc entries.</td></tr>';
+
+  /* log */
+  const lines = (s.log || []).slice(-8);
+  $("log").innerHTML = lines.length ? lines.map((l) => '<li class="' + (/refus|killed|hung|abort|lost|error/i.test(l) ? "bad" : "") + '">' + esc(l) + "</li>").join("") : '<li class="muted">The log is empty.</li>';
+}
+
+function drawLevels(tEnd) {
+  const W = 640, H = 300, L = 34, R = 6, T = 8, B = 22, lo = 20, hi = 100;
+  const x = (t) => L + (W - L - R) * (1 - (tEnd - t) / WINDOW_S);
+  const y = (v) => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
+  let o = "";
+  [20, 40, 60, 80, 100].forEach((v) => {
+    o += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="#e3e6ea" stroke-dasharray="' + (v === 20 ? "0" : "3 4") + '"/>';
+    o += '<text x="' + (L - 8) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + v + "</text>";
+  });
+  [60, 45, 30, 15, 0].forEach((a) => { o += '<text x="' + x(tEnd - a) + '" y="' + (H - 4) + '" text-anchor="' + (a === 60 ? "start" : a === 0 ? "end" : "middle") + '">' + (a === 0 ? "now" : a + " s") + "</text>"; });
+  const path = (k) => { let d = "", pen = false; lv.forEach((p) => { if (p[k] == null) { pen = false; return; } d += (pen ? "L" : "M") + x(p.t).toFixed(1) + " " + y(Math.min(hi, p[k])).toFixed(1); pen = true; }); return d; };
+  o += '<path d="' + path("in") + '" fill="none" stroke="var(--grey-data)" stroke-width="1.5" vector-effect="non-scaling-stroke"/>';
+  o += '<path d="' + path("out") + '" fill="none" stroke="var(--hue)" stroke-width="2" vector-effect="non-scaling-stroke"/>';
+  if (!lv.some((p) => p.in != null || p.out != null)) o += '<text x="' + ((L + W) / 2) + '" y="' + (H / 2) + '" text-anchor="middle">Silence in this window: no input above 20 dB.</text>';
+  $("lvChart").innerHTML = o;
+}
+
+function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]); }
+
+/* ---------- changes ---------- */
+function answer(el, res, okText) {
+  el.className = "answer" + (res.ok ? "" : " no");
+  if (res.ok) el.innerHTML = "<b>Done.</b> " + esc(okText);
+  else el.innerHTML = "<b>Refused.</b> " + esc(explain(res));
+}
+function explain(res) {
+  if (/not permitted/i.test(res.error || "")) return "The hearing aid's rules do not allow this" + (res.reply ? ": " + res.reply : ".");
+  return (res.error || "No answer") + (res.reply ? ": " + res.reply : "");
+}
+function logChange(what, res) {
+  const ul = $("hist");
+  if (ul.querySelector(".empty")) ul.innerHTML = "";
+  const li = document.createElement("li");
+  li.innerHTML = '<time></time><span></span><span class="pill ' + (res.ok ? "ok" : "no") + '">' + (res.ok ? "Done" : "Refused") + '</span>' + (res.ok ? "" : '<span class="why"></span>');
+  li.querySelector("time").textContent = new Date().toTimeString().slice(0, 8);
+  li.children[1].textContent = what;
+  if (!res.ok) li.querySelector(".why").textContent = explain(res);
+  ul.prepend(li);
+  while (ul.children.length > 6) ul.lastChild.remove();
+}
+async function run(fn) {
+  if (busy) return;
+  busy = true; render();
+  try { await fn(); } finally { busy = false; render(); }
+}
+function setVolume(db) {
+  db = Math.round(db);
+  run(async () => {
+    let res;
+    try { res = await post("/api/volume", "db=" + db); } catch (e) { res = { ok: false, error: e.message }; }
+    answer($("volAnswer"), res, "Volume " + sign(db) + " dB.");
+    logChange("Volume to " + sign(db) + " dB", res);
+    if (res.ok && S) S.mha.volume = "[" + db + " " + db + "]";
+  });
+}
+function setProgram(name) {
+  run(async () => {
+    let res;
+    try { res = await post("/api/program", "name=" + encodeURIComponent(name)); } catch (e) { res = { ok: false, error: e.message }; }
+    answer($("progAnswer"), res, cap(name) + " program.");
+    logChange(cap(name) + " program", res);
+  });
+}
+$("volDown").addEventListener("click", () => { const v = volume(S); if (v != null) setVolume(Math.max(-40, v - STEP)); });
+$("volUp").addEventListener("click", () => { const v = volume(S); if (v != null) setVolume(Math.min(0, v + STEP)); });
+$("volRange").addEventListener("change", (e) => setVolume(+e.target.value));
+$("volRange").addEventListener("input", (e) => { $("volOut").textContent = sign(+e.target.value); });
+$("programs").addEventListener("keydown", (e) => {
+  const opts = [...$("programs").children], i = opts.indexOf(document.activeElement);
+  if (i < 0) return;
+  const d = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+  if (d) { opts[(i + d + opts.length) % opts.length].focus(); e.preventDefault(); }
+});
+$("autoSw").addEventListener("click", () => {
+  const on = $("autoSw").getAttribute("aria-checked") !== "true";
+  run(async () => {
+    let res;
+    try { res = await post("/api/auto", "on=" + (on ? 1 : 0)); } catch (e) { res = { ok: false, error: e.message }; }
+    if (res.ok && S) S.auto = on;
+    logChange("Automatic program " + (on ? "on" : "off"), res);
+  });
+});
+$("unsafe").addEventListener("click", () => run(async () => {
+  const before = nums(S && S.mha && S.mha.gtdata).join(" ");
+  let res, after = null;
+  try { res = await post("/api/unsafe", ""); } catch (e) { res = { ok: false, error: e.message }; }
+  try { const r = await fetch("/api/state", { cache: "no-store" }); after = nums((await r.json()).mha.gtdata).join(" "); } catch (e) { /* shown as unknown */ }
+  const same = after == null ? "The panel could not read the table back." : after === before ? "Read back afterwards: the gain table in use is unchanged." : "Read back afterwards: the gain table changed.";
+  const box = $("unsafeReply");
+  const when = new Date().toTimeString().slice(0, 8);
+  box.innerHTML = res.ok
+    ? '<p><span class="pill no">Accepted</span> at ' + when + '. This should not happen: the rules did not stop a 40 dB table.</p>'
+    : '<p><span class="pill ok">Refused</span> at ' + when + ', as it should be: ' + esc(res.error || "no answer") + '.</p>' +
+      (res.sent ? '<p class="muted" style="margin-top:10px">Sent to /dev/mha</p><code>' + esc(res.sent) + "</code>" : "") +
+      (res.reply ? '<p class="muted" style="margin-top:10px">Its answer</p><code>' + esc(res.reply) + "</code>" : "") +
+      '<p style="margin-top:10px">' + esc(same) + "</p>";
+}));
+
+poll();
+</script>
+</body>
+</html>

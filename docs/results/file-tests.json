@@ -43,8 +43,8 @@
    ],
    "wnd_len": 1536,
    "fftlen": 2048,
-   "wall_s": 4.313,
-   "realtime_factor": 2.3,
+   "wall_s": 2.471,
+   "realtime_factor": 4.0,
    "failed": false
   },
   "256": {
@@ -90,8 +90,8 @@
    ],
    "wnd_len": 512,
    "fftlen": 1024,
-   "wall_s": 5.235,
-   "realtime_factor": 1.9,
+   "wall_s": 4.588,
+   "realtime_factor": 2.2,
    "failed": false
   },
   "96": {
@@ -137,8 +137,8 @@
    ],
    "wnd_len": 192,
    "fftlen": 512,
-   "wall_s": 10.712,
-   "realtime_factor": 0.9,
+   "wall_s": 6.186,
+   "realtime_factor": 1.6,
    "failed": false
   },
   "48": {
@@ -184,8 +184,8 @@
    ],
    "wnd_len": 96,
    "fftlen": 256,
-   "wall_s": 15.864,
-   "realtime_factor": 0.6,
+   "wall_s": 9.582,
+   "realtime_factor": 1.0,
    "failed": false
   }
  }

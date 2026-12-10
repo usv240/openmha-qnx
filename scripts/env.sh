@@ -6,10 +6,15 @@
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WORK="${WORK:-$HOME/openmha-qnx-work}"     # sources, dependencies and build output live here
+ARCH=${ARCH:-x86_64}                        # x86_64 (QEMU pc, the default) or aarch64le (QEMU virt)
+case $ARCH in
+x86_64)    TRIPLE=x86_64-pc-nto-qnx8.0.0 ;;
+aarch64le) TRIPLE=aarch64-unknown-nto-qnx8.0.0 ;;
+*) echo "ARCH must be x86_64 or aarch64le"; exit 1 ;;
+esac
+BUILD_DIR=$ARCH-QNX-gcc                     # openMHA's name for this platform's build directories
 OUT="$WORK/out"                             # what goes onto the QNX target
-ARCH=x86_64
-TRIPLE=x86_64-pc-nto-qnx8.0.0
-BUILD_DIR=x86_64-QNX-gcc                    # openMHA's name for this platform's build directories
+[ $ARCH = x86_64 ] || OUT="$WORK/out-$ARCH" # another architecture builds beside it, in the same tree
 
 # Upstream projects (referenced by URL and commit; patches in patches/ apply on top).
 OPENMHA_URL=https://github.com/HoerTech-gGmbH/openMHA.git

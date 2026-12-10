@@ -1,4 +1,5 @@
-# Boots the QNX 8.0 x86_64 image in QEMU on Windows (headless). Needs QEMU 8.2 or later (virtio-sound-pci).
+# Boots the QNX 8.0 image in QEMU on Windows (headless): x86_64 (QEMU pc, the default) or, with -Arch aarch64le,
+#   QEMU virt with a Cortex-A76 (the Raspberry Pi 5's core; build with ARCH=aarch64le). Needs QEMU 8.2 or later (virtio-sound-pci).
 #   .\host\run-qemu.ps1 -Image <dir with ifs.bin and disk-qemu> -Audio dsound
 #   The build writes the image to $WORK/image/output in WSL, e.g. \\wsl$\Ubuntu-22.04\home\<you>\openmha-qnx-work\image\output
 #   (QEMU writes to disk-qemu, so -Image copies both files into host\image\ first unless -InPlace is given).
@@ -19,7 +20,8 @@
 # -AudioOpts adds audiodev properties, e.g. "timer-period=5000,out.buffer-length=60000" (microseconds).
 param([string]$Accel = "tcg,thread=multi,tb-size=256", [ValidateSet("wav","dsound","silent","none")][string]$Audio = "none",
       [ValidateSet("virtio","usb","hda")][string]$Card = "virtio", [string]$AudioOpts = "",
-      [string]$Image = "", [switch]$InPlace, [string]$Qemu = "C:\Program Files\qemu\qemu-system-x86_64.exe")
+      [string]$Image = "", [switch]$InPlace, [ValidateSet("x86_64","aarch64le")][string]$Arch = "x86_64", [string]$Qemu = "")
+if (-not $Qemu) { $Qemu = if ($Arch -eq "aarch64le") { "C:\Program Files\qemu\qemu-system-aarch64.exe" } else { "C:\Program Files\qemu\qemu-system-x86_64.exe" } }
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $here
 $dir = $here
@@ -34,16 +36,30 @@ if ($Image) {
 foreach ($f in "ifs.bin", "disk-qemu") {
   if (-not (Test-Path (Join-Path $dir $f))) { throw "no $f in ${dir}: pass -Image <dir> (see the comment at the top)" }
 }
-$qargs = @(
-  "-accel", $Accel,
-  "-machine", "pc", "-cpu", "max", "-smp", "2", "-m", "512M",
-  "-kernel", (Join-Path $dir "ifs.bin"),
-  "-drive", "file=$(Join-Path $dir 'disk-qemu'),format=raw,if=ide,id=drv0",
-  "-netdev", "user,id=net0,hostfwd=tcp:127.0.0.1:2222-:22,hostfwd=tcp:127.0.0.1:33337-:33337",
-  "-device", "virtio-net-pci,netdev=net0",
-  "-device", "virtio-rng-pci",
-  "-display", "none", "-serial", "file:console.log", "-monitor", "none"
-)
+$net = "user,id=net0,hostfwd=tcp:127.0.0.1:2222-:22,hostfwd=tcp:127.0.0.1:33337-:33337,hostfwd=tcp:127.0.0.1:8080-:8080"
+$disk = Join-Path $dir 'disk-qemu'
+if ($Arch -eq "aarch64le") {
+  # mkqnximage's --aarch64-version=8.2 preset; the virt board's devices are virtio-mmio ("-device" names)
+  $qargs = @(
+    "-accel", $Accel,
+    "-machine", "virt-7.2", "-cpu", "cortex-a76", "-smp", "2", "-m", "512M",
+    "-kernel", (Join-Path $dir "ifs.bin"),
+    "-drive", "file=$disk,format=raw,if=none,id=drv0", "-device", "virtio-blk-device,drive=drv0",
+    "-netdev", $net, "-device", "virtio-net-device,netdev=net0",
+    "-device", "virtio-rng-device",
+    "-display", "none", "-serial", "file:console.log", "-monitor", "none"
+  )
+} else {
+  $qargs = @(
+    "-accel", $Accel,
+    "-machine", "pc", "-cpu", "max", "-smp", "2", "-m", "512M",
+    "-kernel", (Join-Path $dir "ifs.bin"),
+    "-drive", "file=$disk,format=raw,if=ide,id=drv0",
+    "-netdev", $net, "-device", "virtio-net-pci,netdev=net0",
+    "-device", "virtio-rng-pci",
+    "-display", "none", "-serial", "file:console.log", "-monitor", "none"
+  )
+}
 if ($Audio -ne "none") {
   if ($Audio -eq "wav") { $qargs += @("-audiodev", "wav,id=snd0,path=guest-out.wav") }
   elseif ($Audio -eq "silent") { $qargs += @("-audiodev", "none,id=snd0") }

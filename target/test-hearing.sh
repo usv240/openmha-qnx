@@ -208,6 +208,22 @@ n=$(( $(gs blocks) - b0 )); b=$(played)
 [ "$n" -ge 250 ] && [ "$b" -gt "$a" ] \
     && ok "20 threads flooding the guard with refused messages for 5 s did not stop the sound ($n blocks played)" \
     || bad "flood: $n blocks in 5 s, bytes $a -> $b"
+# A common-mode fault: both openMHAs answer every block in time, but with NaN (as a bad setting or input
+# could make both do, since they run the same code). SLM is paused so two broken clients take their
+# places; the guard must play neither, so the wearer gets the fallback, not silence or noise.
+slay -s STOP slm; slay -f -s KILL mha mha-b; sleep 0.5
+br0=$(gs broken_blocks); fb0=$(gs fallback); a=$(played)
+on -u 1500:1500 /data/guard-probe -x 3 > /tmp/probe-x1.txt 2>&1 &
+on -u 1500:1500 /data/guard-probe -x 3 > /tmp/probe-x2.txt 2>&1 &
+wait; sleep 0.6
+br=$(( $(gs broken_blocks) - br0 )); fb=$(( $(gs fallback) - fb0 )); b=$(played)
+slay -s CONT slm
+i=0; while [ "$(gs openmha_connected)" != 2 ] && [ $i -lt 150 ]; do sleep 0.1; i=$((i+1)); done
+[ "$br" -ge 100 ] && [ "$fb" -ge 150 ] && [ "$b" -gt "$a" ] \
+    && ok "both openMHAs sending NaN in time (a common-mode fault): none of their $br blocks played, the fallback played $fb blocks, sound never stopped" \
+    || bad "common-mode NaN: broken $br, fallback $fb, bytes $a -> $b; $(cat /tmp/probe-x1.txt /tmp/probe-x2.txt | tr '\n' ' ')"
+[ "$(gs openmha_connected)" = 2 ] && ok "after it, SLM restarted both openMHAs and both serve the guard again" \
+    || bad "after the common-mode test: $(gs openmha_connected) openMHAs connected"
 if [ ! -e /proc/boot/secpol.bin ]; then
 on -u 1500:1500 sleep 30 & sleep 1; sp=$(pidin -F '%a %U %N' | awk '$2 == 1500 && $3 == "sleep" { print $1; exit }')
 /data/priv-probe 1501 "$sp" > /tmp/priv-probe.txt 2>&1 \
@@ -233,8 +249,8 @@ on $(ST mha_t) -u 1500:1500 /bin/sh -c "kill -STOP $gpid" 2>/dev/null && { kill 
 # (target/secpol/hearing.policy) refuses openMHA's type what openMHA does not need, whatever its user.
 if [ -e /proc/boot/secpol.bin ]; then
     ty() { pidin -p "$1" -F '%_' 2>/dev/null | tail -1 | tr -d ' '; }
-    t="slm=$(ty slm) io-snd=$(ty io-snd) guard=$(ty hearing-guard) mha=$(ty mha) mha-b=$(ty mha-b) mha-resmgr=$(ty mha-resmgr) scene=$(ty hearing-scene)"
-    [ "$t" = "slm=slm_t io-snd=io_snd_t__run guard=hearing_guard_t mha=mha_t mha-b=mha_t mha-resmgr=mha_resmgr_t scene=scene_t" ] \
+    t="slm=$(ty slm) io-snd=$(ty io-snd) guard=$(ty hearing-guard) mha=$(ty mha) mha-b=$(ty mha-b) mha-resmgr=$(ty mha-resmgr) scene=$(ty hearing-scene) panel=$(ty hearing-panel)"
+    [ "$t" = "slm=slm_t io-snd=io_snd_t__run guard=hearing_guard_t mha=mha_t mha-b=mha_t mha-resmgr=mha_resmgr_t scene=scene_t panel=panel_t" ] \
         && ok "security policy: each service runs as its own type ($t)" || bad "security types: $t"
     on -T mha_t /bin/sh -c 'exit 0' 2>/dev/null; e=$?
     : < /dev/snd/pcmC0D0p 2>/dev/null; r=$?
@@ -272,6 +288,36 @@ i=0; while [ "$(gs openmha_connected)" != 2 ] && [ $i -lt 50 ]; do sleep 0.1; i=
 [ "$(pids mha)" = "$m0" ] && [ "$(pids hearing-guard)" != "$g0" ] && [ "$(gs openmha_connected)" = 2 ] && processing \
     && ok "after a guard crash, SLM restarted it and the same two openMHAs reconnected" || bad "guard crash: mha $m0 -> $(pids mha), guard $g0 -> $(pids hearing-guard), client $(gs client_pid), mode $(gs mode)"
 [ "$(value $V)" = "[-20 -20]" ] && ok "volume untouched by the guard crash" || bad "volume after guard crash $(value $V)"
+
+echo "-- safety alerts: the guard plays a car's chime itself, whatever openMHA is doing"
+# hearing-alert asks the guard (message passing) for a chime of N repeats of 500 ms; the guard mixes it
+# into whatever block it plays, before the ceiling. Only user 1505 (the car's alert service) may ask.
+# One repeat is 32 blocks of 16 ms, two are 63.
+A="on -u 1505:1505 /data/hearing-alert"
+both2() { i=0; while [ "$(gs openmha_connected)" != 2 ] && [ $i -lt 100 ]; do sleep 0.1; i=$((i+1)); done; }
+waitfor /dev/mha 15 >/dev/null 2>&1; both2
+on $(ST mha_t) -u 1500:1500 /data/hearing-alert -w 300 2>&1 | grep -q "refused: Operation not permitted" \
+    && ok "openMHA's user cannot sound an alert (it may only connect to send blocks)" || bad "openMHA's user: $(on $(ST mha_t) -u 1500:1500 /data/hearing-alert -w 300 2>&1)"
+/data/hearing-alert -w 300 2>&1 | grep -q "refused" && ok "root cannot sound an alert either" || bad "root: $(/data/hearing-alert -w 300 2>&1)"
+$A -r 9 -w 300 2>&1 | grep -q "refused: Invalid argument" && ok "an alert of 9 repeats is refused (1-8)" || bad "9 repeats: $($A -r 9 -w 300 2>&1)"
+ab0=$(gs alert_blocks); out=$($A -r 1); sleep 1.5
+[ "$(( $(gs alert_blocks) - ab0 ))" = 32 ] && processing \
+    && ok "the alert user's chime played whole over openMHA's output: 32 blocks (500 ms); $out" || bad "chime: $ab0 -> $(gs alert_blocks) blocks; $out"
+ab0=$(gs alert_blocks); af0=$(gs alert_fallback_blocks); slay -s KILL mha mha-b; out=$($A -r 2); sleep 1.5
+nb=$(( $(gs alert_blocks) - ab0 )); nf=$(( $(gs alert_fallback_blocks) - af0 ))
+[ "$nb" = 63 ] && [ "$nf" -gt 0 ] \
+    && ok "with both openMHAs killed, the chime still played whole: $nb blocks, $nf of them over the guard's fallback" || bad "chime, both killed: $nb blocks, $nf in fallback; $out"
+waitfor /dev/mha 15 >/dev/null 2>&1; both2; sleep 1
+m0=$(pids mha); ab0=$(gs alert_blocks); slay -s STOP mha; out=$($A -r 1); sleep 1.5
+[ "$(( $(gs alert_blocks) - ab0 ))" = 32 ] && ok "with the played openMHA hung, the chime played whole (32 blocks)" || bad "chime, hang: $ab0 -> $(gs alert_blocks); $out"
+i=0; while [ "$(pids mha)" = "$m0" ] && [ $i -lt 30 ]; do sleep 0.1; i=$((i+1)); done
+waitfor /dev/mha 15 >/dev/null 2>&1; both2; sleep 1
+g0=$(pids hearing-guard); slay -s KILL hearing-guard; out=$($A -r 1 -w 8000); sleep 2
+ms=$(echo "$out" | sed -n 's/alert delivered after \([0-9]*\) ms.*/\1/p')
+[ -n "$ms" ] && [ "$(pids hearing-guard)" != "$g0" ] && [ "$(gs alerts)" = 1 ] && [ "$(gs alert_blocks)" = 32 ] \
+    && ok "an alert sent as the guard was killed was delivered to the restarted guard after $ms ms and played whole: late, not lost" \
+    || bad "chime across a guard restart: '$out', guard $g0 -> $(pids hearing-guard), alerts $(gs alerts), blocks $(gs alert_blocks)"
+both2
 
 echo "-- kept settings cannot smuggle a value past the rules"
 cp /data/var/hearing/user.state /tmp/state.bak
@@ -335,5 +381,69 @@ $H auto off >/dev/null; sleep 1.2
 $H | grep -q "scene     sounds like" && ok "hearing status shows what the classifier hears" || bad "hearing status scene line"
 $H program everyday >/dev/null
 [ $auto_was = on ] && rm -f $SOFF || : > $SOFF
+
+echo "-- hearing-panel: the web page is one more client of /dev/mha"
+# Its API on 127.0.0.1:8080 with the target's own curl. The panel has no privilege: what it may change is
+# what /dev/mha allows any writer.
+api() { curl -s -m 5 -H "X-Hearing-Panel: 1" "$@" 2>/dev/null; }
+i=0; while [ $i -lt 40 ] && ! api -o /dev/null http://127.0.0.1:8080/api/state; do sleep 0.5; i=$((i+1)); done
+[ "$(pidin -p hearing-panel -F '%U' 2>/dev/null | tail -1 | tr -d ' ')" = 1504 ] \
+    && ok "hearing-panel runs as its own user (1504)" || bad "hearing-panel uid $(pidin -p hearing-panel -F '%U' | tail -1)"
+pr=$(pidin -p hearing-panel -F '%p' 2>/dev/null | tail -1 | tr -d ' ')
+[ "${pr%[a-z]}" = 10 ] && ok "hearing-panel runs at priority 10, below everything in the audio path" || bad "hearing-panel priority $pr"
+st=$(api http://127.0.0.1:8080/api/state)
+echo "$st" | grep -q '"mode":"processing"' && echo "$st" | grep -q '"mha_reachable":true' && echo "$st" | grep -q '"uid":1500' \
+    && ok "GET /api/state: the guard's status, openMHA's values through /dev/mha and the chain's processes" \
+    || bad "api/state: $(echo "$st" | head -c 300)"
+api http://127.0.0.1:8080/ | grep -q '<title>Hearing aid on QNX</title>' && ok "GET /: the page" || bad "GET / did not return the page"
+r=$(curl -s -m 5 -X POST -d db=-19 http://127.0.0.1:8080/api/volume 2>/dev/null)
+r2=$(api -H "Host: evil.example:8080" http://127.0.0.1:8080/api/state)
+case "$r$r2" in *'"ok"'*|*'"guard"'*) bad "a request another site could make was served: $r $r2" ;;
+    *) ok "a POST without the panel's header, and a request for another host name, are refused (another web site cannot use the panel)" ;; esac
+before=$(gtd)
+r=$(api -X POST -d x=1 http://127.0.0.1:8080/api/unsafe)
+echo "$r" | grep -q '"ok":false' && echo "$r" | grep -q "outside the allowed range" && [ "$(gtd)" = "$before" ] \
+    && ok "a 40 dB table through the panel is refused by /dev/mha, and the refusal is shown word for word" \
+    || bad "unsafe through the panel: $r, table $(gtd)"
+v0=$(value $V | tr -s ' ')
+r=$(api -X POST -d db=-19 http://127.0.0.1:8080/api/volume)
+echo "$r" | grep -q '"ok":true' && [ "$(value $V | tr -s ' ')" = "[-19 -19]" ] \
+    && ok "a volume within the fitted range through the panel is applied (-19 dB)" || bad "volume through the panel: $r, $(value $V)"
+r=$(api -X POST -d db=6 http://127.0.0.1:8080/api/volume)
+echo "$r" | grep -q '"ok":false' && [ "$(value $V | tr -s ' ')" = "[-19 -19]" ] \
+    && ok "+6 dB through the panel is refused (above the fitted 0 dB)" || bad "volume +6 through the panel: $r"
+api -X POST -d "db=$(echo "$v0" | sed 's/^\[\(-*[0-9]*\).*/\1/')" http://127.0.0.1:8080/api/volume >/dev/null
+on -u 1504:1504 cat /data/var/run/hearing/control.token >/dev/null 2>&1 \
+    && bad "the panel's user can read openMHA's control token" || ok "the panel's user cannot read openMHA's control token"
+on -u 1504:1504 /data/mhatalk -P 33337 "$G=[[40 40 40];[40 40 40];[40 40 40];[40 40 40]]" >/dev/null 2>&1
+[ "$(gtd)" = "$before" ] && ok "the panel's user cannot go around /dev/mha to openMHA's port" || bad "direct port write as 1504 changed $G"
+f0=$(gs fallback); z0=$(gs silent_blocks); pp=$(pids hearing-panel)
+slay -s KILL hearing-panel >/dev/null; sleep 3
+[ "$(gs silent_blocks)" = "$z0" ] && [ $(( $(gs fallback) - f0 )) -le 3 ] && processing && [ -n "$(pids hearing-panel)" ] && [ "$(pids hearing-panel)" != "$pp" ] \
+    && ok "a crash of hearing-panel costs the sound nothing ($(( $(gs fallback) - f0 )) fallback blocks in 3 s), SLM restarted it" \
+    || bad "hearing-panel crash: fallback $f0 -> $(gs fallback), silent $z0 -> $(gs silent_blocks), pid $pp -> $(pids hearing-panel)"
+
+echo "-- files the chain believes: no other user can rewrite them"
+# The panel and these tests read the guard's and the classifier's status; a restarted openMHA loads the
+# kept settings; mha-resmgr replays user.state at its start. Each is written by its owner (or root) only.
+for f in /tmp/hearing-guard.status /tmp/hearing-scene.status /data/var/hearing/user.state \
+         /data/var/run/hearing-kept/a.cfg /data/var/run/hearing-kept/b.cfg /tmp/hearing-boot-steps.log /tmp/slm.log; do
+    m=$(ls -ln $f 2>/dev/null | awk '{print $1}')
+    case $m in
+    "") bad "$f is missing" ;;
+    ?????w*|????????w*) bad "$f is writable by other users ($m)" ;;
+    *) ok "$f: $m, written by its owner only" ;;
+    esac
+done
+# The settings each openMHA restarts with were checked by mha-resmgr's rules: the other openMHA (the same
+# user) must not be able to change them between the check and the read.
+K=/data/var/run/hearing-kept
+on -u 1500:1500 sh -c ": < $K/a.cfg && : < $K/b.cfg" 2>/dev/null \
+    && ok "openMHA's user can read the settings it restarts with" || bad "openMHA's user cannot read $K"
+on -u 1500:1500 sh -c "echo 'mha.mhachain.volume.gains=[30 30]' >> $K/b.cfg" 2>/dev/null \
+    && bad "openMHA's user can change the settings the other openMHA restarts with" \
+    || ok "openMHA's user cannot change the settings the other openMHA restarts with"
+on -u 1500:1500 sh -c ": > $K/c.cfg" 2>/dev/null \
+    && bad "openMHA's user can put a file beside the kept settings" || ok "openMHA's user cannot put a file beside them"
 
 echo "summary: $pass passed, $fail failed"

@@ -6,7 +6,10 @@
 # ~/openmha-qnx-work; skipped if absent, e.g. when the image was built in WSL and this runs on Windows).
 # Takes about 25 minutes. Restarts parts of the hearing chain on purpose (recovery tests).
 set -euo pipefail
-HERE="$(cd "$(dirname "$0")" && pwd)"; REPO="$(cd "$HERE/.." && pwd)"; R="$REPO/docs/results"
+HERE="${COLLECT_HERE:-$(cd "$(dirname "$0")" && pwd)}"
+# bash reads a script as it runs it: run a copy, so editing this file during a run cannot break the run.
+if [ -z "${COLLECT_HERE:-}" ]; then c=$(mktemp); cp "$0" "$c"; COLLECT_HERE="$HERE" exec bash "$c" "$@"; fi
+REPO="$(cd "$HERE/.." && pwd)"; R="$REPO/docs/results"
 KEY=${QNX_SSH_KEY:-$HOME/.ssh/qnx_vm}; PORT=${QNX_SSH_PORT:-2222}
 O=(-i "$KEY" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=30)
 q() { ssh "${O[@]}" -p "$PORT" root@127.0.0.1 "$@"; }
@@ -15,12 +18,14 @@ mkdir -p "$R"
 stamp() { echo "# $1 - $(date -u +%Y-%m-%dT%H:%MZ) - $(q 'uname -a')"; }
 
 echo "waiting for the hearing chain"; q 'waitfor /dev/mha 120' >/dev/null
+echo "boot time";      { stamp "host/boot-time.sh 3: three reboots, seconds since the kernel started"; bash "$HERE/boot-time.sh" 3; } > "$R/boot-time-qnx.txt"
 { stamp "boot: /tmp/hearing-boot.log and the processes SLM started"
-  q 'cat /tmp/hearing-boot.log; echo; pidin -F "%a %b %N %p %J" | grep -E "slm|io-snd|guard|mha" | grep -v grep; echo; ls -la /data/var/run/hearing'
+  q 'cat /tmp/hearing-boot.log; echo; echo "sound after the kernel started (the guard'"'"'s CLOCK_MONOTONIC; restarts of the guard since boot: see its pid):"; grep -E "^first_(block|processed)_s" /tmp/hearing-guard.status; echo; pidin -F "%a %b %N %p %J" | grep -E "slm|io-snd|guard|mha" | grep -v grep; echo; ls -la /data/var/run/hearing'
 } > "$R/boot-qnx.txt"
 echo "test-hearing";   { stamp "target/test-hearing.sh";   q 'sh /data/test-hearing.sh 2>&1'; }   > "$R/test-hearing-qnx.txt"
 echo "recovery-time";  { stamp "target/recovery-time.sh 5"; q 'sh /data/recovery-time.sh 5 2>&1'; } > "$R/recovery-time-qnx.txt"
-echo "load-test";      { stamp "target/load-test.sh 10 (3 rounds)"; for i in 1 2 3; do q 'sh /data/load-test.sh 10 "20 51" 2>&1'; done; } > "$R/load-test-qnx.txt"
+echo "guard gap";      { stamp "target/guard-gap.sh 10 (the guard killed with nothing polling during its restart)"; q 'sh /data/guard-gap.sh 10 2>&1'; } > "$R/guard-gap-qnx.txt"
+echo "load-test";      { stamp "target/load-test.sh 10 (3 rounds)"; for i in 1 2 3; do q 'sh /data/load-test.sh 10 "20 51 51s" 2>&1'; done; } > "$R/load-test-qnx.txt"
 echo "steady state";   { stamp "60 s of the running chain, no faults: blocks openMHA missed its deadline in"
   q 'g() { sed -n "s/^$1 //p" /tmp/hearing-guard.status; }; b=$(g blocks); f=$(g fallback); l=$(g late); s=$(g silent_blocks); sleep 60
      echo "$(( $(g blocks) - b )) blocks, $(( $(g fallback) - f )) played from the fallback ($(( $(g late) - l )) of them answered late by openMHA), $(( $(g silent_blocks) - s )) silent"'

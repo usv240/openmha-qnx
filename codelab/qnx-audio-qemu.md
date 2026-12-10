@@ -6,7 +6,7 @@ tags: intermediate
 platforms: QEMU
 published: 2026-12-09
 featured: false
-status: draft
+status: published
 authors: usv240
 feedback_link: https://github.com/qnx/codelabs/issues
 
@@ -59,7 +59,7 @@ Everything here comes from [openmha-qnx](https://github.com/usv240/openmha-qnx),
 | | A resource manager that refuses unsafe settings with `EPERM` |
 | | A guard over message passing that keeps sound playing through a crash |
 
-**Tested:** every step was run on QNX SDP 8.0 with QEMU 11.1 on Windows 11 (build in WSL2 Ubuntu 22.04), and the outputs shown are from that run. An automated review of the codelab's pull request found three errors (a buffer pointer in the transfer loop, the direction of two arrows, and a port clash between the two VMs); all three are fixed.
+**Tested:** every step was run on QNX SDP 8.0 with QEMU 11.1 on Windows 11 (build in WSL2 Ubuntu 22.04), and the outputs shown are from that run.
 
 ---
 
@@ -395,6 +395,10 @@ loopback: 30.0 s, blocks processed 310 of 1875 expected, audio lost about 25040 
 loopback: 30.0 s, blocks processed 1870 of 1875 expected, audio lost about 80 ms, restarts 0 (capture overruns 0, playback underruns 0)
 ```
 
+![Blocks processed in 30 s under two priority-20 hogs: 310 of 1875 at the default priority, 1870 of 1875 at SCHED_FIFO 50](img/sched-fifo.png)
+
+**Checkpoint:** your `SCHED_FIFO` run processes nearly all expected blocks, and the default-priority run loses most of the 25 s the hogs ran.
+
 For comparison, openMHA's audio thread in the same setup (two hogs at priority 20, 60 s windows) processed 274 of 4018 blocks at default priority and 4006 of 4015 at `SCHED_FIFO` 50.
 
 **Why it works end to end.** The application thread is only one link. The virtio driver's threads must also run above the load. Patch 0002 from step 4 puts them at io-snd's data priority (25) and interrupt priority (50). Before that patch, the same test processed 283 of 1527 blocks even with the application at `SCHED_FIFO` 50. You set these priorities in io-snd's `[global]` section (`data_thread_prio`, `intr_thread_prio`).
@@ -690,6 +694,10 @@ Read it from the top:
 * `kill -9` of `proc` at block 298: 2128 ms of fallback, which is the 2 s until it was started again. No block was silent.
 * The 1 s `SIGSTOP`: 1040 ms of fallback, and processing resumed by itself after `SIGCONT`.
 * The guard's own crash: `proc` saw `MsgSend()` fail, kept its pid, and connected to the new guard, which then played 617 of 617 blocks processed.
+
+![What the guard played in that run, block by block: processed sound, the guard's fallback while proc was missing or hung, and nothing only while the guard itself was down](img/guard-run.png)
+
+**Checkpoint:** in your `guard.log`, every "processed audio again" line ends with "none silent", and the second guard's count shows all of its blocks processed.
 
 The guard's crash is the one fault that does cost sound, so keep the guard small. Here it is under 190 lines and does nothing but move, check and limit samples.
 

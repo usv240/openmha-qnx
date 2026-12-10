@@ -1,28 +1,45 @@
-# boot: /tmp/hearing-boot.log and the processes SLM started - 2026-12-09T23:23Z - QNX qnxmha 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+# boot: /tmp/hearing-boot.log and the processes SLM started - 2026-12-10T07:40Z - QNX qnxmha 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+  1.870 s hearing-up.sh started
+  2.412 s sound stack and openMHA staged
+  2.805 s control token made
+  3.059 s set up (unpacking only what changed, the control token, permissions); starting SLM
+  7.746 s /dev/mha registered
 hearing chain up: controlC0 pcmC0D0p pcmC0D1c pcmPreferredc pcmPreferredp virtio_mix /dev/mha
+4.679 s: the guard played its first block (sound)
+6.842 s: first block of openMHA's output played (processed sound)
+each component's start, as SLM ran it:
+  3.640 s io-snd starting
+  3.976 s io-snd: capture device up
+  4.439 s hearing-guard starting
+  5.159 s openMHA b starting
+  5.161 s openMHA a starting
 
-  589826   1 slm                 30r RECEIVE       
-  589826   2 slm                 30r CONDVAR       
-  602134   1 mha                 10r SIGWAITINFO   
-  602134   2 mha                 50f REPLY         
-  602135   1 mha-b               10r SIGWAITINFO   
-  602135   2 mha-b               50f REPLY         
-  602136   1 mha-resmgr           8r RECEIVE       
-  626713   1 io-snd              10r SIGWAITINFO   
-  626713   2 io-snd              55r RECEIVE       
-  626713   3 io-snd             254i INTR          
-  626713   4 io-snd              60r RECEIVE       
-  626713   5 io-snd              56r CONDVAR       
-  626713   6 io-snd              56r CONDVAR       
-  626713   7 io-snd              56r CONDVAR       
-  626713   8 io-snd              53r RECEIVE       
-  626713  10 io-snd              10r RECEIVE       
-  626713  11 io-snd              53r RECEIVE       
-  626713  12 io-snd              53r RECEIVE       
-  684061   1 hearing-guard       53f SIGWAITINFO   
-  684061   2 hearing-guard       10r NANOSLEEP     
+sound after the kernel started (the guard's CLOCK_MONOTONIC; restarts of the guard since boot: see its pid):
+first_block_s 4.679
+first_processed_s 6.842
+
+  471055   1 slm                 30r RECEIVE       
+  471055   2 slm                 30r CONDVAR       
+  483348   1 mha                 10r SIGWAITINFO   
+  483348   2 mha                 50f REPLY         
+  483349   1 mha-b               10r SIGWAITINFO   
+  483349   2 mha-b               50f REPLY         
+  483351   1 mha-resmgr           8r RECEIVE       
+  557084   1 io-snd              10r SIGWAITINFO   
+  557084   2 io-snd              55r RECEIVE       
+  557084   3 io-snd             254i INTR          
+  557084   4 io-snd              60r RECEIVE       
+  557084   5 io-snd              56r CONDVAR       
+  557084   6 io-snd              56r CONDVAR       
+  557084   7 io-snd              56r CONDVAR       
+  557084   8 io-snd              10r RECEIVE       
+  557084   9 io-snd              53r RECEIVE       
+  557084  10 io-snd              53r RECEIVE       
+  557084  11 io-snd              53r RECEIVE       
+  626719   1 hearing-guard       53f SIGWAITINFO   
+  626719   2 hearing-guard       10r NANOSLEEP     
 
 total 16
-drwx------  2 1500 1500 4096 2026-12-09 23:23 .
-drwxr-xr-x  4 root root 4096 2026-12-09 23:23 ..
--r--------  1 1500 1500   33 2026-12-09 23:23 control.token
+drwx------  2 1500 1500 4096 2026-12-10 07:40 .
+drwxr-xr-x  5 root root 4096 2026-12-10 07:40 ..
+-r--------  1 1500 1500   33 2026-12-10 07:40 control.token

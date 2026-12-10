@@ -19,7 +19,12 @@
 #   scene_t          hearing-scene, the scene classifier (added by hand, see the end): may connect
 #                    only to /dev/mha's manager, may become only its own user (1503), no priority
 #                    above an ordinary user's; no signals, no path attach, no TCP
-#   slm_t            SLM: may start processes only as the five types above, and send only SIGTERM
+#   panel_t          hearing-panel, the web page (added by hand, see the end): may connect only to
+#                    /dev/mha's manager and the TCP stack (to serve port 8080), may become only its own
+#                    user (1504); no signals, no path attach, no connection to io-snd or the guard
+#   (uid 1505)       the car's alert service: no type of its own here; the tests send alerts as it from
+#                    root's shell (spawn_setuid:1505), and the guard accepts alerts from that user only
+#   slm_t            SLM: may start processes only as the six types above, and send only SIGTERM
 #
 # The rest (devb_t, io_sock_t, sshd_t, ...) are the image's own services, as mkqnximage types them.
 
@@ -60,6 +65,7 @@ type io_usb_t;
 type mha_resmgr_t;
 type mha_t;
 type mqueue_t;
+type panel_t;
 type mqueue_t__run;
 type pci_server_t;
 type pipe_t;
@@ -585,7 +591,7 @@ allow slm_t self:ability {
     child_newapp
     public_channel
     channel_connect:slogger_t,random_t,io_snd_t,mha_resmgr_t
-    settypeid:io_snd_t,mha_t,mha_resmgr_t,hearing_guard_t,scene_t
+    settypeid:io_snd_t,mha_t,mha_resmgr_t,hearing_guard_t,scene_t,panel_t
 };
 
 # === Rules for type slogger_t ============
@@ -657,8 +663,8 @@ allow user_root_t self:ability {
     network/jailroot
 };
 allow user_root_t self:ability {
-    spawn_setuid:1000,1500,1503
-    spawn_setgid:1000,1500,1503
+    spawn_setuid:1000,1500,1503,1504,1505
+    spawn_setgid:1000,1500,1503,1504,1505
     setuid:1501
     setgid:0,1000,1501
     mem_lock
@@ -666,7 +672,7 @@ allow user_root_t self:ability {
     priority:0-253
     signal:0,9,15,19,23,25
     pgrp
-    xprocess_query:20-22,24-25,29-30,33-34,37-38,43-44,47-48,1500-1503
+    xprocess_query:20-22,24-25,29-30,33-34,37-38,43-44,47-48,1500-1504
     channel_connect:slogger_t,devb_t,random_t,pipe_t,io_sock_t,io_snd_t,mha_resmgr_t,hearing_guard_t
     settypeid:slm_t
     iofunc/chown
@@ -705,7 +711,7 @@ allow user_root_t self:ability {
 # for hearing_guard_t, which has abilities user_root_t lacks (SIGKILL to non-root users, a
 # connection to io-snd as non-root).
 allow user_root_t self:ability {
-    settypeid:mha_t,scene_t
+    settypeid:mha_t,scene_t,panel_t
 };
 
 # hearing-scene (scene/hearing-scene.c), the scene classifier, added after the policy above was recorded.
@@ -731,5 +737,24 @@ allow scene_t self:ability {
     setgid:0
     spawn_setuid:1503
     spawn_setgid:1503
+    spawn
+};
+
+# hearing-panel (panel/hearing-panel.c), the web page, added by hand after the recording, on the pattern
+# of scene_t: a socket on the TCP stack (io_sock_t, with network/jailroot as openMHA's type has it) to
+# serve port 8080, and a connection to /dev/mha's manager; nothing else. It reads the status files in
+# /tmp and stats /proc/<pid> as an ordinary user; another user's /proc entries stay closed to it.
+allow panel_t self:ability {
+    nonroot
+    prot_exec
+    map_fixed
+    channel_connect:io_sock_t,mha_resmgr_t
+    network/jailroot
+};
+# Only while root: `on -u 1504:1504` sets the user as it starts hearing-panel.
+allow panel_t self:ability {
+    setgid:0
+    spawn_setuid:1504
+    spawn_setgid:1504
     spawn
 };

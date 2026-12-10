@@ -1,7 +1,10 @@
-# target/load-test.sh 10 (3 rounds) - 2026-12-09T23:32Z - QNX qnxmha 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
-2 hogs at priority 20 for 10 s: missing 24 ms; openMHA output 1415 blocks, guard fallback 0 blocks (0 ms); watchdog: starved 0 times, stopped 0; openMHA kept running
-2 hogs at priority 51 for 10 s: missing -67 ms; openMHA output 794 blocks, guard fallback 630 blocks (10080 ms); watchdog: starved 36 times, stopped 0; openMHA kept running
-2 hogs at priority 20 for 10 s: missing 57 ms; openMHA output 1443 blocks, guard fallback 0 blocks (0 ms); watchdog: starved 0 times, stopped 0; openMHA kept running
-2 hogs at priority 51 for 10 s: missing 76 ms; openMHA output 790 blocks, guard fallback 626 blocks (10016 ms); watchdog: starved 36 times, stopped 0; openMHA kept running
-2 hogs at priority 20 for 10 s: missing 199 ms; openMHA output 1429 blocks, guard fallback 4 blocks (64 ms); watchdog: starved 0 times, stopped 0; openMHA kept running
-2 hogs at priority 51 for 10 s: missing 41 ms; openMHA output 795 blocks, guard fallback 625 blocks (10000 ms); watchdog: starved 36 times, stopped 0; openMHA kept running
+# target/load-test.sh 10 (3 rounds) - 2026-12-10T07:51Z - QNX qnxmha 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+2 hogs at priority 20 for 10 s: missing 72 ms; openMHA output 1381 blocks, guard fallback 0 blocks (0 ms); watchdog: starved 0 times, stopped 0; openMHA kept running
+2 hogs at priority 51 for 10 s: missing 59 ms; openMHA output 750 blocks, guard fallback 624 blocks (9984 ms); watchdog: starved 36 times, stopped 0; openMHA kept running
+2 hogs at SCHED_SPORADIC at 51 (4 ms per 16 ms, then 8) for 10 s: missing 65 ms; openMHA output 723 blocks, guard fallback 2 blocks (32 ms); watchdog: starved 0 times, stopped 0; openMHA kept running
+2 hogs at priority 20 for 10 s: missing 60 ms; openMHA output 1382 blocks, guard fallback 0 blocks (0 ms); watchdog: starved 0 times, stopped 0; openMHA kept running
+2 hogs at priority 51 for 10 s: missing 28 ms; openMHA output 754 blocks, guard fallback 623 blocks (9968 ms); watchdog: starved 36 times, stopped 0; openMHA kept running
+2 hogs at SCHED_SPORADIC at 51 (4 ms per 16 ms, then 8) for 10 s: missing 29 ms; openMHA output 733 blocks, guard fallback 3 blocks (48 ms); watchdog: starved 0 times, stopped 0; openMHA kept running
+2 hogs at priority 20 for 10 s: missing 54 ms; openMHA output 1359 blocks, guard fallback 0 blocks (0 ms); watchdog: starved 0 times, stopped 0; openMHA kept running
+2 hogs at priority 51 for 10 s: missing 60 ms; openMHA output 749 blocks, guard fallback 622 blocks (9952 ms); watchdog: starved 36 times, stopped 0; openMHA kept running
+2 hogs at SCHED_SPORADIC at 51 (4 ms per 16 ms, then 8) for 10 s: missing 33 ms; openMHA output 733 blocks, guard fallback 0 blocks (0 ms); watchdog: starved 0 times, stopped 0; openMHA kept running

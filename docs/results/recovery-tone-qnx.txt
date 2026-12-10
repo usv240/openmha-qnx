@@ -1,25 +1,25 @@
-# target/recovery-time.sh -t 3 (test tone in place of the microphone) - 2026-12-09T23:36Z - QNX qnxmha 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+# target/recovery-time.sh -t 3 (test tone in place of the microphone) - 2026-12-10T07:56Z - QNX qnxmha 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
 test signal: tone, level record /tmp/guard-levels.txt
-no fault, 6 s: missing 58 ms
+no fault, 6 s: missing 5 ms
 no fault, 6 s: missing 24 ms
-no fault, 6 s: missing 16 ms
-kill -9 mha-resmgr: sound never stopped (51366912 -> 51606528 -> 51824640 bytes)
-kill -9 openMHA A: missing 47 ms; unprocessed (fallback) 16 ms, standby covered 0 block(s), openMHA output at 0.0 s; openMHA restarted, /dev/mha stayed up; both openMHAs serving again after 2.3 s; silent blocks 0
-SIGSTOP openMHA A (hang): missing 41 ms; unprocessed (fallback) 0 ms, standby covered 1 block(s), openMHA output at 0.0 s; openMHA restarted, /dev/mha stayed up, stopped by the guard's watchdog; silent blocks 0
-kill -9 openMHA B: missing -3 ms; unprocessed (fallback) 0 ms, standby covered 1 block(s), openMHA output at 0.0 s; openMHA restarted, /dev/mha stayed up; both openMHAs serving again after 2.2 s; silent blocks 0
-kill -9 both openMHAs: missing 35 ms; unprocessed (fallback) 2000 ms, standby covered 0 block(s), openMHA output at 2.4 s; openMHA restarted, /dev/mha stayed up; both openMHAs serving again after 2.4 s; silent blocks 0
-kill -9 hearing-guard: missing 850 ms; unprocessed (fallback) 48 ms, standby covered 0 block(s), openMHA output at 1.2 s; openMHA kept running, /dev/mha stayed up; silent blocks 0
-SIGABRT io-snd: silent until 2.6 s (driver restarted; poll resolution ~0.3 s); unprocessed (fallback) 32 ms, standby covered 0 block(s), openMHA output at 1.6 s; openMHA kept running, /dev/mha stayed up; silent blocks 0
-kill -9 openMHA A: missing -7 ms; unprocessed (fallback) 0 ms, standby covered 1 block(s), openMHA output at 0.0 s; openMHA restarted, /dev/mha stayed up; both openMHAs serving again after 1.9 s; silent blocks 0
-SIGSTOP openMHA A (hang): missing -1 ms; unprocessed (fallback) 0 ms, standby covered 0 block(s), openMHA output at 0.0 s; openMHA restarted, /dev/mha stayed up, stopped by the guard's watchdog; silent blocks 0
-kill -9 openMHA B: missing 27 ms; unprocessed (fallback) 0 ms, standby covered 1 block(s), openMHA output at 0.0 s; openMHA restarted, /dev/mha stayed up; both openMHAs serving again after 1.6 s; silent blocks 0
-kill -9 both openMHAs: missing -86 ms; unprocessed (fallback) 2160 ms, standby covered 1 block(s), openMHA output at 0.3 s; openMHA restarted, /dev/mha stayed up; both openMHAs serving again after 2.7 s; silent blocks 0
-kill -9 hearing-guard: missing 699 ms; unprocessed (fallback) 32 ms, standby covered 0 block(s), openMHA output at 0.9 s; openMHA kept running, /dev/mha stayed up; silent blocks 0
-SIGABRT io-snd: silent until 2.0 s (driver restarted; poll resolution ~0.3 s); unprocessed (fallback) 32 ms, standby covered 0 block(s), openMHA output at 1.4 s; openMHA kept running, /dev/mha stayed up; silent blocks 0
-kill -9 openMHA A: missing 79 ms; unprocessed (fallback) 0 ms, standby covered 0 block(s), openMHA output at 0.0 s; openMHA restarted, /dev/mha stayed up; both openMHAs serving again after 1.6 s; silent blocks 0
-SIGSTOP openMHA A (hang): missing -54 ms; unprocessed (fallback) 0 ms, standby covered 3 block(s), openMHA output at 0.0 s; openMHA restarted, /dev/mha stayed up, stopped by the guard's watchdog; silent blocks 0
-kill -9 openMHA B: missing 13 ms; unprocessed (fallback) 16 ms, standby covered 2 block(s), openMHA output at 0.0 s; openMHA restarted, /dev/mha stayed up; both openMHAs serving again after 2.1 s; silent blocks 0
-kill -9 both openMHAs: missing -104 ms; unprocessed (fallback) 2192 ms, standby covered 0 block(s), openMHA output at 3.3 s; openMHA restarted, /dev/mha stayed up; both openMHAs serving again after 3.3 s; silent blocks 0
-kill -9 hearing-guard: missing 786 ms; unprocessed (fallback) 32 ms, standby covered 0 block(s), openMHA output at 1.2 s; openMHA kept running, /dev/mha stayed up; silent blocks 0
-SIGABRT io-snd: silent until 2.5 s (driver restarted; poll resolution ~0.3 s); unprocessed (fallback) 48 ms, standby covered 0 block(s), openMHA output at 1.8 s; openMHA kept running, /dev/mha stayed up; silent blocks 0
-level record: 15995 blocks, 423 from the fallback
+no fault, 6 s: missing 23 ms
+kill -9 mha-resmgr: sound never stopped (78999552 -> 79220736 -> 79441920 bytes)
+kill -9 openMHA A: missing -13 ms; unprocessed (fallback) 0 ms, standby covered 0 block(s), openMHA output at 0.0 s; openMHA restarted, /dev/mha stayed up; both openMHAs serving again after 1.2 s; silent blocks 0
+SIGSTOP openMHA A (hang): missing 27 ms; unprocessed (fallback) 0 ms, standby covered 0 block(s), openMHA output at 0.0 s; openMHA restarted, /dev/mha stayed up; both openMHAs serving again after 2.3 s, stopped by the guard's watchdog; silent blocks 0
+kill -9 openMHA B: missing 5 ms; unprocessed (fallback) 0 ms, standby covered 1 block(s), openMHA output at 0.0 s; openMHA restarted, /dev/mha stayed up; silent blocks 0
+kill -9 both openMHAs: missing -1 ms; unprocessed (fallback) 1728 ms, standby covered 0 block(s), openMHA output at 2.4 s; openMHA restarted, /dev/mha stayed up; both openMHAs serving again after 1.9 s; silent blocks 0
+kill -9 hearing-guard: missing 396 ms; unprocessed (fallback) 32 ms, standby covered 0 block(s), openMHA output at 0.7 s; openMHA kept running, /dev/mha stayed up; both openMHAs serving again after 0.7 s; silent blocks 0
+SIGABRT io-snd: silent until 1.6 s (driver restarted; poll resolution ~0.3 s); unprocessed (fallback) 32 ms, standby covered 0 block(s), openMHA output at 1.0 s; openMHA kept running, /dev/mha stayed up; silent blocks 0
+kill -9 openMHA A: missing 2 ms; unprocessed (fallback) 0 ms, standby covered 0 block(s), openMHA output at 0.0 s; openMHA restarted, /dev/mha stayed up; both openMHAs serving again after 1.5 s; silent blocks 0
+SIGSTOP openMHA A (hang): missing 4 ms; unprocessed (fallback) 0 ms, standby covered 0 block(s), openMHA output at 0.0 s; openMHA restarted, /dev/mha stayed up; both openMHAs serving again after 2.0 s, stopped by the guard's watchdog; silent blocks 0
+kill -9 openMHA B: missing 58 ms; unprocessed (fallback) 0 ms, standby covered 1 block(s), openMHA output at 0.0 s; openMHA restarted, /dev/mha stayed up; both openMHAs serving again after 1.8 s; silent blocks 0
+kill -9 both openMHAs: missing 31 ms; unprocessed (fallback) 1584 ms, standby covered 0 block(s), openMHA output at 1.7 s; openMHA restarted, /dev/mha stayed up; both openMHAs serving again after 1.7 s; silent blocks 0
+kill -9 hearing-guard: missing 487 ms; unprocessed (fallback) 32 ms, standby covered 0 block(s), openMHA output at 0.7 s; openMHA kept running, /dev/mha stayed up; both openMHAs serving again after 0.7 s; silent blocks 0
+SIGABRT io-snd: silent until 1.7 s (driver restarted; poll resolution ~0.3 s); unprocessed (fallback) 32 ms, standby covered 0 block(s), openMHA output at 1.1 s; openMHA kept running, /dev/mha stayed up; silent blocks 0
+kill -9 openMHA A: missing 109 ms; unprocessed (fallback) 16 ms, standby covered 0 block(s), openMHA output at 0.0 s; openMHA restarted, /dev/mha stayed up; both openMHAs serving again after 1.2 s; silent blocks 0
+SIGSTOP openMHA A (hang): missing 59 ms; unprocessed (fallback) 0 ms, standby covered 0 block(s), openMHA output at 0.0 s; openMHA restarted, /dev/mha stayed up; both openMHAs serving again after 2.2 s, stopped by the guard's watchdog; silent blocks 0
+kill -9 openMHA B: missing -4 ms; unprocessed (fallback) 0 ms, standby covered 1 block(s), openMHA output at 0.0 s; openMHA restarted, /dev/mha stayed up; both openMHAs serving again after 1.8 s; silent blocks 0
+kill -9 both openMHAs: missing 14 ms; unprocessed (fallback) 1536 ms, standby covered 1 block(s), openMHA output at 1.8 s; openMHA restarted, /dev/mha stayed up; both openMHAs serving again after 1.8 s; silent blocks 0
+kill -9 hearing-guard: missing 446 ms; unprocessed (fallback) 32 ms, standby covered 0 block(s), openMHA output at 0.8 s; openMHA kept running, /dev/mha stayed up; both openMHAs serving again after 0.8 s; silent blocks 0
+SIGABRT io-snd: silent until 1.6 s (driver restarted; poll resolution ~0.3 s); unprocessed (fallback) 32 ms, standby covered 0 block(s), openMHA output at 1.0 s; openMHA kept running, /dev/mha stayed up; silent blocks 0
+level record: 13740 blocks, 317 from the fallback

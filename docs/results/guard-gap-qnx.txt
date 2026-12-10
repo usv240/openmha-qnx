@@ -1,0 +1,14 @@
+# target/guard-gap.sh 10 (the guard killed with nothing polling during its restart) - 2026-12-10T07:49Z - QNX qnxmha 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+no fault, 4 s: missing 11 ms
+no fault, 4 s: missing 11 ms
+no fault, 4 s: missing -11 ms
+kill -9 hearing-guard, unwatched: missing 266 ms; openMHAs connected again: 2
+kill -9 hearing-guard, unwatched: missing 241 ms; openMHAs connected again: 2
+kill -9 hearing-guard, unwatched: missing 224 ms; openMHAs connected again: 2
+kill -9 hearing-guard, unwatched: missing 208 ms; openMHAs connected again: 2
+kill -9 hearing-guard, unwatched: missing 153 ms; openMHAs connected again: 2
+kill -9 hearing-guard, unwatched: missing 261 ms; openMHAs connected again: 2
+kill -9 hearing-guard, unwatched: missing 223 ms; openMHAs connected again: 2
+kill -9 hearing-guard, unwatched: missing 193 ms; openMHAs connected again: 2
+kill -9 hearing-guard, unwatched: missing 184 ms; openMHAs connected again: 2
+kill -9 hearing-guard, unwatched: missing 273 ms; openMHAs connected again: 2

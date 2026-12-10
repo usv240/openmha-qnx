@@ -128,7 +128,7 @@ through /dev/mha. SLM's default restart limit (2/min) gave up during repeated ki
 
 `test-hearing.sh` (first version): 27/27 pass. It checks the rules (volume cap, compression-gain range,
 locked ceiling, mixed write refused as a whole, ?read and ?save refused, structure locked, quit refused)
-and recovery. It had 70 checks when this was written, and has 102 now (108 under the security policy); see "Rule bypasses found and closed" below.
+and recovery. It had 70 checks when this was written, and has 132 now (138 under the security policy); see "Rule bypasses found and closed" below.
 
 `recovery-time.sh` (first version). Audio flow is read from the virtio driver's playback byte counter,
 not via /dev/mha. 1 s resolution; 5 rounds over two runs:
@@ -459,3 +459,93 @@ reach root's hands:
   `chown -Rh`.
 - The guard refuses a `/hearing-input` shared-memory object that another user created first, and
   hearing-scene uses one only if the guard's user owns it.
+
+## A safety chime the processing cannot lose (2026-12-10)
+
+In a car, a hearing-loss component sits in the path of the speech, and a seat-belt or door chime must
+still sound whatever that component does: the README cites two recalls where car audio software lost
+such chimes. So the guard plays alerts itself. A car's alert service (user 1505) sends one message,
+`GUARD_MSG_ALERT` with a repeat count; the guard answers at once and mixes a two-tone chime into the
+next blocks after it has chosen what to play (openMHA's block, the standby's or its fallback) and before
+the output ceiling. On the target the chime played whole over openMHA's output, with both openMHAs
+killed (63 of its 63 blocks over the fallback) and with the played openMHA hung. Sent the moment the guard
+was killed, it reached the restarted guard 0.3 s later and played whole: late, not lost. openMHA's user
+and root are refused. Host tests check its length, level, clicks, the duck and that every sample stays
+within the ceiling.
+
+## Early audio: sound 5 s sooner after power-on (2026-12-10)
+
+The image started the chain at the very end of its startup, after the network, sshd and qconn. A
+timeline in seconds since the kernel started (`since-boot`, CLOCK_MONOTONIC) showed where a reboot's
+10.3 s to the first block went:
+
+| step | before | what it was |
+|---|---|---|
+| startup reaches `hearing-up.sh` | 4.7 s | the whole image startup, network included |
+| `hearing-up.sh` set-up | 3.0 s | unpacking the sound stack and SLM again on every boot, a 1 s wait for a chain that was not running, `openssl` for the token |
+| SLM to the guard's first block | 2.6 s | two openMHAs loading plugins on both CPUs at the same priority as the guard's start script held it up by 1.5 s |
+
+Four changes:
+- `early-hearing.sh`, in the IFS, is started by the IFS startup script and runs `hearing-up.sh` as soon
+  as `/data` is mounted (it waits for `/dev/random`, started right after the mount), in parallel with
+  the rest of the startup. The services that use TCP wait for the socket stack themselves; io-snd and
+  the guard need none.
+- A tar is unpacked only when it changed; the restart wait only when something is running; the token
+  comes from `/dev/urandom` directly.
+- openMHA waits for the guard's name before it loads, so at boot the sound path comes first. After a
+  crash the guard is already there, so recovery does not change.
+
+The security policy caught one of these. The first version made the panel's start script wait for the
+socket stack with `waitfor`; on the `SECPOL=secure` image the panel's type may not do that, its shell
+died, and nine panel checks failed while the normal image passed all of them. The panel now retries its
+socket itself, which needs nothing its type does not already have.
+
+In the results run's three reboots ([`boot-time-qnx.txt`](results/boot-time-qnx.txt)) the guard's first
+block (its limited fallback) plays 4.7-5.1 s after the kernel starts, and the first processed block
+6.8-7.0 s (5.2-6.1 s and 7.4-7.9 s in the run before); on a first boot (openMHA unpacked) it was 7.7 s and 8.9 s, against 13.3 s. The time before the kernel (QEMU's BIOS, loading the IFS) is not counted.
+
+## Measuring on a busy host (2026-12-10)
+
+A results run made while a review agent and a compiler were busy on the same Windows host showed 3
+fallback blocks in the 60 s steady state (0 in quiet runs), two short gaps in the listening test away
+from any fault, and load-test rounds 0.55 s off in either direction. Under TCG the guest's CPUs are host
+threads, so the numbers in `docs/results` come from runs with nothing else running on the host. A bash
+script is also read as it runs: editing `collect-results.sh` during a run broke it at the line the edit
+shifted, so a run now uses a copy.
+
+## The measurement was slowing the recovery it timed (2026-12-10)
+
+The narrated demo (`target/demo.sh`) measures a guard kill the simplest way: read the sound driver's
+byte counter, kill the guard, sleep 3 s, read it again. It reported about 0.22 s of lost sound, where the
+fault table said 0.53-0.84 s. The table's figure comes from `recovery-time.sh`, which watches every
+recovery with a loop that runs `pidin`, `sed` and `awk` every 100 ms. On QEMU the guest's two CPUs are
+emulated, a process spawn costs tens of milliseconds, and the loop competes with SLM restarting the guard.
+`target/guard-gap.sh` now measures the guard kill with nothing watching: 0.18-0.34 s over 10 runs on
+that image. The table shows both figures, each labelled.
+
+A timeline of one restart in CLOCK_MONOTONIC (the kill, the start script's stamp, the guard's first
+block) showed 150-220 ms from the kill to the end of `guard-run.sh` and 130-210 ms from there to the
+first block. The script started up to six processes before the guard (one `chown` per file, then the
+boot-log stamp); it now starts one `chown` for all of them and stamps in the background. A quick rerun
+on the old image showed no clear change, but the next full results run, on an image with the change
+(and the umask fix below), measured 0.15-0.27 s unwatched and 0.30-0.49 s polled, against 0.18-0.34 s
+and 0.53-0.84 s before ([`guard-gap-qnx.txt`](results/guard-gap-qnx.txt)). The same run's io-snd
+restart (which restarts the guard too) fell from 2.1-3.4 s to 1.6-2.3 s, and the first sound after
+boot from 5.2-6.1 s to 4.7-5.1 s. One run each, on QEMU: a direction, not a measured cause.
+
+## Files any user could rewrite (2026-12-10)
+
+Looking at `/tmp` while checking the guard's restart showed `-rw-rw-rw-` on most of the chain's files.
+The IFS startup runs with umask 0, and early audio now starts the chain from there, so SLM and every
+component inherited it. The two that mattered:
+- `/tmp/hearing-kept.cfg`: the wearer's settings that `openmha-run.sh` (root) checks against
+  `/dev/mha`'s rules and a restarting openMHA then loads, about a second later. The other openMHA runs as
+  the same user and could have rewritten the file in that second, handing its peer gains the rules
+  refuse; and root's write into `/tmp` could have followed a link left in its place. The checked settings
+  now go to `/data/var/run/hearing-kept/`, made afresh by `hearing-up.sh`, root's, mode 755.
+- The guard's and the classifier's status files, which the panel and the tests believe.
+
+`early-hearing.sh` and `hearing-up.sh` set umask 022, and the guard, hearing-scene and mha-resmgr set it
+themselves as well; the guard opens its status file with `O_NOFOLLOW`. `test-hearing.sh` checks the mode
+of seven files and that openMHA's user can read its kept settings but can neither change them nor add a
+file beside them.

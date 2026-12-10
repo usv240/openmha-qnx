@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Cross-compile openMHA for QNX 8.0 x86_64 (mha, libopenmha.so, all plugins incl. MHAIOalsa) and the
+# Cross-compile openMHA for QNX 8.0 ($ARCH, scripts/env.sh: x86_64 or aarch64le) (mha, libopenmha.so, all plugins incl. MHAIOalsa) and the
 # googletest unit-test runners, then stage them as $OUT/openmha-qnx.tar and $OUT/mha-unit-tests.tar.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
