@@ -563,3 +563,14 @@ runners, the chain's programs and the virtio sound driver all built as aarch64 E
 Running them needs an aarch64 image. `mkqnximage --arch=aarch64le` stopped at `startup-qemu-virt`, the
 startup program of QEMU's `virt` board, which is a separate SDP package not installed here. The image
 script and `run-qemu.ps1 -Arch aarch64le` are ready for it (Cortex-A76, the Raspberry Pi 5's core).
+
+## A security-policy step for the codelab (2026-12-10)
+
+The codelab now ends with recording, reading and enforcing a policy for its own `guard` and `proc`, run
+end to end on a fresh codelab image before it was written down. The first enforced run showed what the
+step must teach: `proc`'s type was refused the sound card, but `kill -9` of the guard from `lab_proc_t`
+succeeded. Both ran as root, and a signal between two processes of the same user needs no ability, so a
+type alone does not stop it. Recorded again with `proc` as uid 1000, the enforced policy refused all four
+attempts (the sound card, signalling the guard, the guard signalling `proc`, and root pushing a new
+policy) while the two kept running. The hearing chain had this right from the start, with a user per
+service; the codelab now says why.
