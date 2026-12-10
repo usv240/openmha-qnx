@@ -13,3 +13,4 @@ mha-resmgr/tests/fuzz_policy
 mha-resmgr/tests/corpus/
 *.exe
 nul
+codelab/site/
