@@ -49,7 +49,7 @@ microphone ─► io-snd ─► hearing-guard ───────────�
 
 [![ci](https://github.com/usv240/openmha-qnx/actions/workflows/ci.yml/badge.svg)](https://github.com/usv240/openmha-qnx/actions/workflows/ci.yml)
 Category: **Open-Source Contribution & Ports**, plus a [codelab](https://usv240.github.io/openmha-qnx/qnx-audio-qemu/) ([source](codelab/qnx-audio-qemu.md)). Runs in
-QEMU (x86_64) on QNX 8.0. Built from a fresh clone with one command, and every number below was
+QEMU (x86_64) on QNX 8.0, and cross-builds for 64-bit ARM ([below](#build)). Built from a fresh clone with one command, and every number below was
 measured on the image that build produced, except where marked as an earlier run. 9 openMHA patches, 2
 driver patches, all 233 unit tests of the 14 openMHA test runners that build for QNX passing, 132 on-target checks, and 138 on the
 image with a QNX security policy enforced.
@@ -430,6 +430,13 @@ SECPOL=secure scripts/50-image.sh ~/.ssh/id_ed25519.pub    # ~/openmha-qnx-work/
 ```
 
 `SECPOL=develop` builds an image that records a new policy instead ([how](docs/architecture.md#security-policy-secpolsecure)).
+
+**64-bit ARM** (`aarch64le`, the Raspberry Pi 5's architecture): `ARCH=aarch64le` runs the same steps
+beside the x86_64 build, into `~/openmha-qnx-work/out-aarch64le`. It builds openMHA with 109 plugins,
+its 14 unit-test runners, the chain's own programs and the virtio sound driver, all as aarch64 ELF
+([record](docs/results/build-aarch64le.txt)). It has not run on ARM yet: the image for QEMU's `virt`
+board (`50-image.sh` picks a Cortex-A76, the Pi 5's core; `run-qemu.ps1 -Arch aarch64le` boots it)
+needs that board's startup program, `startup-qemu-virt`, which this SDP install does not have.
 
 ## Run
 
