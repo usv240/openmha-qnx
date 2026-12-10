@@ -1,5 +1,5 @@
 From f4c40aaf173862e16cdcf04070a56b75ce8fa520 Mon Sep 17 00:00:00 2001
-From: usv240 <ujwalsureshv@gmail.com>
+From: usv240 <51437409+usv240@users.noreply.github.com>
 Date: Wed, 9 Dec 2026 10:38:56 -0500
 Subject: [PATCH 8/9] io: MHAIOqnxmsg, sound IO through QNX message passing
  (QNX only)
