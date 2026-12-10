@@ -1,0 +1,30 @@
+# ARCH=aarch64le scripts/20-deps.sh, 30-openmha.sh, 40-sound.sh - 2026-12-10T08:34Z
+# cross build only, not run: the QEMU virt board's startup (startup-qemu-virt) is not in this SDP install
+openMHA 4.18.1 at 3b326a97 io: MHAIOqnxmsg: bounded exchange, configuration errors stop, unit tests (9 patches)
+compiler: aarch64-unknown-nto-qnx8.0.0-gcc (QNX8.0.0-ra7e8d3cd2255b7b0fd7ed75b5fd7082edd813c9d-1008) 12.2.0
+plugins built: 109
+mha: ELF 64-bit LSB pie executable, ARM aarch64
+
+## the chain's own programs
+hearing-guard: ELF 64-bit LSB pie executable, ARM aarch64
+hearing-alert: ELF 64-bit LSB pie executable, ARM aarch64
+hearing-panel: ELF 64-bit LSB pie executable, ARM aarch64
+hearing-scene: ELF 64-bit LSB pie executable, ARM aarch64
+mha-resmgr: ELF 64-bit LSB pie executable, ARM aarch64
+mhatalk: ELF 64-bit LSB pie executable, ARM aarch64
+guard-probe: ELF 64-bit LSB pie executable, ARM aarch64
+priv-probe: ELF 64-bit LSB pie executable, ARM aarch64
+hog: ELF 64-bit LSB pie executable, ARM aarch64
+since-boot: ELF 64-bit LSB pie executable, ARM aarch64
+
+## openMHA (openmha-qnx.tar): 110 shared objects
+mha: ELF 64-bit LSB pie executable, ARM aarch64
+libopenmha.so: ELF 64-bit LSB shared object, ARM aarch64
+MHAIOqnxmsg.so: ELF 64-bit LSB shared object, ARM aarch64
+MHAIOalsa.so: ELF 64-bit LSB shared object, ARM aarch64
+
+## openMHA's unit-test runners (mha-unit-tests.tar): 14, e.g. mha_plugins_dc_simple: ELF 64-bit LSB pie executable, ARM aarch64
+
+## sound stack (qnx-snd.tar)
+sndrv-ctrl-virtio_snd.so: ELF 64-bit LSB shared object, ARM aarch64
+io-snd: ELF 64-bit LSB pie executable, ARM aarch64

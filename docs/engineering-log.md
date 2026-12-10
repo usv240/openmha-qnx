@@ -549,3 +549,17 @@ component inherited it. The two that mattered:
 themselves as well; the guard opens its status file with `O_NOFOLLOW`. `test-hearing.sh` checks the mode
 of seven files and that openMHA's user can read its kept settings but can neither change them nor add a
 file beside them.
+
+## 64-bit ARM: built, not yet run (2026-12-10)
+
+`ARCH=aarch64le` was always meant to work (env.sh picks the triple and the build directory), but had
+never been tried. The first build failed at the link of `libopenmha.so`: "file in wrong format". FFTW 2,
+bundled in openMHA's `external_libs`, builds inside its own source directory, so the x86_64 objects left
+there were archived into the ARM library. `30-openmha.sh` now cleans that directory before building
+FFTW for an architecture that does not have it yet. After that, openMHA (109 plugins), its 14 unit-test
+runners, the chain's programs and the virtio sound driver all built as aarch64 ELF
+([record](results/build-aarch64le.txt)), with no source change.
+
+Running them needs an aarch64 image. `mkqnximage --arch=aarch64le` stopped at `startup-qemu-virt`, the
+startup program of QEMU's `virt` board, which is a separate SDP package not installed here. The image
+script and `run-qemu.ps1 -Arch aarch64le` are ready for it (Cortex-A76, the Raspberry Pi 5's core).

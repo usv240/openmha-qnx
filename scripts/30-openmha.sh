@@ -9,6 +9,14 @@ step "configure --platform=QNX"
 ./configure --platform=QNX --arch=$ARCH --nodebug > "$WORK/openmha-configure.log" 2>&1   || { tail -20 "$WORK/openmha-configure.log"; exit 1; }
 grep -E 'PLATFORM|ALSA' "$WORK/openmha-configure.log" || true
 
+# FFTW 2 (in openMHA's external_libs) builds inside its own source directory, so objects left there by
+# a build for the other architecture would be archived into this one's library ("file in wrong format"
+# at link time). Clean them unless this architecture's FFTW is already installed.
+E="$M/external_libs"
+if [ ! -f "$E/$BUILD_DIR/fftw.is_installed" ] && [ -f "$E/fftw-2.1.5/Makefile" ]; then
+    make -C "$E/fftw-2.1.5" clean > /dev/null 2>&1 || true
+fi
+
 step "make (log: $WORK/openmha-build.log)"
 make -j"$JOBS" > "$WORK/openmha-build.log" 2>&1 || { grep -E 'error:|\*\*\*|undefined reference' "$WORK/openmha-build.log" | head -20; exit 1; }
 test -x mha/frameworks/$BUILD_DIR/mha
