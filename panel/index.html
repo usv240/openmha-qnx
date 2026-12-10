@@ -141,6 +141,20 @@ main { max-width: 1240px; margin: 0 auto; padding: 28px var(--pad) 48px; }
 .switch:disabled { opacity: .5; cursor: not-allowed; }
 .scene-say { margin-top: 8px; font-size: 16px; line-height: 1.5; }
 
+.fit { grid-column: 1 / -1; }
+.fit-body { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 20px 40px; align-items: start; }
+.fit-grid { display: grid; grid-template-columns: 84px repeat(4, minmax(0, 1fr)); gap: 10px; align-items: center; }
+.fit-grid .hz { font-size: 13px; color: var(--muted); text-align: right; padding-right: 12px; }
+.fit-grid .ear { font-size: 15px; font-weight: 500; }
+.fit-grid input { width: 100%; height: 48px; border: 1px solid var(--control); border-radius: var(--radius-control); background: var(--surface);
+  padding: 0 12px; font: 500 18px var(--font); font-variant-numeric: tabular-nums; text-align: right; color: var(--text);
+  transition: border-color .15s var(--ease); }
+.fit-grid input:hover { border-color: var(--grey-data); }
+.fit-grid input:focus-visible { outline-offset: 0; }
+.fit-grid input[aria-invalid="true"] { border-color: var(--negative); }
+.fit-what { font-size: 15px; line-height: 1.5; max-width: 52ch; }
+.fit-act { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin-top: 16px; }
+.fit-act .btn.primary { min-height: 48px; padding: 0 20px; font-size: 16px; }
 .history { grid-column: 1 / -1; }
 .hist { list-style: none; margin: 0; padding: 0; }
 .hist li { display: grid; grid-template-columns: 76px 1fr auto; gap: 12px; align-items: baseline; padding: 10px 0; border-top: 1px solid var(--rule); font-size: 15px; }
@@ -214,6 +228,7 @@ footer { max-width: 1240px; margin: 0 auto; padding: 0 var(--pad) 40px; font-siz
 @media (max-width: 1000px) {
   .status { grid-template-columns: 1fr; }
   .vol, .prog, .history, .levels, .counts, .col7 { grid-column: 1 / -1; }
+  .fit-body { grid-template-columns: 1fr; }
   .col5 { grid-column: 1 / -1; }
 }
 @media (max-width: 640px) {
@@ -228,6 +243,8 @@ footer { max-width: 1240px; margin: 0 auto; padding: 0 var(--pad) 40px; font-siz
   .hear b { font-size: 24px; }
   .status p { font-size: 16px; }
   .programs { grid-template-columns: 1fr; }
+  .fit-grid { grid-template-columns: 56px repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .fit-grid input { padding: 0 8px; font-size: 16px; }
   .p-opt { min-height: 0; }
   .strip { grid-template-columns: 1fr; row-gap: 4px; }
   .lane-name { margin-top: 6px; }
@@ -296,6 +313,28 @@ footer { max-width: 1240px; margin: 0 auto; padding: 0 var(--pad) 40px; font-siz
       </div>
       <p class="scene-say" id="sceneSay">Waiting for the scene classifier.</p>
       <p class="note">A small learned model listens to the same microphone and asks for a program like any other client, so the same rules apply to it.</p>
+      </div>
+    </section>
+
+    <section class="card fit" aria-labelledby="h-fit">
+      <div class="card-head"><h2 id="h-fit">Start from your hearing test</h2><span class="meta">Thresholds in dB HL, from an audiogram</span></div>
+      <div class="fit-body">
+        <form class="fit-grid" id="fitForm" novalidate>
+          <span></span><span class="hz">500 Hz</span><span class="hz">1 kHz</span><span class="hz">2 kHz</span><span class="hz">4 kHz</span>
+          <span class="ear" id="earL">Left ear</span>
+          <input id="fL0" inputmode="numeric" aria-label="Left ear, 500 Hz, dB HL"><input id="fL1" inputmode="numeric" aria-label="Left ear, 1 kHz, dB HL"><input id="fL2" inputmode="numeric" aria-label="Left ear, 2 kHz, dB HL"><input id="fL3" inputmode="numeric" aria-label="Left ear, 4 kHz, dB HL">
+          <span class="ear" id="earR">Right ear</span>
+          <input id="fR0" inputmode="numeric" aria-label="Right ear, 500 Hz, dB HL"><input id="fR1" inputmode="numeric" aria-label="Right ear, 1 kHz, dB HL"><input id="fR2" inputmode="numeric" aria-label="Right ear, 2 kHz, dB HL"><input id="fR3" inputmode="numeric" aria-label="Right ear, 4 kHz, dB HL">
+        </form>
+        <div>
+          <p class="fit-what">The chain turns your thresholds into a starting gain table: about half your loss as gain for speech, more for soft sounds, less for loud ones, and never more than the 30 dB it allows anyone.</p>
+          <div class="fit-act">
+            <button class="btn primary" id="fitGo" type="submit" form="fitForm">Use as my starting point</button>
+            <button class="btn text" id="fitExample" type="button">Fill in a typical age-related loss</button>
+          </div>
+          <p class="answer" id="fitAnswer" aria-live="polite"></p>
+          <p class="note">A starting point you can listen to and adjust with the volume, not a fitting. An audiologist fits a hearing aid and checks it in your ear.</p>
+        </div>
       </div>
     </section>
 
@@ -372,7 +411,7 @@ footer { max-width: 1240px; margin: 0 auto; padding: 0 var(--pad) 40px; font-siz
     <section class="card procs" aria-labelledby="h-p">
       <div class="card-head"><h2 id="h-p">Processes in the chain</h2><span class="meta">Each runs as its own user; read from /proc as this page's user</span></div>
       <table>
-        <thead><tr><th>Process</th><th>Job</th><th class="num">pid</th><th class="num uidcol">uid</th></tr></thead>
+        <thead><tr><th>Process</th><th>Job</th><th class="num" title="Share of one CPU over the last half second, read from the kernel by the guard">CPU</th><th class="num">pid</th><th class="num uidcol">uid</th></tr></thead>
         <tbody id="pBody"><tr><td colspan="4" class="muted">Reading /proc.</td></tr></tbody>
       </table>
     </section>
@@ -568,6 +607,7 @@ function renderWearer(s) {
   $("volDown").disabled = lock || vol == null || vol <= -40;
   $("volUp").disabled = lock || vol == null || vol >= 0;
   r.disabled = lock;
+  $("fitGo").disabled = lock;
 
   /* programs */
   const box = $("programs");
@@ -668,10 +708,12 @@ function renderLab(s) {
   const job = (p) => p.uid === 1500 ? (p.pid === played ? "Hearing-aid processing, played now" : "The same processing, hot standby") : JOB[p.uid] || "";
   const want = [1500, 1500, 1501, 1502, 1503];
   const missing = want.filter((u, i) => ps.filter((p) => p.uid === u).length < want.slice(0, i + 1).filter((x) => x === u).length);
+  const pct = (v) => v == null || v === "" || +v < 0 ? "-" : (+v).toFixed(1) + "%";
+  const cpu = (p) => p.uid === 1501 ? pct(g.cpu_guard_pct) : p.uid !== 1500 ? "-" : p.pid === played ? pct(g.cpu_openmha_pct) : p.pid === +g.standby_pid ? pct(g.cpu_standby_pct) : "-";
   $("pBody").innerHTML = ps.map((p) =>
-    "<tr><td>" + esc(ROLE[p.uid]) + "</td><td>" + esc(job(p)) + '</td><td class="num">' + p.pid + '</td><td class="num uidcol">' + p.uid + "</td></tr>").join("") +
-    missing.map((u) => "<tr><td>" + esc(ROLE[u]) + '</td><td><span class="pill warn">Not running</span> the supervisor restarts it</td><td class="num">-</td><td class="num uidcol">' + u + "</td></tr>").join("") +
-    '<tr><td class="muted">' + fmt(s.root_processes) + ' root processes</td><td class="muted" colspan="3">Including slm and io-snd. Their names are hidden from this page: its user may not read another user\'s /proc entries.</td></tr>';
+    "<tr><td>" + esc(ROLE[p.uid]) + "</td><td>" + esc(job(p)) + '</td><td class="num">' + cpu(p) + '</td><td class="num">' + p.pid + '</td><td class="num uidcol">' + p.uid + "</td></tr>").join("") +
+    missing.map((u) => "<tr><td>" + esc(ROLE[u]) + '</td><td><span class="pill warn">Not running</span> the supervisor restarts it</td><td class="num">-</td><td class="num">-</td><td class="num uidcol">' + u + "</td></tr>").join("") +
+    '<tr><td class="muted">' + fmt(s.root_processes) + ' root processes</td><td class="muted" colspan="4">Including slm and io-snd. Their names are hidden from this page: its user may not read another user\'s /proc entries.</td></tr>';
 
   /* log */
   const lines = (s.log || []).slice(-8);
@@ -760,6 +802,33 @@ $("autoSw").addEventListener("click", () => {
     logChange("Automatic program " + (on ? "on" : "off"), res);
   });
 });
+/* the hearing test: eight thresholds, checked here for a quick answer and again by the target */
+const FIT = ["fL0", "fL1", "fL2", "fL3", "fR0", "fR1", "fR2", "fR3"];
+$("fitExample").addEventListener("click", () => {
+  [20, 25, 45, 60, 25, 30, 50, 65].forEach((v, i) => { $(FIT[i]).value = v; $(FIT[i]).removeAttribute("aria-invalid"); });
+  $("fitAnswer").textContent = "";
+});
+$("fitForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const vals = FIT.map((id) => $(id).value.trim());
+  const bad = FIT.filter((id, i) => !/^-?\d+$/.test(vals[i]) || +vals[i] < -10 || +vals[i] > 120);
+  FIT.forEach((id) => bad.includes(id) ? $(id).setAttribute("aria-invalid", "true") : $(id).removeAttribute("aria-invalid"));
+  if (bad.length) {
+    const a = $("fitAnswer");
+    a.className = "answer no";
+    a.innerHTML = "<b>Check the highlighted " + (bad.length > 1 ? "boxes" : "box") + ".</b> Each threshold is a whole number from -10 to 120 dB HL.";
+    $(bad[0]).focus();
+    return;
+  }
+  run(async () => {
+    let res;
+    try { res = await post("/api/fit", "t=" + vals.join(",")); } catch (err) { res = { ok: false, error: err.message }; }
+    const r = res.result || res, n = res.capped || 0;
+    answer($("fitAnswer"), r, "Your starting table is playing." + (n ? " " + n + (n > 1 ? " gains were" : " gain was") + " held to the 30 dB the chain allows." : "") + " Adjust it with the volume above.");
+    logChange("Starting point from a hearing test", r);
+  });
+});
+
 $("unsafe").addEventListener("click", () => run(async () => {
   const before = nums(S && S.mha && S.mha.gtdata).join(" ");
   let res, after = null;

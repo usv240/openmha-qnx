@@ -153,6 +153,7 @@ listener's settings never leave it.
 | A learned component that cannot do harm | **Shared memory** (`shm_open`, read-only to others) gives the classifier the guard's input without the guard ever waiting for it; it runs as its own user at priority 8, and the **resource manager's** rules apply to its writes as to anyone's |
 | Limits hold, whoever asks | A **resource manager** at `/dev/mha` that any user may open but whose rules decide every write, a control token only openMHA's user and root can read, and the guard's own ceiling that no control path reaches |
 | A warning chime sounds whatever the processing does | **Message passing** again: the car's alert service sends the guard one message, checked by user (`ConnectClientInfo`), and the guard mixes the chime into whatever block it plays, before its ceiling. It played whole in six failure modes taken from NHTSA recalls, with everything else at least 9.9 dB under it, and across a guard restart it was late, not lost ([the modes](docs/impact.md), [how](docs/architecture.md#hearing-guard)) |
+| Someone can find out what happened, and who changed what | The **system logger** (`slog2`): the guard's events at a severity, and `/dev/mha`'s audit trail of every change and refusal with the writer's process and user, read with `slog2info`; **process accounting** from `/proc` (`DCMD_PROC_INFO`) for each openMHA's CPU, shown per process on the panel ([what it reports](#what-the-chain-tells-about-itself)) |
 | Sound soon after power-on, with no one at a keyboard | **Boot customization**: an `mkqnximage` image ([`50-image.sh`](scripts/50-image.sh)) whose IFS startup script starts the chain as soon as `/data` is mounted, in parallel with the network and sshd ([`early-hearing.sh`](target/early-hearing.sh)), and starts the sound path before openMHA. Over three reboots the first sound plays 4.7-5.1 s after the kernel starts, and the first processed block 6.8-7.0 s; before, the first block took 10.3 s ([timeline](docs/results/boot-time-qnx.txt), [how](docs/engineering-log.md#early-audio-sound-5-s-sooner-after-power-on-2026-12-10)) |
 
 In openMHA's usual set-up the processing owns the sound device, so its crash is silence. Here it is two
@@ -198,6 +199,41 @@ openMHA's configuration language can name one setting in many ways (white space 
 line in the exact form openMHA's parser will see, and send that form
 ([architecture](docs/architecture.md#control-path-and-rules)). openMHA patch 0007 gives its control port
 a token only openMHA's user and root can read, so another user's program cannot go around `/dev/mha`.
+
+**Start from your own hearing test.** The Listener tab takes the thresholds of an audiogram (dB HL at
+500, 1000, 2000 and 4000 Hz, each ear) and turns them into a starting gain table with the half-gain rule:
+about half the loss as gain for speech, more for soft sounds, less for loud ones
+([`panel/fit.h`](panel/fit.h)). Every gain is held to the 30 dB the chain allows anyone, and the table
+goes through `/dev/mha` like any other change. On the target, a typical age-related loss (20-60 dB HL,
+sloping) gave `[[15 11 5];[30 26 11];[18 14 6];[30 29 12]]` and openMHA played it; a severe loss was
+capped, and malformed tests were refused before anything was sent
+([results](docs/results/observe-qnx.txt)). It is a starting point to listen to and adjust, not a fitting:
+clinics use rules such as NAL-NL2 with more frequencies, and an audiologist checks the result in the ear.
+
+[![the hearing-test card on the Listener tab: a sloping loss entered for each ear, the answer that the starting table is playing with two gains held to 30 dB, and the change in the visit's history](docs/img/panel-fit.png)](docs/img/panel-fit.png)
+
+## What the chain tells about itself
+
+- **The QNX system log.** The guard writes every event to `slog2` at a severity (refusals, fallbacks and
+  kills are warnings, sound-device failures errors), and `/dev/mha` keeps an audit trail there: every
+  change and every refusal, with the writer's process and user. `slog2info -b mha_resmgr`:
+  ```
+  mha_resmgr.25423896  audit  0  pid 29851682 (uid 1504) refused: mha.mhachain.overlapadd.mhachain.dc.gtdata = 40 is outside the allowed range [-10, 30] (line: ...)
+  mha_resmgr.25423896  audit  0  pid 29851682 (uid 1504) changed: mha.mhachain.volume.gains=[-11 -11]
+  ```
+  Under the security policy too: the guard's and the manager's types may connect to the system logger,
+  and nothing else was added ([policy](target/secpol/hearing.policy)).
+- **CPU, from the kernel.** Every 500 ms the guard reads its own CPU time and each openMHA's (user plus
+  system time of the whole process, from the `/proc` entry its watchdog already holds), and the Lab tab
+  shows it per process. Averaged over 20 s on QEMU's emulated x86_64 (2 CPUs, 16 ms blocks): each
+  openMHA 21.9-24.7% of one CPU, the guard 8.4-8.9%. The hot standby is the price of no gap: it doubles
+  the processing's CPU ([normal](docs/results/observe-qnx.txt), [secure](docs/results/observe-secure-qnx.txt)
+  image). Emulation sets these numbers; they say what the chain costs here, not on hardware.
+- **The guard's status** (every 500 ms: blocks, fallbacks, timing, delay, chime counters), its log, and
+  `tracelogger` kernel traces of each block ([`host/trace-blocks.sh`](host/trace-blocks.sh)).
+
+[`host/observe.sh`](host/observe.sh) checks all of this on the running target: 11 checks, 11 passed on
+the normal image and 11 on the secure one.
 
 ## Where this fits: hearing-loss processing in the car, on QNX Sound
 
@@ -424,6 +460,11 @@ loopback processed 310 of 1875 blocks at default priority and 1870 of 1875 at SC
 - **QNX instrumented kernel and tracing.** `tracelogger` on the target and `traceprinter` on the host
   ([`trace-blocks.sh`](host/trace-blocks.sh)) time openMHA's answer to every block from the kernel's own
   thread-state events.
+- **QNX system logger.** `slog2_register`/`slog2c`/`slog2f` in the guard (events at a severity) and in
+  `/dev/mha` (an audit trail naming each writer's process and user, from `ConnectClientInfo`), read with
+  `slog2info`; `channel_connect:slogger_t` in the policy ([results](docs/results/observe-qnx.txt)).
+- **QNX process accounting.** `devctl(DCMD_PROC_INFO)` on openMHA's `/proc` entry for its user and
+  system time, and `CLOCK_PROCESS_CPUTIME_ID` for the guard's own, every 500 ms.
 - **On target.** Every test and measurement above ran on QNX 8.0 ([results](docs/results)).
 
 ## Build

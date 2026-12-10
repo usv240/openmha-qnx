@@ -34,11 +34,11 @@ step "mhatalk (minimal openMHA control client for the tests)"
 qcc -Vgcc_nto$ARCH -std=gnu11 -O2 -Wall -Wextra -Werror -o "$OUT/mhatalk" "$REPO/target/src/mhatalk.c" -lsocket
 
 step "mha-resmgr (/dev/mha)"
-qcc -Vgcc_nto$ARCH -std=gnu11 -O2 -Wall -Wextra -Werror -o "$OUT/mha-resmgr" "$REPO/mha-resmgr/mha-resmgr.c" "$REPO/mha-resmgr/policy.c" -lsocket
+qcc -Vgcc_nto$ARCH -std=gnu11 -O2 -Wall -Wextra -Werror -o "$OUT/mha-resmgr" "$REPO/mha-resmgr/mha-resmgr.c" "$REPO/mha-resmgr/policy.c" -lsocket -lslog2
 
 step "hearing-guard (owns the sound device; openMHA reaches it by message passing), hearing-alert, guard-probe and priv-probe"
 qcc -Vgcc_nto$ARCH -std=gnu11 -O2 -Wall -Wextra -Werror -I"$REPO/codelab/src" \
-    -o "$OUT/hearing-guard" "$REPO/guard/hearing-guard.c" -lasound -lm
+    -o "$OUT/hearing-guard" "$REPO/guard/hearing-guard.c" -lasound -lm -lslog2
 qcc -Vgcc_nto$ARCH -std=gnu11 -O2 -Wall -Wextra -Werror -o "$OUT/hearing-alert" "$REPO/guard/hearing-alert.c"
 qcc -Vgcc_nto$ARCH -std=gnu11 -O2 -Wall -Wextra -Werror -o "$OUT/guard-probe" "$REPO/guard/guard-probe.c"
 qcc -Vgcc_nto$ARCH -std=gnu11 -O2 -Wall -Wextra -Werror -o "$OUT/priv-probe" "$REPO/guard/priv-probe.c"

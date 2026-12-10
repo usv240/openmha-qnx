@@ -15,3 +15,4 @@ mha-resmgr/tests/corpus/
 nul
 codelab/site/
 .taste-skill/
+panel/tests/test_fit

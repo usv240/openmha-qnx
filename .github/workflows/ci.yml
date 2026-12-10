@@ -25,6 +25,22 @@ jobs:
       - name: Every sample finite and within the ceiling (gcc, AddressSanitizer + UBSan)
         run: make -C guard/tests test CC=gcc SAMPLES=5000000
 
+  panel:
+    name: hearing-panel's hearing-test rule (table tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Starting gain tables from audiograms, always within the chain's limits (gcc, AddressSanitizer + UBSan)
+        run: make -C panel/tests test CC=gcc
+      - name: The page's script parses (the API tests on the target never load the page in a browser)
+        run: |
+          node -e '
+            const h = require("fs").readFileSync("panel/index.html", "utf8");
+            const s = [...h.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+            if (!s.length) throw new Error("no inline script in panel/index.html");
+            s.forEach((code) => new Function(code));
+            console.log("panel/index.html: " + s.length + " script(s) parse");'
+
   scripts:
     name: Shell and Python syntax
     runs-on: ubuntu-latest

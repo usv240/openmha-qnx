@@ -50,7 +50,11 @@
  * never waits for a reader; the cost is one 3 KB copy per block.
  * Defaults: hearing-guard, 0.2, 0 dB, 12 ms, 500 ms, 0, SCHED_FIFO 53, none, none, "default", none, none,
  *           stay as started.
- * Build: qcc -Vgcc_ntox86_64 -Wall -Wextra -I../codelab/src -o hearing-guard hearing-guard.c -lasound -lm
+ * What it sees goes three ways: a status file every 500 ms (counters, timing, and the CPU use of the guard
+ * and of each openMHA, read from the kernel), a log file, and the QNX system log (slog2, buffer set
+ * "hearing-guard": slog2info -b hearing-guard), each line at a severity: refusals, fallbacks and kills are
+ * warnings, sound-device failures errors.
+ * Build: qcc -Vgcc_ntox86_64 -Wall -Wextra -I../codelab/src -o hearing-guard hearing-guard.c -lasound -lm -lslog2
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
@@ -78,6 +82,7 @@
 #include <sys/neutrino.h>
 #include <sys/procfs.h>
 #include <sys/procmgr.h>
+#include <sys/slog2.h>
 #include <sys/states.h>
 #include <unistd.h>
 
@@ -165,6 +170,8 @@ struct client {
     double replied_at;  /* when it was last given an input block (0: not waiting for it) */
     double watch_at;    /* when the watchdog last looked at its thread */
     uint64_t watch_cpu; /* its thread's CPU time then */
+    uint64_t cpu_ns;    /* its process's CPU time at the last CPU sample (0: none yet) */
+    float cpu_pct;      /* its CPU use over the last half second, % of one CPU (-1: not known) */
     int starved_said;
     long since;         /* block at which it connected */
     int matched;        /* its output has matched the other client's since it connected */
@@ -223,6 +230,8 @@ struct stats {
     float last_alert_rest_db; /* the loudest block (RMS, dB re full scale) the latest alert was mixed into */
     double first_block_s, first_processed_s; /* CLOCK_MONOTONIC (on QNX: since the kernel started) at this
                                               * guard's first block played, and first openMHA block played */
+    float cpu_guard_pct, cpu_active_pct, cpu_standby_pct; /* CPU use over the last half second, % of one CPU
+                                                           * (-1: not known, or no such openMHA) */
 };
 static struct stats st, pub;
 static atomic_uint pub_seq;
@@ -253,6 +262,7 @@ static void snapshot(struct stats *out)
 #define LOG_SLOTS 128
 static struct {
     struct timespec t;
+    unsigned char sev; /* slog2 severity */
     char text[232];
 } logq[LOG_SLOTS];
 static atomic_uint log_head, log_tail;
@@ -304,8 +314,9 @@ static double now(void)
     return (double)t.tv_sec + (double)t.tv_nsec / 1e9;
 }
 
-/* Queues a log line; never blocks. A full queue drops the line and counts it. */
-static void say(const char *fmt, ...)
+/* Queues a log line; never blocks. A full queue drops the line and counts it. The writer thread puts it
+ * in the log file and in the system log (slog2, read with slog2info) at the given severity. */
+static void vsay(unsigned char sev, const char *fmt, va_list ap)
 {
     unsigned h = atomic_load_explicit(&log_head, memory_order_relaxed);
     if (h - atomic_load_explicit(&log_tail, memory_order_acquire) >= LOG_SLOTS) {
@@ -314,12 +325,22 @@ static void say(const char *fmt, ...)
     }
     unsigned i = h % LOG_SLOTS;
     clock_gettime(CLOCK_REALTIME, &logq[i].t);
-    va_list ap;
-    va_start(ap, fmt);
+    logq[i].sev = sev;
     vsnprintf(logq[i].text, sizeof logq[i].text, fmt, ap);
-    va_end(ap);
     atomic_store_explicit(&log_head, h + 1, memory_order_release);
 }
+#define SAY_AT(fn, sev)                 \
+    static void fn(const char *fmt, ...) \
+    {                                    \
+        va_list ap;                      \
+        va_start(ap, fmt);               \
+        vsay(sev, fmt, ap);              \
+        va_end(ap);                      \
+    }
+SAY_AT(say, SLOG2_INFO)       /* what happened */
+SAY_AT(notice, SLOG2_NOTICE)  /* the guard covered for something: standby played, starved openMHA waited for */
+SAY_AT(warn, SLOG2_WARNING)   /* something was refused or stopped, or the wearer heard the fallback */
+SAY_AT(fault, SLOG2_ERROR)    /* the sound device failed */
 
 static void record_level(int mode, float in_db, float out_db)
 {
@@ -373,7 +394,8 @@ static void write_status(const struct stats *s)
             "last_match_ms %.0f\nfallback_gain_max_db %.1f\nbroken_blocks %ld\n"
             "alerts %ld\nalerts_refused %ld\nalert_blocks %ld\nalert_fallback_blocks %ld\nalert_blocks_replayed %ld\n"
             "last_alert_clear_db %.1f\nlast_alert_peak_db %.1f\nlast_alert_clear_blocks %ld\nlast_alert_rest_db %.1f\n"
-            "first_block_s %.3f\nfirst_processed_s %.3f\n",
+            "first_block_s %.3f\nfirst_processed_s %.3f\n"
+            "cpu_guard_pct %.1f\ncpu_openmha_pct %.1f\ncpu_standby_pct %.1f\n",
             s->processing ? "processing" : "fallback", (int)s->client_pid, s->blocks, s->processed, s->fallback,
             s->late, s->clamped, s->kills, s->starved, s->dev_restarts, s->clients, s->silent, s->log_lost,
             s->last_fb_ms, s->longest_fb_ms, (double)ceiling, (double)s->fb_gain_now_db,
@@ -386,7 +408,8 @@ static void write_status(const struct stats *s)
             s->last_match_ms, (double)fb_gain_db, s->broken, s->alerts, s->alerts_refused, s->alert_blocks,
             s->alert_fallback_blocks, s->alert_blocks_replayed, (double)s->last_alert_clear_db,
             s->last_alert_peak > 0.0f ? 20.0 * log10((double)s->last_alert_peak) : -99.0, s->last_alert_clear_blocks,
-            (double)s->last_alert_rest_db, s->first_block_s, s->first_processed_s);
+            (double)s->last_alert_rest_db, s->first_block_s, s->first_processed_s, (double)s->cpu_guard_pct,
+            (double)s->cpu_active_pct, (double)s->cpu_standby_pct);
     fclose(f);
     rename(tmp, status_path);
 }
@@ -401,6 +424,13 @@ static void *writer(void *arg)
     FILE *outf = out_path ? fopen(out_path, "ab") : NULL;
     if (rec && ftell(rec) == 0)
         fprintf(rec, "# time_s block played(P=openMHA,F=fallback) input_dBFS output_dBFS\n");
+    /* The system log: one buffer set named after the guard, 4 pages. If slogger2 is not there, the guard
+     * carries on with its own log file. */
+    slog2_buffer_set_config_t slc = { .num_buffers = 1, .buffer_set_name = name, .verbosity_level = SLOG2_INFO,
+                                      .buffer_config = { { .buffer_name = "events", .num_pages = 4 } } };
+    slog2_buffer_t slb = NULL;
+    if (slog2_register(&slc, &slb, 0) != 0)
+        slb = NULL;
     const struct timespec tick = { 0, 20000000 };
     double next_status = 0;
     struct stats s;
@@ -413,10 +443,15 @@ static void *writer(void *arg)
             localtime_r(&logq[i].t.tv_sec, &tm);
             int n = snprintf(line, sizeof line, "%02d:%02d:%02d.%03ld hearing-guard: %s\n", tm.tm_hour, tm.tm_min,
                              tm.tm_sec, logq[i].t.tv_nsec / 1000000, logq[i].text);
-            atomic_store_explicit(&log_tail, ++t, memory_order_release);
+            const unsigned char sev = logq[i].sev;
+            char msg[sizeof logq[0].text];
+            memcpy(msg, logq[i].text, sizeof msg);
+            atomic_store_explicit(&log_tail, ++t, memory_order_release); /* the slot is the audio thread's again */
             if (n > (int)sizeof line - 1)
                 n = (int)sizeof line - 1;
             fputs(line, stderr);
+            if (slb)
+                slog2c(slb, 0, sev, msg);
             if (log_fd >= 0) {
                 ssize_t w = write(log_fd, line, (size_t)n);
                 (void)w;
@@ -536,7 +571,7 @@ static int handle(int rcvid, const struct _msg_info *info)
         struct _client_info ci;
         if (alert_uid == (uid_t)-1 || ConnectClientInfo(info->scoid, &ci, 0) == -1 || ci.cred.euid != alert_uid) {
             ++st.alerts_refused;
-            say("refused an alert (pid %d): only user %d may sound one", (int)info->pid, (int)alert_uid);
+            warn("refused an alert (pid %d): only user %d may sound one", (int)info->pid, (int)alert_uid);
             MsgError(rcvid, EPERM);
             return 0;
         }
@@ -551,19 +586,19 @@ static int handle(int rcvid, const struct _msg_info *info)
         st.last_alert_clear_blocks = 0;
         st.last_alert_rest_db = -99.0f;
         MsgReply(rcvid, EOK, NULL, 0);
-        say("alert from pid %d: chime x%u, while %s", (int)info->pid, rx.m.h.frames,
+        notice("alert from pid %d: chime x%u, while %s", (int)info->pid, rx.m.h.frames,
             st.processing ? "openMHA is played" : "the fallback is played");
         return 0;
     }
     if (rx.type == GUARD_MSG_HELLO) {
         struct _client_info ci;
         if (ConnectClientInfo(info->scoid, &ci, 0) == -1 || ci.cred.euid != client_uid) {
-            say("refused a client (pid %d): only user %d may feed the speaker", (int)info->pid, (int)client_uid);
+            warn("refused a client (pid %d): only user %d may feed the speaker", (int)info->pid, (int)client_uid);
             MsgError(rcvid, EPERM);
             return 0;
         }
         if (rx.m.h.channels != LAB_CHANNELS || rx.m.h.frames != LAB_PERIOD) {
-            say("refused a client (pid %d): %u channels of %u frames, need %d of %d", (int)info->pid,
+            warn("refused a client (pid %d): %u channels of %u frames, need %d of %d", (int)info->pid,
                 rx.m.h.channels, rx.m.h.frames, LAB_CHANNELS, LAB_PERIOD);
             MsgError(rcvid, EINVAL);
             return 0;
@@ -587,6 +622,8 @@ static int handle(int rcvid, const struct _msg_info *info)
             c->warmup = WARMUP_BLOCKS;
             c->since = st.blocks;
             c->matched = 0;
+            c->cpu_ns = 0;
+            c->cpu_pct = -1;
             ++st.clients;
             if (!cl[active].scoid)
                 active = i;
@@ -620,7 +657,7 @@ static int handle(int rcvid, const struct _msg_info *info)
             if (guard_block_broken(rx.m.data, LAB_PERIOD * LAB_CHANNELS)) {
                 /* Not played: the other openMHA's block or the fallback is (guard_dsp.h). */
                 if (st.broken++ % 64 == 0)
-                    say("openMHA pid %d sent a broken block (NaN, infinity or beyond full scale): not played "
+                    warn("openMHA pid %d sent a broken block (NaN, infinity or beyond full scale): not played "
                         "(%ld so far)", (int)c->pid, st.broken);
                 return 1;
             }
@@ -724,7 +761,7 @@ static void compare(const float *x, const float *y, struct client *a, struct cli
             st.max_diff_db = db;
         if (!match && was_matching) {
             ++st.mismatch_episodes;
-            say("openMHA pids %d and %d no longer match (largest difference %.1f dB re full scale)", (int)a->pid,
+            warn("openMHA pids %d and %d no longer match (largest difference %.1f dB re full scale)", (int)a->pid,
                 (int)b->pid, db);
         } else if (match && !was_matching)
             say("openMHA pids %d and %d match again", (int)a->pid, (int)b->pid);
@@ -751,7 +788,7 @@ static int choose(void)
         /* A late block of a running client is only counted (under load that is every few seconds);
          * a client that is gone or hung is worth a line. */
         if (!cl[active].scoid || (cl[active].replied_at > 0 && (now() - cl[active].replied_at) * 1000.0 > 4 * BLOCK_MS))
-            say("openMHA pid %d is not answering; pid %d's output is played from block %ld, in the same block",
+            notice("openMHA pid %d is not answering; pid %d's output is played from block %ld, in the same block",
                 (int)cl[active].pid, (int)cl[o].pid, st.blocks);
         active = o;
         ++st.switches;
@@ -773,7 +810,7 @@ static void set_mode(int got)
         st.processing = 1;
         atomic_store(&status_now, 1);
     } else if (!got && st.processing) {
-        say("no output from openMHA for block %ld: playing the input at %.1f dB (the wearer's loudness), limited to %g",
+        warn("no output from openMHA for block %ld: playing the input at %.1f dB (the wearer's loudness), limited to %g",
             st.blocks, (double)st.fb_gain_now_db, (double)ceiling);
         st.processing = 0;
         st.fb_blocks = 0;
@@ -821,6 +858,41 @@ static enum guard_thread_state client_state(const struct client *c, uint64_t *cp
     }
 }
 
+/* CPU use, from the kernel, every half second: this guard's own (its process CPU-time clock) and each
+ * openMHA's (user plus system time of its whole process, DCMD_PROC_INFO on the /proc entry the watchdog
+ * already holds), as % of one CPU. Audio thread; one devctl() per openMHA each half second. */
+static void cpu_sample(void)
+{
+    static double at;
+    static uint64_t guard_ns;
+    const double t = now();
+    if (t - at < 0.5)
+        return;
+    struct timespec ts;
+    if (clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &ts) == 0) {
+        const uint64_t ns = (uint64_t)ts.tv_sec * 1000000000u + (uint64_t)ts.tv_nsec;
+        st.cpu_guard_pct = at > 0 ? (float)(100.0 * (double)(ns - guard_ns) / 1e9 / (t - at)) : -1.0f;
+        guard_ns = ns;
+    }
+    for (int i = 0; i < MAXC; ++i) {
+        struct client *c = &cl[i];
+        debug_process_t info;
+        memset(&info, 0, sizeof info);
+        if (!c->scoid || c->ctl == -1 || devctl(c->ctl, DCMD_PROC_INFO, &info, sizeof info, NULL) != EOK) {
+            c->cpu_ns = 0;
+            c->cpu_pct = -1;
+            continue;
+        }
+        const uint64_t ns = info.utime + info.stime;
+        c->cpu_pct = at > 0 && c->cpu_ns && ns >= c->cpu_ns ? (float)(100.0 * (double)(ns - c->cpu_ns) / 1e9 / (t - at))
+                                                             : -1.0f;
+        c->cpu_ns = ns;
+    }
+    st.cpu_active_pct = cl[active].scoid ? cl[active].cpu_pct : -1.0f;
+    st.cpu_standby_pct = cl[other(active)].scoid ? cl[other(active)].cpu_pct : -1.0f;
+    at = t;
+}
+
 static void watchdog(struct client *c)
 {
     if (!c->scoid || c->pid <= 0 || c->replied_at <= 0)
@@ -844,14 +916,14 @@ static void watchdog(struct client *c)
     if (v == GUARD_STARVED) {
         ++st.starved;
         if (!c->starved_said)
-            say("openMHA (pid %d) is ready to run but gets no CPU (higher-priority work): starved, not hung; "
+            notice("openMHA (pid %d) is ready to run but gets no CPU (higher-priority work): starved, not hung; "
                 "waiting for it", (int)c->pid);
         c->starved_said = 1;
         return;
     }
     if (v == GUARD_WAIT)
         return;
-    say("openMHA (pid %d) has not answered for %.0f ms and is %s: stopping it so SLM starts a new one",
+    warn("openMHA (pid %d) has not answered for %.0f ms and is %s: stopping it so SLM starts a new one",
         (int)c->pid, (t - c->replied_at) * 1000.0,
         v == GUARD_LIVELOCK ? "running without answering" : s == GUARD_TH_STOPPED ? "stopped" : "blocked");
     kill(c->pid, SIGKILL);
@@ -1161,14 +1233,15 @@ int main(int argc, char **argv)
             }
             for (int i = 0; i < MAXC; ++i)
                 watchdog(&cl[i]);
+            cpu_sample();
             publish();
         }
         if (err) {
             ++st.dev_restarts;
             if (err != -EPIPE)
-                say("sound device: %s, restarting it", snd_strerror(err));
+                fault("sound device: %s, restarting it", snd_strerror(err));
             if (++failed > 50) { /* io-snd is gone: exit, and SLM restarts us with it */
-                say("no sound device after 50 tries, exiting");
+                fault("no sound device after 50 tries, exiting");
                 publish();
                 atomic_store(&status_now, 1);
                 nanosleep(&(struct timespec){ 0, 300000000 }, NULL); /* let the writer write it */

@@ -10,11 +10,11 @@
 # The hearing-aid services each get a type from SLM (<SLM:type> in slm-hearing.xml):
 #   io_snd_t         the sound service; root, but only the abilities below (no signals, no settypeid
 #                    but its own run type)
-#   hearing_guard_t  may connect only to io-snd, may send only SIGKILL (signal:9), may query only
+#   hearing_guard_t  may connect only to io-snd and the system logger, may send only SIGKILL (signal:9), may query only
 #                    openMHA's user (xprocess_query:1500), may register only /dev/name/local/hearing-guard
 #   mha_t            openMHA: may connect only to the guard, pipes and the TCP stack; no connection to
 #                    io_snd_t (it cannot open the sound card itself), no signals, no path attach
-#   mha_resmgr_t     may register only /dev/mha, connect only to pipes and the TCP stack (openMHA's
+#   mha_resmgr_t     may register only /dev/mha, connect only to pipes, the system logger and the TCP stack (openMHA's
 #                    control port; as uid 1502 too, to reconnect to a restarted openMHA)
 #   scene_t          hearing-scene, the scene classifier (added by hand, see the end): may connect
 #                    only to /dev/mha's manager, may become only its own user (1503), no priority
@@ -307,12 +307,14 @@ allow fsevmgr_t__run self:ability {
 allow_attach hearing_guard_t {
     /dev/name/local/hearing-guard
 };
+# Edited 2026-12-10: slogger_t added, so the guard's log lines also reach the system log (slog2), as
+# every image service's do. Nothing else is added.
 allow hearing_guard_t self:ability {
     nonroot
     signal:9
     public_channel
     xprocess_query:1500
-    channel_connect:io_snd_t
+    channel_connect:io_snd_t,slogger_t
 };
 allow hearing_guard_t self:ability {
     setuid:1501
@@ -431,9 +433,10 @@ allow_attach mha_resmgr_t {
 # Added from the 2026-12-09 recording: with a hot standby, mha-resmgr is no longer restarted when an
 # openMHA restarts; it reconnects by itself, after it has become uid 1502. Without this, every reconnect
 # was refused on the secure image ("openMHA not reachable"), and test-hearing.sh caught it.
+# Edited 2026-12-10: slogger_t added, for /dev/mha's audit trail in the system log (slog2).
 allow mha_resmgr_t self:ability {
     nonroot
-    channel_connect:io_sock_t
+    channel_connect:io_sock_t,slogger_t
     network/jailroot
 };
 allow mha_resmgr_t self:ability {

@@ -44,6 +44,10 @@
  *       writable by it
  *   -d  stay in the foreground (default: also foreground; kept for scripts)
  *
+ * Every change written, and every write refused, goes to the QNX system log with the writer's process and
+ * user (slog2, buffer set "mha-resmgr": slog2info -b mha-resmgr), refusals as warnings: an audit trail of
+ * who changed the wearer's settings, or tried to. Read-only queries are not logged.
+ *
  * SPDX-License-Identifier: AGPL-3.0-or-later (same licence as openMHA)
  */
 #include <errno.h>
@@ -61,6 +65,8 @@
 #include <sys/stat.h>
 #include <sys/time.h>
 #include <sys/procmgr.h>
+#include <sys/neutrino.h>
+#include <sys/slog2.h>
 
 #include "policy.h"
 
@@ -444,6 +450,29 @@ static void ocb_free(IOFUNC_OCB_T *ocb)
 static iofunc_funcs_t ocb_funcs = { .nfuncs = _IOFUNC_NFUNCS, .ocb_calloc = ocb_calloc, .ocb_free = ocb_free };
 static iofunc_mount_t mountpoint = { .funcs = &ocb_funcs };
 
+/* The audit trail in the system log (NULL if slogger2 is not running: then nothing is logged there). */
+static slog2_buffer_t audit;
+
+static void audit_open(void)
+{
+    slog2_buffer_set_config_t c = { .num_buffers = 1, .buffer_set_name = "mha-resmgr", .verbosity_level = SLOG2_INFO,
+                                    .buffer_config = { { .buffer_name = "audit", .num_pages = 2 } } };
+    if (slog2_register(&c, &audit, 0) != 0)
+        audit = NULL;
+}
+
+/* "pid 123 (uid 1504)": who sent the message being handled */
+static const char *writer_of(resmgr_context_t *ctp)
+{
+    static char who[48];
+    struct _client_info ci;
+    if (ConnectClientInfo(ctp->info.scoid, &ci, 0) == 0)
+        snprintf(who, sizeof who, "pid %d (uid %d)", (int)ctp->info.pid, (int)ci.cred.euid);
+    else
+        snprintf(who, sizeof who, "pid %d", (int)ctp->info.pid);
+    return who;
+}
+
 static int io_read(resmgr_context_t *ctp, io_read_t *msg, RESMGR_OCB_T *ocb)
 {
     int status = iofunc_read_verify(ctp, msg, &ocb->hdr, NULL);
@@ -489,17 +518,22 @@ static int io_write(resmgr_context_t *ctp, io_write_t *msg, RESMGR_OCB_T *ocb)
         free(text);
         return ENOMEM;
     }
-    int nlines = 0;
+    int nlines = 0, nassign = 0;
+    char first[208] = "";
     for (char *line = strtok_r(copy, "\n", &save); line; line = strtok_r(NULL, "\n", &save)) {
         trim(line);
         if (!*line || *line == '#')
             continue;
         ++nlines;
+        if (line[strcspn(line, "=?")] == '=' && !nassign++)
+            snprintf(first, sizeof first, "%s", line);
         int r;
         char canon[POLICY_LINE_MAX];
         const char *why = check_line(line, canon, &r);
         if (why) {
             ++n_refused;
+            if (audit)
+                slog2f(audit, 0, SLOG2_WARNING, "%s %s (line: %.200s)", writer_of(ctp), why, line);
             ocb->len = (size_t)snprintf(ocb->reply, sizeof ocb->reply, "%s\n(line: %s)\n", why, line);
             ocb->hdr.offset = 0;
             remember(ocb);
@@ -635,6 +669,12 @@ static int io_write(resmgr_context_t *ctp, io_write_t *msg, RESMGR_OCB_T *ocb)
         }
     }
     mi = primary;
+    if (audit && nassign) {
+        if (result == EOK)
+            slog2f(audit, 0, SLOG2_INFO, "%s changed: %s%s", writer_of(ctp), first, nassign > 1 ? " (and more)" : "");
+        else
+            slog2f(audit, 0, SLOG2_WARNING, "%s: not applied (%s): %s", writer_of(ctp), strerror(result), first);
+    }
     for (int i = 0; i < nlines; ++i) {
         free(undo[i]);
         free(keep[i]);
@@ -764,6 +804,10 @@ int main(int argc, char **argv)
         fprintf(stderr, "mha-resmgr: -U needs a user other than root\n");
         return 1;
     }
+    audit_open();
+    if (audit)
+        slog2f(audit, 0, SLOG2_INFO, "%s: %d limit rule(s), %d allowed and %d denied prefix(es), uid %d", path,
+               pol.nrules, pol.nallow, pol.ndeny, (int)geteuid());
     fprintf(stderr, "mha-resmgr: %s -> openMHA %s:%d%s, %d limit rule(s), %d allowed and %d denied prefix(es)%s, "
             "uid %d\n", path, mha_host, mha_ports[0], n_mha > 1 ? " and a standby" : "", pol.nrules, pol.nallow, pol.ndeny,
             token[0] ? ", control token" : "", (int)geteuid());
