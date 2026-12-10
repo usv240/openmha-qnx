@@ -193,13 +193,30 @@ path of the speech, but a seat-belt or door chime must sound whatever that compo
 guard plays it itself. A car's alert service (here uid 1505, `hearing-guard -a 1505`) sends
 `GUARD_MSG_ALERT` with a repeat count ([`hearing-alert`](../guard/hearing-alert.c)); the guard replies at
 once and from the next block mixes in a two-tone chime (880 then 660 Hz, 160 ms each, every 500 ms),
-ducking the rest by 12 dB, after it has chosen the block's source and before the output ceiling
+after it has chosen the block's source and before the output ceiling
 ([`guard_chime_mix`](../guard/guard_dsp.h)). The chime is therefore in openMHA's output, the standby's
 or the fallback alike, and still under the ceiling. openMHA's user may connect to send blocks but is
 refused an alert (`EPERM`), and so is root; a repeat count outside 1-8 is refused (`EINVAL`). While the
 guard itself is being restarted there is nobody to play it: `hearing-alert` retries every 10 ms and the
-chime is late by the restart, never dropped. The host tests check its length, level, that it has no
-clicks, the duck and its release, and that any block with a chime in it stays within the ceiling.
+chime is late by the restart, never dropped.
+
+Two things keep it heard, both added after trying the failures from NHTSA's recalls against it
+([impact](impact.md)):
+- **The rest is ducked as far as it must be.** At least 12 dB, and more for a loud block: the guard
+  measures each block's level before mixing and ducks it until it is 10 dB under the notes' level (at
+  most to -40 dB), with every change of the duck ramped over 5 ms. The notes start 5 ms into each repeat,
+  once the duck has settled. After the ceiling, it measures how far the rest of the block was under the
+  notes and publishes the worst figure for the latest alert (`last_alert_clear_db`).
+- **A block the device rejects does not take the chime with it.** The guard keeps the chime's state
+  from before each block; if the write to io-snd fails (an underrun), it puts that state back, so the
+  same part of the chime goes into the next block (`alert_blocks_replayed`). The alert counters count
+  only blocks the device took.
+
+The host tests check its length, level, that it has no clicks, the duck and its release, the deeper duck
+under a loud block, a replayed block identical to the lost one, and that any block with a chime in it
+stays within the ceiling. On the target, [`recall-modes.sh`](../target/recall-modes.sh) tries six failure
+modes and [`chime_check.py`](../tools/chime_check.py) checks each chime again from the guard's record of
+what it played.
 
 ## Scene classifier: the model proposes, `/dev/mha` decides
 

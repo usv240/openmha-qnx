@@ -120,6 +120,41 @@ def main() -> int:
         print(f"FAIL listen page: docs/listen/README.md should say {e!r} (from heard.txt)")
     if not missing:
         print(f"ok   listen page: {len(expect)} figures match heard.txt")
+    # docs/impact.md and the README: the recalls' total from NHTSA's records (25V-691 counted once, in its
+    # expansion 26V-415), and the chime figures from recall-modes.sh's output.
+    impact = " ".join((ROOT / "docs/impact.md").read_text(encoding="utf-8").split())
+    rec = (ROOT / "docs/results/nhtsa-recalls.txt").read_text(encoding="utf-8")
+    units = dict(re.findall(r"^campaign (\w+)\nmanufacturer .*\nunits (\d+)", rec, re.M))
+    total = sum(int(u) for c, u in units.items() if c != "25V691000")
+    expect = [("docs/impact.md", impact, f"{len(units) - 1} recalls add up to {total / 1e6:.2f} million"),
+              ("README.md", flat, f"{total / 1e6:.2f} million")]
+    for c, u in units.items():
+        expect.append(("docs/impact.md", impact, f"{int(u):,}"))
+    # the run on the built image; the earlier runs kept below it in the file are not the claim
+    modes = (ROOT / "docs/results/recall-modes-qnx.txt").read_text(encoding="utf-8").split("# ---- Earlier runs")[0]
+    clear = [float(x) for x in re.findall(r"clear_db=(-?[\d.]+)", modes)]
+    fixed = float(re.search(r"MODE loud_rest.*\n.*fixed_duck_db=(-?[\d.]+)", modes)[1])
+    restart = float(re.search(r"MODE guard_killed.*\n.*fixed_duck_db=(-?[\d.]+)", modes)[1])
+    audio = [float(x) for x in re.findall(r"least clearance (-?[\d.]+) dB", modes)]
+    peaks = set(re.findall(r"fitted peak (-?[\d.]+) dB", modes))
+    ms = [int(x) for x in re.findall(r"MODE (?!guard_killed).*delivered after (\d+) ms", modes)]
+    ms_restart = re.search(r"MODE guard_killed.*delivered after (\d+) ms", modes)[1]
+    pause = re.search(r"chime 2: .*longest pause ([\d.]+) s", modes)[1]
+    expect += [("README.md", flat, f"at least {min(clear):.1f} dB under the chime"),
+               ("docs/impact.md", impact, f"at least {min(clear):.1f} dB under the chime"),
+               ("docs/impact.md", impact, f"left the rest {fixed:.1f} dB under the chime"),
+               ("docs/impact.md", impact, f"{restart:.1f} dB under it"),
+               ("docs/impact.md", impact, f"at least {min(audio):.1f} dB"),
+               ("docs/impact.md", impact, f"{peaks.pop() if len(peaks) == 1 else 'MIXED'} dB in all five chimes"),
+               ("docs/impact.md", impact, f"{min(ms)}-{max(ms)} ms, and {ms_restart} ms"),
+               ("docs/impact.md", impact, f"paused {pause} s")]
+    extra += len(expect)
+    for where, text, e in expect:
+        if e not in text:
+            print(f"FAIL impact: {where} should say {e!r} (from the recall records and recall-modes output)")
+            bad += 1
+    if all(e in text for _, text, e in expect):
+        print(f"ok   impact: {len(expect)} figures match nhtsa-recalls.txt and recall-modes-qnx.txt")
     print(f"{'FAILED' if bad else 'all'}: {bad} mismatch(es) in {len(CLAIMS) + 1 + len(rows) + extra} checks")
     return 1 if bad else 0
 

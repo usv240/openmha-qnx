@@ -1,0 +1,45 @@
+# target/recall-modes.sh on the image built from this commit (QNX 8.0, QEMU x86_64), then
+# tools/chime_check.py on the guard's record of every block it played (modes 1, 1b, 2, 3 and 4; the
+# guard restart in mode 5 starts a new record).
+
+# recall-modes.sh 2026-12-10T20:56Z on qnxmha 8.0.0 x86_64; chime peak -20 dB re full scale
+MODE loud_rest: the listener's volume at its top (0 dB), compression gains at their top (30 dB, accepted), the input a -6 dB tone; alert delivered after 23 ms (1 tries)
+  fixed_duck_db=3.5 blocks=63 fallback_blocks=0 rest_db=-14.5 clear_db=10.0 clear_blocks=40 peak_db=-18.2
+MODE audio_stall: two CPU hogs above the guard for 0.4 s during the alert; alert delivered after 6 ms (1 tries)
+  fixed_duck_db=4.8 blocks=63 fallback_blocks=0 rest_db=-15.8 clear_db=10.0 clear_blocks=40 peak_db=-17.9 replayed_blocks=0
+MODE processing_killed: both openMHAs killed (kill -9) just before the alert; alert delivered after 6 ms (1 tries)
+  fixed_duck_db=9.7 blocks=63 fallback_blocks=63 rest_db=-20.7 clear_db=9.9 clear_blocks=40 peak_db=-17.1
+MODE processing_hung: the played openMHA stopped (SIGSTOP) just before the alert; alert delivered after 3 ms (1 tries)
+  fixed_duck_db=4.8 blocks=63 fallback_blocks=0 rest_db=-15.8 clear_db=10.0 clear_blocks=40 peak_db=-17.9
+MODE volume_lowest: a request for -100 dB refused, the lowest the rules allow (-40 dB) accepted, volume now [-40 -40]; alert delivered after 9 ms (1 tries)
+  fixed_duck_db=32.4 blocks=32 fallback_blocks=0 rest_db=-43.4 clear_db=32.4 clear_blocks=20 peak_db=-19.7
+MODE guard_killed: the guard killed (kill -9), then the alert sent; guard 6275100 -> 8847392, alerts 1; alert delivered after 225 ms (11 tries)
+  fixed_duck_db=0.4 blocks=32 fallback_blocks=2 rest_db=-11.4 clear_db=10.0 clear_blocks=20 peak_db=-17.3
+# back on the microphone, volume [-10 -10]
+
+## tools/chime_check.py, the same run (chime 1 = loud_rest, 2 = audio_stall, 3 = processing_killed,
+## 4 = processing_hung, 5 = volume_lowest)
+# recall-final.bin: 2348 blocks, 5 chimes
+chime 1: starts in block 514, 2 repeat(s), fitted peak -20.0 dB re full scale; 40 blocks measured, least clearance 10.0 dB, median 10.0 dB; played from P; 0 block(s) not played while it sounded; longest pause 0.00 s
+chime 2: starts in block 776, 2 repeat(s), fitted peak -20.0 dB re full scale; 40 blocks measured, least clearance 10.0 dB, median 10.0 dB; played from P; 0 block(s) not played while it sounded; longest pause 0.31 s
+chime 3: starts in block 1180, 2 repeat(s), fitted peak -20.0 dB re full scale; 40 blocks measured, least clearance 9.9 dB, median 10.0 dB; played from F; 0 block(s) not played while it sounded; longest pause 0.01 s
+chime 4: starts in block 1552, 2 repeat(s), fitted peak -20.0 dB re full scale; 40 blocks measured, least clearance 10.0 dB, median 10.0 dB; played from P; 0 block(s) not played while it sounded; longest pause 0.01 s
+chime 5: starts in block 1991, 1 repeat(s), fitted peak -20.0 dB re full scale; 20 blocks measured, least clearance 32.4 dB, median 32.4 dB; played from P; 0 block(s) not played while it sounded; longest pause 0.01 s
+
+# ---- Earlier runs, kept because they show what the stall and the old guard do ----
+
+## The same guard code, installed by hand on the image before (2026-12-10T20:52Z): the 0.15 s stall
+## (as the script then had it) made the device reject one block with the chime in it; the guard put it back.
+MODE audio_stall: two CPU hogs above the guard for 0.15 s during the alert; alert delivered after 11 ms (1 tries)
+  fixed_duck_db=4.8 blocks=63 fallback_blocks=0 rest_db=-15.8 clear_db=10.0 clear_blocks=40 peak_db=-17.9 replayed_blocks=1
+# recall-out5.bin: 2530 blocks, 5 chimes
+chime 2: starts in block 866, 2 repeat(s), fitted peak -20.0 dB re full scale; 40 blocks measured, least clearance 10.0 dB, median 10.0 dB; played from P; 1 block(s) not played while it sounded; longest pause 0.19 s
+
+## The guard before the replay (the deeper duck already in; 2026-12-10T20:42Z, no stall mode yet): in the
+## hang round the device rejected one block with the chime in it, and that 16 ms of the chime was never
+## played, so the rest no longer lines up with it (fitted peak -26.8 dB). The guard's own counters, which
+## then counted blocks mixed rather than blocks played, still said 63 blocks and 10.0 dB.
+MODE processing_hung: the played openMHA stopped (SIGSTOP) just before the alert; alert delivered after 17 ms (1 tries)
+  fixed_duck_db=4.8 blocks=63 fallback_blocks=0 rest_db=-15.8 clear_db=10.0 clear_blocks=40 peak_db=-17.9
+# recall-out2.bin: 2718 blocks, 4 chimes
+chime 3: starts in block 1691, 2 repeat(s), fitted peak -26.8 dB re full scale; 40 blocks measured, least clearance -10.2 dB, median -3.4 dB; played from P; 1 block(s) not played while it sounded; longest pause 0.11 s

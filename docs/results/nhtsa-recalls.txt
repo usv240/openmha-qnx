@@ -1,0 +1,97 @@
+# NHTSA recall records, from https://api.nhtsa.gov/recalls/campaignNumber?campaignNumber=<campaign>
+
+campaign 14V301000
+manufacturer General Motors LLC
+units 57512
+received 06/06/2014
+component ELECTRICAL SYSTEM:SOFTWARE
+summary General Motors LLC (GM) is recalling certain model year 2014-2015 Chevrolet Silverado and GMC Sierra, and 2015 Chevrolet Tahoe and Suburban vehicles equipped with a base radio and an internal amplifier. The radios in the affected vehicles may become inoperative, and as a result, there would be no audible chime to notify the driver if the door is opened with the key in the ignition or no audible seat belt warning indicating the seat belts were not buckled. As such, these vehicles fail to comply with the requirements of Federal Motor Vehicle Safety Standard (FMVSS) numbers 114, "Theft Protection and Rollaway Prevention," and 208, "Occupant Crash Protection."
+remedy GM will notify owners, and dealers will update the radio software, free of charge. The recall began on July 2, 2014. Chevrolet owners may contact GM's customer service at 1-800-222-1020. GMC owners may contact GM's customer service at 1-800-462-8782. GM's number for this recall is 14315.
+
+campaign 22V045000
+manufacturer Tesla, Inc.
+units 817143
+received 01/02/2022
+component ELECTRICAL SYSTEM:SOFTWARE
+summary Tesla, Inc. (Tesla) is recalling certain 2021-2022 Model S and Model X, 2017-2022 Model 3, and 2020-2022 Model Y vehicles. The audible chime may not activate when the vehicle starts and the driver has not buckled their seat belt. As such, these vehicles fail to comply with the requirements of Federal Motor Vehicle Safety Standard number 208, "Occupant Crash Protection."
+remedy Tesla will perform an over-the-air (OTA) software update, free of charge. Owner notification letters were mailed April 1, 2022. Owners may contact Tesla customer service at 1-877-798-3752. Tesla's number for this recall is SB-22-00-002.
+
+campaign 22V063000
+manufacturer Tesla, Inc.
+units 578607
+received 04/02/2022
+component ELECTRICAL SYSTEM:SOFTWARE
+summary Tesla, Inc. (Tesla) is recalling certain 2020-2022 Model S, Model X, Model Y, and 2017-2022 Model 3 vehicles. The Boombox function allows sounds to be played through an external speaker while the vehicle is in motion, which may obscure the Pedestrian Warning System (PWS) sounds. As such, these vehicles fail to comply with the requirements of Federal Motor Vehicle Safety Standard number 141, "Minimum Sound Requirements for Hybrid and Electric Vehicles."
+remedy Tesla will perform an over-the-air (OTA) software update that will disable the Boombox functionality when the vehicle is in Drive, Neutral and Reverse modes, free of charge. Owner notification letters are expected to be mailed April 5, 2022. Owners may contact Tesla customer service at 1-877-798-3752. Tesla's number for this recall is SB-22-00-003. Note: This recall has been superseded by Recall 22V-235. Tesla's number for the new recall is SB-22-00-003.
+
+campaign 22V953000
+manufacturer Ford Motor Company
+units 101001
+received 23/12/2022
+component SEAT BELTS:FRONT:WARNING LIGHT/DEVICES
+summary Ford Motor Company (Ford) is recalling certain 2020-2023 Lincoln Aviator and 2020-2022 Lincoln Corsair vehicles equipped with a Revel Audio System. When the driver's seat belt is not buckled and the vehicle is started, the seat belt warning system may activate the audible warning chime for an insufficient amount of time of less than 4 seconds. As such, these vehicles fail to comply with the requirements of Federal Motor Vehicle Safety Standard number 208, "Occupant Crash Protection."
+remedy Dealers will update the audio control module software, free of charge. Owner notification letters were mailed February 7, 2023. Owners may contact Ford customer service at 1-866-436-7332. Ford's number for this recall is 22C35.
+
+campaign 23V031000
+manufacturer Jaguar Land Rover North America, LLC
+units 868
+received 26/01/2023
+component ELECTRICAL SYSTEM:SOFTWARE
+summary Jaguar Land Rover North America, LLC (Land Rover) is recalling certain 2020-2021 Range Rover PHEV and 2020-2022 Range Rover Sport PHEV vehicles. The vehicles fail to make sufficient pedestrian warning sounds when stationary and in reverse. As such, these vehicles fail to comply with the requirements of Federal Motor Vehicle Safety Standard number 141, "Minimum Sound Requirements for Hybrid and Electric Vehicles."
+remedy Dealers will update the audio amplifier software, free of charge. Owner notification letters were mailed March 16, 2023. Owners may contact Land Rover customer service at 1-800-637-6837. Land Rover's number for this recall is N742.
+
+campaign 24V153000
+manufacturer Tesla, Inc.
+units 6557
+received 27/02/2024
+component FORWARD COLLISION AVOIDANCE: WARNINGS:EXTERNAL/PEDESTRIAN ALERT
+summary Tesla, Inc. (Tesla) is recalling certain 2013, 2018-2021 Model S, 2020-2021 Model X, 2018-2022 Model 3, and 2020-2022 Model Y vehicles. A factory reset muted the Pedestrian Warning System (PWS) sounds. As such, these vehicles fail to comply with the requirements of Federal Motor Vehicle Safety Standard number 141, "Minimum Sound Requirements for Hybrid and Electric Vehicles."
+remedy Tesla released an over-the-air (OTA) software update, release 2023.44.30.14, free of charge. Owner notification letters were mailed April 27, 2024. Owners may contact Tesla customer service at 1-877-798-3752. Tesla's number for this recall is SB-24-00-006.
+
+campaign 24V925000
+manufacturer General Motors, LLC
+units 7606
+received 12/12/2024
+component ELECTRICAL SYSTEM:BODY CONTROL MODULE/BCM
+summary General Motors LLC (GM) is recalling certain 2025 Chevrolet Equinox EV vehicles. The pedestrian alert sound system may have incorrect software and not produce sound at a sufficient volume. As such, these vehicles fail to comply with the requirements of Federal Motor Vehicle Safety Standard (FMVSS) number 141, "Minimum Sound Requirements for Hybrid and Electric Vehicles."
+remedy Dealers will update the software in the body control module (BCM), free of charge. Owner notification letters were mailed January 21, 2025. Owners may contact Chevrolet customer service at 1-800-222-1020. GM's number for this recall is N242479760.
+
+campaign 25V389000
+manufacturer Chrysler (FCA US, LLC)
+units 8390
+received 12/06/2025
+component BACK OVER PREVENTION:WARNINGS:EXTERNAL/PEDESTRIAN ALERT
+summary Chrysler (FCA US, LLC) is recalling certain 2024-2025 Dodge Charger vehicles. The amplifier may be missing software, which can prevent the amplifier from emitting exterior sound, including pedestrian warnings. As such, these vehicles fail to comply with the requirements of Federal Motor Vehicle Safety Standard number 141, "Minimum Sound Requirements for Hybrid Electric Vehicles."
+remedy Dealers will inspect and update the amplifier software, as necessary free of charge. Owner notification letters were mailed June 26, 2025. Owners may contact Chrysler customer service at 800-853-1403. Chrysler's number for this recall is 44C.
+
+campaign 25V489000
+manufacturer Ford Motor Company
+units 56473
+received 25/07/2025
+component SEAT BELTS:FRONT:WARNING LIGHT/DEVICES
+summary Ford Motor Company (Ford) is recalling certain 2025 F-150 hybrid vehicles equipped with a 3.5L hybrid electric powertrain. When the driver or passenger's seat belt is not buckled and the vehicle is started, the audible warning chime may not activate as intended. As such, these vehicles fail to comply with the requirements of Federal Motor Vehicle Safety Standard number 208, "Occupant Crash Protection."
+remedy Dealers will update the audio control module software, free of charge. Owner notification letters were mailed August 15, 2025. Owners may contact Ford customer service at 1-866-436-7332. Ford's number for this recall is 25C31.
+
+campaign 25V691000
+manufacturer Ford Motor Company
+units 43438
+received 10/10/2025
+component BACK OVER PREVENTION:WARNINGS:EXTERNAL/PEDESTRIAN ALERT
+summary Ford Motor Company (Ford) is recalling certain 2024-2026 Lincoln Nautilus Hybrid and 2025 Explorer hybrid police vehicles. A software error may prevent the vehicle from emitting the pedestrian warning sound at certain speeds.
+remedy The audio control module and digital signal processing module software will be updated by a dealer, or through an over-the-air (OTA) update, free of charge. Owner notification letters were mailed November 5, 2025. Owners may contact Ford customer service at 1-866-436-7332. Ford's number for this recall is 25SA2. Vehicle Identification Numbers (VINs) involved in this recall became searchable on NHTSA.gov on October 10, 2025.
+
+campaign 25V878000
+manufacturer General Motors, LLC
+units 81177
+received 18/12/2025
+component BACK OVER PREVENTION:WARNINGS:EXTERNAL/PEDESTRIAN ALERT
+summary General Motors, LLC (GM) is recalling certain 2025-2026 Equinox EV vehicles. The pedestrian alert sound system may not produce a sufficient change in volume between the vehicle being stopped and moving at low speeds. As such, these vehicles fail to comply with the requirements of Federal Motor Vehicle Safety Standard (FMVSS) number 141, "Minimum Sound Requirements for Hybrid and Electric Vehicles."
+remedy The body control module software will be updated by a dealer, or through an over-the-air (OTA) software update, free of charge. Owner notification letters were mailed January 29, 2026. Owners may contact GM customer service at 1-800-222-1020. GM's number for this recall is N252530690. Vehicle Identification Numbers (VINs) involved in this recall became searchable on NHTSA.gov on December 18, 2025.
+
+campaign 26V415000
+manufacturer Ford Motor Company
+units 66383
+received 30/06/2026
+component BACK OVER PREVENTION:WARNINGS:EXTERNAL/PEDESTRIAN ALERT
+summary Ford Motor Company (Ford) is recalling certain 2024-2027 Lincoln Nautilus Hybrid and 2025-2027 Explorer Hybrid vehicles. A software error may prevent the vehicle from making the pedestrian warning sound at certain speeds.
+remedy Note: This is an expansion of Recall 25V691. Any vehicles previously repaired under 25V691 must have the new remedy completed. Ford will release an over-the-air (OTA) update or dealers will update the APIM software, free of charge. Additionally, dealers will replace the digital signal processing module in Nautilus Hybrid vehicles equipped with 28 speakers, free of charge. This is a phased recall, with the remedy becoming available in different phases based on model and model years. Interim letters, notifying owners of the safety risk, were mailed August 4, 2026. Owner notification letters were mailed in phases on August 4, 2026, August 18, 2026, and December 2, 2026. Additional letters for remaining 2024-2025 Nautilus vehicles will be sent once parts are available. Owners may contact Ford customer service at 1-866-436-7332. Ford's number for this recall is 26S51. Vehicle Identification Numbers (VINs) involved in this recall became searchable on NHTSA.gov on July 7, 2026.

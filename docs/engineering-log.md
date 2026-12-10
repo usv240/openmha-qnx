@@ -597,3 +597,26 @@ type alone does not stop it. Recorded again with `proc` as uid 1000, the enforce
 attempts (the sound card, signalling the guard, the guard signalling `proc`, and root pushing a new
 policy) while the two kept running. The hearing chain had this right from the start, with a user per
 service; the codelab now says why.
+
+## The recalls, tried against the chime (2026-12-10)
+
+NHTSA's recall records show required warning sounds (seat-belt chimes, pedestrian warnings) lost in car
+audio software in a handful of ways: the sound's software stopped, another sound played over it, a reset
+muted it, it was too quiet, the amplifier's software was missing. `recall-modes.sh` tries each of those
+against the guard's chime on the target, and `chime_check.py` checks every chime again from the record of
+what the guard played, by rebuilding the chime sample for sample and fitting it.
+
+That found two flaws in the guard. First, the duck under the chime was a fixed 12 dB. On this chain it
+happened to leave the rest under the chime, but by as little as 0.4 dB right after a guard restart, and
+a block near full scale (openMHA may send one) would have buried it: on the host, 7.1 dB over. The duck
+now goes as deep as each block needs for the rest to be 10 dB under the notes. Second, in one hang round
+the device rejected a block with the chime in it, and 16 ms of the chime never played. The audio check
+showed it (the fit fell to -26.8 dB); the guard's counters, which counted blocks mixed rather than
+played, did not. The guard now puts the chime back when a write fails, and counts only blocks played.
+
+The first version of `chime_check.py` fitted whole-block sines and reported blocks where a note starts
+or stops part-way through as clearances of -5 dB; those were the fit, not the sound, and rebuilding the
+chime exactly removed them. An attempt to force the underrun with two hogs above the guard did not
+always force one: once io-snd took a 0.31 s stall without rejecting anything (the chime paused and went
+on), once it rejected one block and the guard replayed it. Both runs are in
+[`recall-modes-qnx.txt`](results/recall-modes-qnx.txt).

@@ -97,6 +97,7 @@ main { max-width: 1240px; margin: 0 auto; padding: 28px var(--pad) 48px; }
 .status[data-tone="ok"] .state .dot { background: #247b50; }
 .status[data-tone="fallback"] .state .dot { background: #b54708; }
 .status[data-tone="down"] .state .dot { background: var(--negative); }
+.status[data-tone="chime"] .state .dot { background: var(--pill-warning-ink); }
 .status[data-tone="fallback"] { background: var(--pill-warning-bg); border-color: #fde68a; }
 .status[data-tone="fallback"] p { color: #5c2c05; }
 
@@ -404,6 +405,7 @@ let S = null, lastOk = 0, failing = false, busy = false;
 const lv = [];      /* {t, in, out} per poll */
 const segs = [];    /* {t0, t1, a, b, f, n} per guard status update */
 let prevG = null;
+let chimeSeen = null, chimeAt = 0; /* the guard's count of chime blocks played, and when it last grew */
 
 /* ---------- tabs ---------- */
 const tabs = [$("tab-wearer"), $("tab-lab")];
@@ -540,6 +542,15 @@ function renderWearer(s) {
     setStatus("ok", "Normal", "Processing sound for your hearing",
       (setting ? cap(setting) + ". " : "") + (standby ? "A second openMHA is ready to take over the same block if the first one fails." : "One openMHA is running; the second is starting."));
   }
+  /* a warning chime from the car: the guard plays it itself, over whatever it plays */
+  const ab = +g.alert_blocks;
+  if (isFinite(ab) && chimeSeen != null && ab > chimeSeen) chimeAt = Date.now();
+  if (!failing && guardFresh(s) && Date.now() - chimeAt < 1500) {
+    if ($("status").dataset.tone === "ok") $("status").dataset.tone = "chime";
+    $("stateWord").textContent = "Warning chime";
+    $("sayMore").textContent = "A warning chime from the car is sounding. The guard plays it at its own level and turns everything else down under it; your volume does not change it.";
+  }
+  chimeSeen = isFinite(ab) ? ab : null;
 
   const last = lv[lv.length - 1] || {};
   const db = (v) => v == null ? "quiet" : Math.round(v) + "<small>dB</small>";
@@ -630,10 +641,14 @@ function renderLab(s) {
     ["Covered by the standby", g.covered_by_standby], ["Broken blocks refused (NaN, over full scale)", g.broken_blocks],
     ["Late blocks", g.late], ["Silent blocks", g.silent_blocks], ["Hung openMHA stopped by the watchdog", g.watchdog_kills],
     ["Waits for a starved openMHA", g.starved_waits], ["Sound device restarts", g.device_restarts],
-    ["Delay, microphone to speaker", g.end_to_end_ms != null ? parseFloat(g.end_to_end_ms).toFixed(1) + " ms" : null],
+    ["Delay once a block is captured", g.end_to_end_ms != null ? parseFloat(g.end_to_end_ms).toFixed(1) + " ms" : null],
+    ["Warning chimes played", g.alerts], ["Chime blocks played (over the fallback)", g.alert_blocks != null ? fmt(+g.alert_blocks) + " (" + fmt(+g.alert_fallback_blocks) + ")" : null],
+    ["Rest of the sound under the last chime", +g.alerts > 0 && g.last_alert_clear_db != null ? (+g.last_alert_clear_db >= 98 ? "nothing else playing" : parseFloat(g.last_alert_clear_db).toFixed(1) + " dB") : null],
+    ["Chime blocks replayed after an underrun", g.alert_blocks_replayed],
+    ["Alerts refused (wrong user or malformed)", g.alerts_refused],
   ];
   $("counters").innerHTML = rows.map(([k, v]) => {
-    const n = typeof v === "string" && / ms$/.test(v) ? v : (v == null || v === "" ? null : +v);
+    const n = typeof v === "string" && /( ms| dB|\)|playing)$/.test(v) ? v : (v == null || v === "" ? null : +v);
     const shown = n == null ? "-" : typeof n === "number" ? fmt(n) : n;
     return "<dt>" + k + "</dt><dd class=\"num" + (n === 0 || n == null ? " zero" : "") + "\">" + shown + "</dd>";
   }).join("");
