@@ -1,0 +1,18 @@
+# boot steps (first boot, before any test) and the guard's first blocks on 64-bit ARM (QEMU virt, Cortex-A76, emulated by QEMU TCG on an x86 PC) - 2026-12-10T16:32Z - QNX qnxmha 8.0.0 2026/10/30-09:09:47EDT QEMU_virt aarch64le
+  8.339 s io-snd starting
+  8.516 s io-snd: capture device up
+  8.586 s hearing-guard starting
+  8.927 s openMHA b starting
+  8.932 s openMHA a starting
+first_block_s 8.801
+first_processed_s 9.831
+# (read from /tmp/hearing-guard.status at boot, before target/test-hearing.sh restarted parts of the chain)
+# processes and their users after the tests:
+slm                         0  708611
+io-snd                      0 6004758
+mha-b                    1500  708611
+mha                      1500  708611
+hearing-guard            1501  708611
+mha-resmgr               1502  708611
+hearing-scene            1503  708611
+hearing-panel            1504  708611

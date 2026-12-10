@@ -8,6 +8,7 @@
 # the same settings (run.conf, written by hearing-up.sh). hearing-up.sh restores the chain.
 . /data/openmha/env.sh
 export LD_LIBRARY_PATH=/data/snd/lib:/data/snd/dll:$LD_LIBRARY_PATH
+[ "$(uname -p)" = aarch64le ] && export VSND_MMIO=0x0a000000:48:32   # QEMU virt: no PCI, see io-snd-run.sh
 slay -f slm mha-resmgr mha hearing-guard 2>/dev/null; sleep 1
 if [ ! -e /dev/snd/pcmC0D1c ]; then
     /data/snd/bin/io-snd -c /data/snd/vsnd/run.conf </dev/null >/tmp/io-snd-bg.log 2>&1

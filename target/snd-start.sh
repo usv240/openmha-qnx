@@ -7,6 +7,7 @@ S=/data/snd
 slay -f mha 2>/dev/null; slay -f io-snd 2>/dev/null; sleep 1
 mkdir -p $S && cd $S && tar xf /data/qnx-snd.tar && cp vsnd/sndrv-ctrl-virtio_snd.so dll/ && ln -sf /proc/boot/libpci.so.3.0 lib/libpci.so
 export LD_LIBRARY_PATH=$S/lib:$S/dll:$LD_LIBRARY_PATH PATH=$S/bin:$S/vsnd:$PATH
+[ "$(uname -p)" = aarch64le ] && export VSND_MMIO=0x0a000000:48:32   # QEMU virt: no PCI, see io-snd-run.sh
 [ "${2:-nomix}" = nomix ] && D=1 || D=0
 sed -e "s/^sw_mixer_ms=.*/sw_mixer_ms=${1:-16}/" -e "s/^disable_sw_mixer=.*/disable_sw_mixer=$D/" \
     $S/vsnd/io_snd_virtio.conf > $S/vsnd/run.conf

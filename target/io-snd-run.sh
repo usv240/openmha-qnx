@@ -7,6 +7,9 @@
 # When SLM stops this component (SIGTERM), the wrapper stops io-snd too.
 DEV=/dev/snd/pcmC0D1c
 export LD_LIBRARY_PATH=/data/snd/lib:/data/snd/dll:$LD_LIBRARY_PATH
+# QEMU's ARM virt board has no PCI for QNX: the driver searches its 32 virtio-mmio slots instead
+# (0x0a000000, 0x200 apart, interrupts 48-79).
+[ "$(uname -p)" = aarch64le ] && export VSND_MMIO=0x0a000000:48:32
 trap 'slay -f io-snd 2>/dev/null; exit 0' TERM INT
 slay -f io-snd 2>/dev/null
 /data/since-boot "io-snd starting" >> /tmp/hearing-boot-steps.log 2>/dev/null

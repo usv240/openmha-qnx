@@ -550,7 +550,7 @@ themselves as well; the guard opens its status file with `O_NOFOLLOW`. `test-hea
 of seven files and that openMHA's user can read its kept settings but can neither change them nor add a
 file beside them.
 
-## 64-bit ARM: built, not yet run (2026-12-10)
+## 64-bit ARM: built, then run (2026-12-10)
 
 `ARCH=aarch64le` was always meant to work (env.sh picks the triple and the build directory), but had
 never been tried. The first build failed at the link of `libopenmha.so`: "file in wrong format". FFTW 2,
@@ -560,9 +560,30 @@ FFTW for an architecture that does not have it yet. After that, openMHA (109 plu
 runners, the chain's programs and the virtio sound driver all built as aarch64 ELF
 ([record](results/build-aarch64le.txt)), with no source change.
 
-Running them needs an aarch64 image. `mkqnximage --arch=aarch64le` stopped at `startup-qemu-virt`, the
-startup program of QEMU's `virt` board, which is a separate SDP package not installed here. The image
-script and `run-qemu.ps1 -Arch aarch64le` are ready for it (Cortex-A76, the Raspberry Pi 5's core).
+Running them needed an aarch64 image. `mkqnximage --arch=aarch64le` stopped at `startup-qemu-virt`, the
+startup program of QEMU's `virt` board, a separate SDP package (`com.qnx.qnx800.target.qemuvirt`). With
+it installed, the image booted on `virt` with a Cortex-A76 (the Raspberry Pi 5's core): openMHA A and B,
+mha-resmgr, hearing-scene and the panel all came up under their own users. The sound card did not.
+io-snd logged "Failed to mount sndrv DLLs" and SLM restarted it every 10 s. QNX has no PCI support for
+`virt` (no `pci_hw` module for it in the SDP), and the driver only looked for its device on PCI. QEMU's
+`virt` board puts virtio devices in memory-mapped slots instead, and QNX's own block driver was already
+using one (`devb-virtio ... smem=0xa003e00,irq=79`). libvirtio has `viod_find_mmio` beside
+`viod_find_pci`, so driver patch 0003 searches the slots named by `VSND_MMIO` when PCI has no sound
+device, and the image sets `0x0a000000:48:32` on aarch64. QEMU needs `virtio-sound-device` and modern
+virtio-mmio (`force-legacy=false`; the driver asks for virtio 1.0, and the disk, network and random
+drivers work with it too). After that, the guard started, both openMHAs connected, and they matched
+sample for sample.
+
+On ARM, all 132 on-target checks passed at once. openMHA's unit tests did not: 232 of 233, with
+`overlapadd_testing.scaling_noise_signal` 0.0010376 and 0.0010986 away from 600 for seeds 17 and 78,
+against a tolerance of 0.001. The test sums 600 float squares, and GCC fuses multiply and add by default
+on aarch64. A copy of the test's arithmetic, built both ways and run on the ARM target, gave the same
+seeds and values with fused multiply-add, and at most 0.0006 with `-ffp-contract=off`. openMHA patch 0010
+widens that tolerance to 0.002; with it, all 233 pass on ARM. This is a test that only ever ran on x86;
+it is worth offering upstream.
+
+ARM here is emulated (QEMU TCG on a PC), so its timings say nothing about ARM hardware; the measurements
+in the README are all from x86_64.
 
 ## A security-policy step for the codelab (2026-12-10)
 

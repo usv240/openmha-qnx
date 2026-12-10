@@ -49,8 +49,8 @@ microphone ─► io-snd ─► hearing-guard ───────────�
 
 [![ci](https://github.com/usv240/openmha-qnx/actions/workflows/ci.yml/badge.svg)](https://github.com/usv240/openmha-qnx/actions/workflows/ci.yml)
 Category: **Open-Source Contribution & Ports**, plus a [codelab](https://usv240.github.io/openmha-qnx/qnx-audio-qemu/) ([source](codelab/qnx-audio-qemu.md)). Runs in
-QEMU (x86_64) on QNX 8.0, and cross-builds for 64-bit ARM ([below](#build)). Built from a fresh clone with one command, and every number below was
-measured on the image that build produced, except where marked as an earlier run. 9 openMHA patches, 2
+QEMU on QNX 8.0, on x86_64 and on 64-bit ARM ([below](#build)). Built from a fresh clone with one command, and every number below was
+measured on the image that build produced, except where marked as an earlier run. 10 openMHA patches, 3
 driver patches, all 233 unit tests of the 14 openMHA test runners that build for QNX passing, 132 on-target checks, and 138 on the
 image with a QNX security policy enforced.
 
@@ -354,8 +354,8 @@ loopback processed 310 of 1875 blocks at default priority and 1870 of 1875 at SC
 |---|---|
 | [`guard/`](guard) | `hearing-guard`: owns the sound device, fallback, ceiling, watchdog, safety chime; its message protocol; `hearing-alert`; host tests |
 | [`panel/`](panel) | `hearing-panel`: the wearer's and the lab's web page, served by the target on port 8080 |
-| [`patches/openmha/`](patches/openmha) | 9 patches to openMHA: QNX build support, the ALSA plugin on QNX's libasound, a robust audio loop, the control token, sound IO by message passing ([details](docs/porting.md)) |
-| [`patches/qnx-virtio-snd/`](patches/qnx-virtio-snd) | 2 fixes to the virtio sound driver: QEMU 11 period completion, driver thread priorities |
+| [`patches/openmha/`](patches/openmha) | 10 patches to openMHA: QNX build support, the ALSA plugin on QNX's libasound, a robust audio loop, the control token, sound IO by message passing, a unit-test tolerance for ARM ([details](docs/porting.md)) |
+| [`patches/qnx-virtio-snd/`](patches/qnx-virtio-snd) | 3 fixes to the virtio sound driver: QEMU 11 period completion, driver thread priorities, finding the device without PCI (ARM `virt` board) |
 | [`mha-resmgr/`](mha-resmgr) | `/dev/mha`: the resource manager, its rules ([`policy.c`](mha-resmgr/policy.c)) and their host tests |
 | [`target/hearing`](target/hearing) | The wearer's command: status, volume, programs, live level meter, restart log |
 | [`target/slm-hearing.xml`](target/slm-hearing.xml) | QNX SLM configuration: start order, dependencies, restart policy |
@@ -437,9 +437,15 @@ SECPOL=secure scripts/50-image.sh ~/.ssh/id_ed25519.pub    # ~/openmha-qnx-work/
 **64-bit ARM** (`aarch64le`, the Raspberry Pi 5's architecture): `ARCH=aarch64le` runs the same steps
 beside the x86_64 build, into `~/openmha-qnx-work/out-aarch64le`. It builds openMHA with 109 plugins,
 its 14 unit-test runners, the chain's own programs and the virtio sound driver, all as aarch64 ELF
-([record](docs/results/build-aarch64le.txt)). It has not run on ARM yet: the image for QEMU's `virt`
-board (`50-image.sh` picks a Cortex-A76, the Pi 5's core; `run-qemu.ps1 -Arch aarch64le` boots it)
-needs that board's startup program, `startup-qemu-virt`, which this SDP install does not have.
+([record](docs/results/build-aarch64le.txt)). The image is for QEMU's `virt` board with a Cortex-A76, the
+Pi 5's core; it needs the SDP package `com.qnx.qnx800.target.qemuvirt` (the board's startup program).
+`run-qemu.ps1 -Arch aarch64le` boots it. There the whole chain runs as on x86_64: all 233 unit tests
+([record](docs/results/unit-tests-aarch64le.txt)) and all 132 on-target checks pass
+([record](docs/results/test-hearing-aarch64le.txt), [boot](docs/results/boot-aarch64le.txt)). Two fixes
+were needed, both found by that first run: the driver now finds the sound card in virtio-mmio slots, since
+QNX has no PCI for `virt` (driver patch 0003), and one openMHA test allowed too little for ARM's fused
+multiply-add (openMHA patch 0010). ARM ran under emulation (QEMU TCG on a PC), so the timings in this
+README are from x86_64 only.
 
 ## Run
 

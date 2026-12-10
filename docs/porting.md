@@ -2,7 +2,7 @@
 
 Upstream: https://github.com/HoerTech-gGmbH/openMHA at `f7869611` (2026-08-05).
 Offered upstream: patches 0001-0006 in [openMHA #76](https://github.com/HoerTech-gGmbH/openMHA/pull/76)
-(branch `qnx-build`); all 9 are on the [`qnx-port`](https://github.com/usv240/openMHA/tree/qnx-port) branch.
+(branch `qnx-build`); all 10 are on the [`qnx-port`](https://github.com/usv240/openMHA/tree/qnx-port) branch.
 Toolchain: QNX SDP 8.0, gcc 12.2.0 (`x86_64-pc-nto-qnx8.0.0`), cross-compiled from Linux/WSL2.
 The changes are small. QNX is POSIX, so most of the port is build configuration, plus the parts where
 QNX differs: library layout, feature-test macros and the sound architecture.
@@ -94,10 +94,21 @@ Five googletest tests (`MHAIOqnxmsg_unit_tests.cpp`) run a server thread in the 
 exchange, `EPERM`, `EINVAL`, a server that replies once and then stalls (the library times out and
 reconnects), and stop with no server. They pass on QNX 8.0 (`target/run-unit-tests.sh`).
 
+### 0010 overlapadd test: allow for fused multiply-add (+3 / -1, 1 file)
+
+Found by the first run of the unit tests on 64-bit ARM: 232 of 233 passed, and
+`overlapadd_testing.scaling_noise_signal` failed for seeds 17 and 78. The test sums the squares of 600
+float samples, scaled to RMS 1, and expects 600 within 0.001. GCC fuses multiply and add by default on
+aarch64, which rounds the float sums differently than on x86_64: the two seeds came out 0.0010376 and
+0.0010986 from 600. A copy of the test's arithmetic, built for aarch64 both ways and run on the target,
+gave the same two seeds and values with fused multiply-add, and at most 0.0006 for all 100 seeds with
+`-ffp-contract=off`. The level is right either way; the tolerance is now 0.002. Nothing outside the test
+changes.
+
 ## qnx-virtio-snd patches (`patches/qnx-virtio-snd`)
 
 Upstream: https://github.com/Midknight56/qnx-virtio-snd at `109716e` (Apache-2.0), an io-snd driver for
-virtio-sound devices. Without it QEMU gives QNX no working sound card (see below). Both patches are
+virtio-sound devices. Without it QEMU gives QNX no working sound card (see below). Patches 0001 and 0002 are
 offered upstream: [#1](https://github.com/Midknight56/qnx-virtio-snd/pull/1) and
 [#2](https://github.com/Midknight56/qnx-virtio-snd/pull/2).
 
@@ -105,6 +116,7 @@ offered upstream: [#1](https://github.com/Midknight56/qnx-virtio-snd/pull/1) and
 |---|---|---|
 | 0001 | QEMU 11.1 reports a nonzero `latency_bytes` in every completed playback period; the driver treated that as an error, so playback stalled | Judge a returned period by its status only |
 | 0002 | All driver threads ran at priority 10 (inherited), below a SCHED_FIFO 50 client and below ordinary CPU load. Under load, openMHA processed 283 of 1527 blocks even at FIFO 50 | Create threads with io-snd's `ado_thread_create()` at the configured `data_thread_prio` (25) and `intr_thread_prio` (50); the IRQ pulse uses the interrupt priority. Afterwards: 1511 of 1510 (the expected count comes from the wall clock, so it is good to about one block). The image sets these in io-snd's `[global]` section to 60 and 56, above the guard and openMHA; io-snd refuses a data priority only one or two below the interrupt priority (55 and 54 fail) |
+| 0003 | QNX has no PCI support for QEMU's ARM `virt` board, whose virtio devices sit in memory-mapped slots; the driver only looked on PCI, so io-snd found no card ("Failed to mount sndrv DLLs") | When there is no PCI sound device, `VSND_MMIO=base:irq[:count]` names virtio-mmio slots to search with libvirtio's `viod_find_mmio`. On `virt`: `0x0a000000:48:32` (set by `io-snd-run.sh` on aarch64), with QEMU's `-global virtio-mmio.force-legacy=false -device virtio-sound-device` (`run-qemu.ps1 -Arch aarch64le`) |
 
 ## Things that did not work (so others need not repeat them)
 

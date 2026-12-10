@@ -1,0 +1,17 @@
+# target/run-unit-tests.sh on 64-bit ARM (QEMU virt, Cortex-A76, emulated by QEMU TCG on an x86 PC) - 2026-12-10T16:32Z - QNX qnxmha 8.0.0 2026/10/30-09:09:47EDT QEMU_virt aarch64le
+mha_frameworks rc=0 [  PASSED  ] 13 tests. 
+mha_libmha rc=0 [  PASSED  ] 113 tests. 
+mha_plugins_ac_mul rc=0 [  PASSED  ] 22 tests. 
+mha_plugins_acrec rc=0 [  PASSED  ] 1 test. 
+mha_plugins_altconfig rc=0 [  PASSED  ] 6 tests. 
+mha_plugins_dc rc=0 [  PASSED  ] 2 tests. 
+mha_plugins_dc_simple rc=0 [  PASSED  ] 35 tests. 
+mha_plugins_delay rc=0 [  PASSED  ] 3 tests. 
+mha_plugins_example7 rc=0 [  PASSED  ] 2 tests. 
+mha_plugins_fshift rc=0 [  PASSED  ] 5 tests. 
+mha_plugins_io rc=0 [  PASSED  ] 14 tests. 
+mha_plugins_overlapadd rc=0 [  PASSED  ] 4 tests. 
+mha_plugins_wave2spec rc=0 [  PASSED  ] 3 tests. 
+mha_plugins_windnoise rc=0 [  PASSED  ] 10 tests. 
+runners passed=14 failed=0
+total tests: 233
