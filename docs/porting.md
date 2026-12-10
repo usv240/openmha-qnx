@@ -1,9 +1,9 @@
 # Porting openMHA to QNX 8.0: what changed and why
 
 Upstream: https://github.com/HoerTech-gGmbH/openMHA at `f7869611` (2026-08-05).
-Offered upstream: patches 0001-0006 in [openMHA #76](https://github.com/HoerTech-gGmbH/openMHA/pull/76)
+Offered upstream: patches 0001-0006 and 0011 in [openMHA #76](https://github.com/HoerTech-gGmbH/openMHA/pull/76)
 and 0010 in [openMHA #77](https://github.com/HoerTech-gGmbH/openMHA/pull/77)
-(branch `qnx-build`); all 10 are on the [`qnx-port`](https://github.com/usv240/openMHA/tree/qnx-port) branch.
+(branch `qnx-build`); all 11 are on the [`qnx-port`](https://github.com/usv240/openMHA/tree/qnx-port) branch.
 Toolchain: QNX SDP 8.0, gcc 12.2.0 (`x86_64-pc-nto-qnx8.0.0`), cross-compiled from Linux/WSL2.
 The changes are small. QNX is POSIX, so most of the port is build configuration, plus the parts where
 QNX differs: library layout, feature-test macros and the sound architecture.
@@ -105,6 +105,21 @@ aarch64, which rounds the float sums differently than on x86_64: the two seeds c
 gave the same two seeds and values with fused multiply-add, and at most 0.0006 for all 100 seeds with
 `-ffp-contract=off`. The level is right either way; the tolerance is now 0.002. Nothing outside the test
 changes. Offered upstream as [openMHA #77](https://github.com/HoerTech-gGmbH/openMHA/pull/77).
+
+### 0011 MHAIOalsa, configure: fixes from the upstream review (+50 / -22, 2 files)
+
+GitHub's automated review of [openMHA #76](https://github.com/HoerTech-gGmbH/openMHA/pull/76) found
+four problems in 0001 and 0003-0005; all were real:
+
+| Problem | Fix |
+|---|---|
+| A device error from `snd_pcm_wait` skipped `recoverable()`: not counted, no 10 ms pause, so repeated errors could spin a SCHED_FIFO thread | It goes through `recoverable()` like a failed transfer |
+| Every wait under 1 ms was followed by a 1 ms pause, which at small periods (32 frames at 48 kHz) is longer than the buffer | The pause follows only a second wait in a row that returns at once (under 50 us) with no frames moved |
+| `processed_blocks` counted blocks whose write failed, and was not reset by `start()` | It counts written blocks, from 0 at each start |
+| `configure --platform=QNX` exited 0 after an error (unsupported `--arch`, no `qnxsdp-env.sh`), leaving a partial `config.mk` | The configuration's own exit status is returned |
+
+Tested on QNX 8.0 aarch64le: 1270 blocks in 20.27 s (1267 expected) through io-snd with no xruns;
+the counter read 137 two seconds after a stop and start.
 
 ## qnx-virtio-snd patches (`patches/qnx-virtio-snd`)
 

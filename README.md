@@ -55,7 +55,7 @@ Category: **Open-Source Contribution & Ports**, plus a [codelab](https://usv240.
 QEMU on QNX 8.0, on x86_64 and on 64-bit ARM ([below](#build)). Built from a fresh clone with one command, and every number below was
 measured on the image that build produced (before openMHA patch 0010 and driver patch 0003, which change
 only an ARM test tolerance and the ARM device search), except where marked as an earlier run; the kernel traces
-are from the evening before. 10 openMHA patches, 3
+are from the evening before. 11 openMHA patches, 3
 driver patches, all 233 unit tests of the 14 openMHA test runners that build for QNX passing, 132 on-target checks, and 138 on the
 image with a QNX security policy enforced.
 
@@ -368,7 +368,7 @@ loopback processed 310 of 1875 blocks at default priority and 1870 of 1875 at SC
 |---|---|
 | [`guard/`](guard) | `hearing-guard`: owns the sound device, fallback, ceiling, watchdog, safety chime; its message protocol; `hearing-alert`; host tests |
 | [`panel/`](panel) | `hearing-panel`: the listener's and the lab's web page, served by the target on port 8080 |
-| [`patches/openmha/`](patches/openmha) | 10 patches to openMHA: QNX build support, the ALSA plugin on QNX's libasound, a robust audio loop, the control token, sound IO by message passing, a unit-test tolerance for ARM ([details](docs/porting.md)) |
+| [`patches/openmha/`](patches/openmha) | 11 patches to openMHA: QNX build support, the ALSA plugin on QNX's libasound, a robust audio loop (with fixes from the upstream review), the control token, sound IO by message passing, a unit-test tolerance for ARM ([details](docs/porting.md)) |
 | [`patches/qnx-virtio-snd/`](patches/qnx-virtio-snd) | 3 fixes to the virtio sound driver: QEMU 11 period completion, driver thread priorities, finding the device without PCI (ARM `virt` board) |
 | [`mha-resmgr/`](mha-resmgr) | `/dev/mha`: the resource manager, its rules ([`policy.c`](mha-resmgr/policy.c)) and their host tests |
 | [`target/hearing`](target/hearing) | The listener's command: status, volume, programs, live level meter, restart log |
