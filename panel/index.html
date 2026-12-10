@@ -243,7 +243,8 @@ footer { max-width: 1240px; margin: 0 auto; padding: 0 var(--pad) 40px; font-siz
   .hear b { font-size: 24px; }
   .status p { font-size: 16px; }
   .programs { grid-template-columns: 1fr; }
-  .fit-grid { grid-template-columns: 56px repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .fit-grid { grid-template-columns: auto repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .fit-grid .ear { white-space: nowrap; }
   .fit-grid input { padding: 0 8px; font-size: 16px; }
   .p-opt { min-height: 0; }
   .strip { grid-template-columns: 1fr; row-gap: 4px; }

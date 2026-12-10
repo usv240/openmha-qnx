@@ -16,7 +16,8 @@ This repository ports [openMHA](https://github.com/HoerTech-gGmbH/openMHA), the 
 platform used in hearing research, to **QNX 8.0**, and puts it behind a small QNX process that owns the
 speaker. openMHA plays the part of a third-party processing supplier on
 [QNX Sound](#where-this-fits-hearing-loss-processing-in-the-car-on-qnx-sound) (this project does not use
-QNX Sound itself). Then it breaks it on purpose:
+QNX Sound itself); any other supplier's code gets the same protection through one small header
+([`guard_client.h`](guard/guard_client.h), tried with a second processor in openMHA's place). Then it breaks it on purpose:
 
 | when this happens | what is played | measured on QNX 8.0 |
 |---|---|---|
@@ -33,26 +34,9 @@ fallback at the listener's loudness (both killed), and 0.33 s nothing (the guard
 over from the killed and the hung openMHA.
 [**Watch the classifier**](docs/scene): a minute through five places on the live chain.
 
-[![what the guard played, with the four faults marked](docs/listen/heard.png)](docs/listen)
-
-```
-microphone ─► io-snd ─► hearing-guard ─────────────────────────────────────► io-snd ─► speaker
-                          │ ▲    │ ▲   every 16 ms block: the active openMHA's output if it came in time,
-   QNX message passing    ▼ │    ▼ │   else the standby's, else the microphone itself; then the chime,
-                                       if one is sounding; always limited
-                     openMHA A  openMHA B   (2-band compression, volume, output ceiling; B is a hot standby)
-                          ▲        ▲
-            /dev/mha ─────┴────────┘   QNX resource manager: the listener's controls and the limits on them,
-               ▲                       applied to both
-               ├── hearing-scene: hears the guard's input (read-only shared memory), asks for a program
-               └── hearing-panel: the listener's and the lab's web page (port 8080), one more client
-
-   car's alert service ── one message ──► hearing-guard: the chime is the guard's own, so it plays
-                                          whatever openMHA does; only the alert service's user may ask
-
-   QNX System Launch and Monitor starts them and restarts any that dies.
-   Priorities: sound service 55-60 > guard 53 > openMHA 50 > everything else (the panel 10) > hearing-scene 8.
-```
+| what the passenger uses: a page on their phone, served by the car's QNX computer | what they heard while openMHA, both openMHAs and the guard were killed |
+|---|---|
+| <a href="#the-listeners-controls-and-what-they-cannot-do"><img src="docs/img/panel-phone.png" width="260" alt="the Listener tab at phone width: what is playing, in words, and the volume"></a> | [![what the guard played, with the four faults marked](docs/listen/heard.png)](docs/listen) |
 
 [![ci](https://github.com/usv240/openmha-qnx/actions/workflows/ci.yml/badge.svg)](https://github.com/usv240/openmha-qnx/actions/workflows/ci.yml)
 Category: **Open-Source Contribution & Ports**, plus a [codelab](https://usv240.github.io/openmha-qnx/qnx-audio-qemu/) ([source](codelab/qnx-audio-qemu.md)). Runs in
@@ -75,7 +59,7 @@ and [#77](https://github.com/HoerTech-gGmbH/openMHA/pull/77),
 
 **Read on:** [the recalls, and each of their failures tried here](docs/impact.md) ·
 [what the listener hears after each fault](#what-the-listener-hears-when-something-breaks) ·
-[why QNX](#why-qnx) · [the listener's controls](#the-listeners-controls-and-what-they-cannot-do) ·
+[how it is put together](#how-it-is-put-together) · [why QNX](#why-qnx) · [the listener's controls](#the-listeners-controls-and-what-they-cannot-do) ·
 [architecture](docs/architecture.md) · [codelab](#codelab-sound-on-qnx-80-in-qemu) · [build](#build) and [run](#run)
 
 ## What the listener hears when something breaks
@@ -139,6 +123,29 @@ about 1,100 lines of C, now does:
 openMHA reaches it through a new IO library, `MHAIOqnxmsg` ([patch 0008](docs/porting.md)), which
 reconnects by itself when the guard or io-snd restarts. openMHA no longer restarts with them, so the
 listener's settings never leave it.
+
+## How it is put together
+
+```
+microphone ─► io-snd ─► hearing-guard ─────────────────────────────────────► io-snd ─► speaker
+                          │ ▲    │ ▲   every 16 ms block: the active openMHA's output if it came in time,
+   QNX message passing    ▼ │    ▼ │   else the standby's, else the microphone itself; then the chime,
+                                       if one is sounding; always limited
+                     openMHA A  openMHA B   (2-band compression, volume, output ceiling; B is a hot standby)
+                          ▲        ▲
+            /dev/mha ─────┴────────┘   QNX resource manager: the listener's controls and the limits on them,
+               ▲                       applied to both
+               ├── hearing-scene: hears the guard's input (read-only shared memory), asks for a program
+               └── hearing-panel: the listener's and the lab's web page (port 8080), one more client
+
+   car's alert service ── one message ──► hearing-guard: the chime is the guard's own, so it plays
+                                          whatever openMHA does; only the alert service's user may ask
+
+   QNX System Launch and Monitor starts them and restarts any that dies.
+   Priorities: sound service 55-60 > guard 53 > openMHA 50 > everything else (the panel 10) > hearing-scene 8.
+```
+
+Each box is its own QNX process and its own user; the details are in [docs/architecture.md](docs/architecture.md).
 
 ## Why QNX
 
@@ -276,6 +283,7 @@ may push the sound past the configured output ceiling. That is what this project
 | a warning chime still sounds, and is heard | the guard plays it itself, mixed in after it has chosen the block and before its ceiling, ducking the rest as far as it must; only the alert service's user may ask | played whole with both openMHAs killed, one hung, the sound path stalled, the volume at its lowest and the guard restarted; the rest of the sound at least 9.9 dB under it ([six modes](docs/impact.md#each-failure-in-those-recalls-tried-on-this-chain)) |
 | sound soon after the car starts | the chain starts from the IFS as soon as `/data` is mounted, sound path first | the first sound plays 4.7-5.1 s after the kernel starts, and the first processed block 6.8-7.0 s |
 | it comes back by itself | SLM restarts each part, with the occupant's settings | 1.2-2.8 s to full redundancy |
+| any supplier's processing gets the same, not only openMHA | [`guard/guard_client.h`](guard/guard_client.h): connect once, then one call per 16 ms block; [`speech-lift`](guard/speech-lift.c), a second processor that shares no code with openMHA, is built only on it | two copies in openMHA's place, each killed in turn: 25 of 25 checks in 5 runs, the standby copy took over with no block of fallback, then the microphone with no silent block; speech-lift used 1.5-1.8% of one CPU ([results](docs/results/any-processor-qnx.txt)) |
 
 **What is not there yet: delay.** Speech reinforcement in a car has to stay within about 30 ms of the
 direct voice, and QNX's own in-car communication was designed for 5 ms of algorithmic latency

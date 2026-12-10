@@ -188,6 +188,22 @@ def main() -> int:
         print(f"FAIL observe: README.md should say {w!r} (from docs/results/observe-*qnx.txt)")
     if not gone:
         print(f"ok   observe: {len(want)} figures match observe-qnx.txt and observe-secure-qnx.txt")
+    # any supplier's processing behind the guard: target/any-processor.sh, speech-lift in openMHA's place
+    ap = (ROOT / "docs/results/any-processor-qnx.txt").read_text(encoding="utf-8")
+    runs = re.findall(r"^summary: (\d+) passed, (\d+) failed", ap, re.M)
+    cover = [int(x) for x in re.findall(r"took over and its output is played; (\d+) block", ap)]
+    cpu = [float(x) for x in re.findall(r"CPU: speech-lift ([\d.]+)%", ap)]
+    total = sum(int(p) + int(f) for p, f in runs)
+    want = [f"{sum(int(p) for p, _ in runs)} of {total} checks in {len(runs)} runs",
+            f"{max(cover)} blocks of fallback" if max(cover) else "with no block of fallback",
+            f"speech-lift used {min(cpu):.1f}-{max(cpu):.1f}% of one CPU"]
+    gone = [w for w in want if w not in flat]
+    extra += len(want)
+    bad += len(gone)
+    for w in gone:
+        print(f"FAIL any-processor: README.md should say {w!r} (from docs/results/any-processor-qnx.txt)")
+    if not gone:
+        print(f"ok   any-processor: {len(want)} figures match any-processor-qnx.txt")
     print(f"{'FAILED' if bad else 'all'}: {bad} mismatch(es) in {len(CLAIMS) + 1 + len(rows) + extra} checks")
     return 1 if bad else 0
 
