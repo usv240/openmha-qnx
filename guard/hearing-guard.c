@@ -30,7 +30,7 @@
  * The audio thread (SCHED_FIFO, -p) does no file I/O: log lines, the status and the per-block level
  * record go through lock-free buffers to a second thread at normal priority, which writes them.
  *
- * Usage: hearing-guard [-n name] [-c ceiling] [-g fallback gain dB] [-d deadline ms] [-w watchdog ms]
+ * Usage: hearing-guard [-n name] [-c ceiling] [-g fallback gain maximum dB] [-d deadline ms] [-w watchdog ms]
  *                      [-u client uid] [-p priority] [-s status file] [-l log file] [-D device]
  *                      [-t tone[:dB] | click[:dB]] [-r level record file] [-U run as uid]
  *                      [-k threshold dB[:ratio]]
@@ -82,7 +82,7 @@
 #define BLOCK_MS (1000.0 * LAB_PERIOD / LAB_RATE)
 
 static const char *name = "hearing-guard", *status_path, *log_path, *record_path, *dev = "default";
-static float ceiling = 0.2f, fb_gain = 1.0f, fb_gain_db = 0.0f;
+static float ceiling = 0.2f, fb_gain_db = 0.0f;
 static double deadline_ms = 12.0, watchdog_ms = 500.0;
 static uid_t client_uid = 0, run_uid = (uid_t)-1;
 static int prio = 53;
@@ -91,6 +91,7 @@ static const char *file_path, *out_path;
 static float *file_in; /* -t file: the whole file, interleaved samples */
 static long file_len, file_pos;
 static struct guard_comp comp; /* -k: the fallback's compressor */
+static struct guard_match match; /* the wearer's loudness while openMHA plays (guard_dsp.h) */
 static float comp_thr_db = -20.0f, comp_ratio = 1.0f;
 
 static int chid;
@@ -204,6 +205,7 @@ struct stats {
     long mismatch_episodes;   /* times two matched clients stopped matching */
     double max_diff_db;       /* largest sample difference seen between matched clients, dB re full scale */
     double last_match_ms;     /* how long the last new client took to match the running one */
+    float fb_gain_now_db;     /* the fallback gain now: matched to the wearer's loudness, at most -g */
 };
 static struct stats st, pub;
 static atomic_uint pub_seq;
@@ -344,17 +346,17 @@ static void write_status(const struct stats *s)
             "openmha_delay_range_ms %.1f-%.1f\ndelay_measurements %ld\nend_to_end_ms %.1f\n"
             "openmha_connected %d\nstandby_pid %d\ncovered_by_standby %ld\nswitches %ld\n"
             "compared_blocks %ld\nmatching_blocks %ld\nmismatch_episodes %ld\nmax_diff_db %.1f\n"
-            "last_match_ms %.0f\n",
+            "last_match_ms %.0f\nfallback_gain_max_db %.1f\n",
             s->processing ? "processing" : "fallback", (int)s->client_pid, s->blocks, s->processed, s->fallback,
             s->late, s->clamped, s->kills, s->starved, s->dev_restarts, s->clients, s->silent, s->log_lost,
-            s->last_fb_ms, s->longest_fb_ms, (double)ceiling, (double)fb_gain_db,
+            s->last_fb_ms, s->longest_fb_ms, (double)ceiling, (double)s->fb_gain_now_db,
             (double)comp_thr_db, (double)comp_ratio, deadline_ms, watchdog_ms,
             BLOCK_MS, file_in ? "file" : test.kind == GUARD_TEST_TONE ? "tone" : test.kind == GUARD_TEST_CLICK ? "click" : "none",
             s->backlog_ms / n, s->answer_ms / n, s->queue_ms / n, delay, s->delays ? s->delay_min_ms : 0,
             s->delays ? s->delay_max_ms : 0, s->delays,
             s->backlog_ms / n + s->answer_ms / n + s->queue_ms / n + delay, s->connected, (int)s->standby_pid,
             s->covered, s->switches, s->compared, s->matching, s->mismatch_episodes, s->max_diff_db,
-            s->last_match_ms);
+            s->last_match_ms, (double)fb_gain_db);
     fclose(f);
     rename(tmp, status_path);
 }
@@ -710,8 +712,8 @@ static void set_mode(int got)
         st.processing = 1;
         atomic_store(&status_now, 1);
     } else if (!got && st.processing) {
-        say("no output from openMHA for block %ld: playing the input at %.1f dB, limited to %g", st.blocks,
-            (double)fb_gain_db, (double)ceiling);
+        say("no output from openMHA for block %ld: playing the input at %.1f dB (the wearer's loudness), limited to %g",
+            st.blocks, (double)st.fb_gain_now_db, (double)ceiling);
         st.processing = 0;
         st.fb_blocks = 0;
         atomic_store(&status_now, 1);
@@ -880,7 +882,7 @@ int main(int argc, char **argv)
                         "0 < deadline < one block, watchdog >= one block\n");
         return 1;
     }
-    fb_gain = powf(10.0f, fb_gain_db / 20.0f);
+    st.fb_gain_now_db = fb_gain_db; /* until openMHA's loudness has been seen */
     if (!(comp_thr_db >= -60.0f && comp_thr_db <= 0.0f) || !(comp_ratio >= 1.0f && comp_ratio <= 20.0f)) {
         fprintf(stderr, "hearing-guard: -k threshold:ratio needs -60 <= threshold <= 0 dB, 1 <= ratio <= 20\n");
         return 1;
@@ -1007,7 +1009,8 @@ int main(int argc, char **argv)
                     played_slot = use;
                 }
             } else {
-                guard_fallback(in_f, out_f, N, fb_gain);
+                /* At the loudness the wearer had just before, not a fixed gain (guard_dsp.h). */
+                guard_fallback(in_f, out_f, N, powf(10.0f, st.fb_gain_now_db / 20.0f));
                 guard_compress(&comp, out_f, LAB_PERIOD, LAB_CHANNELS);
                 ++st.fallback;
             }
@@ -1016,6 +1019,10 @@ int main(int argc, char **argv)
             if (test.kind == GUARD_TEST_CLICK)
                 measure_click(got, clicked);
             float in_db = guard_rms_db(in_f, N), out_db = guard_rms_db(out_f, N);
+            if (got) {
+                guard_match_update(&match, in_db, out_db);
+                st.fb_gain_now_db = guard_match_gain_db(&match, fb_gain_db);
+            }
             if (in_db > -50.0f && out_db < in_db - 40.0f)
                 ++st.silent; /* the input was not silent, but what is played is */
             guard_to_s16(out_f, s16_out, N);

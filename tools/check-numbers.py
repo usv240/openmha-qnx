@@ -28,8 +28,8 @@ CLAIMS = [
     ("**80 ms**", "docs/results/delay-qnx.txt", r"^end to end: (79\.[5-9]|80\.[0-4]) ms", "end-to-end delay"),
     ("processed all 1565 expected blocks, against 265 of 1513", "docs/results/measurements.jsonl",
      r'"prio": 50,.*"expected_blocks": 1565, "processed_blocks": 1567', "SCHED_FIFO 50 under load"),
-    ("29.5 s of it is openMHA's processed output", "docs/listen/heard.txt", r"^openMHA \(active\): 29536 ms", "listening test"),
-    ("0.77 s nothing", "docs/listen/heard.txt", r"^nothing played .*: 769 ms", "listening test gap"),
+    ("29.9 s of it is openMHA's processed output", "docs/listen/heard.txt", r"^openMHA \(active\): 29936 ms", "listening test"),
+    ("0.62 s nothing", "docs/listen/heard.txt", r"^nothing played .*: 620 ms", "listening test gap"),
     ("**The guard played its\nfallback for 0 blocks in all three**", "docs/results/trace-blocks-qnx.txt",
      r"^hearing-guard fallback blocks during the trace: 0", "trace runs"),
 ]

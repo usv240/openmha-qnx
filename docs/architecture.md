@@ -84,7 +84,7 @@ For every block the guard:
 3. waits for their output for it, with `TimerTimeout` on `MsgReceive`, until the deadline: 14 ms after
    the input arrived, of the 16 ms period;
 4. plays the active openMHA's block if it came in time; else the standby's, if that came in time (the
-   standby becomes the active one); or else the input itself at a fixed gain through a broadband
+   standby becomes the active one); or else the input itself, at the gain the wearer was getting just before, through a broadband
    compressor (`-k`, 3:1 above -20 dBFS; the **fallback**);
 5. limits every sample to the ceiling (0.2 full scale; NaN becomes 0) and writes the block to io-snd.
 
@@ -163,7 +163,10 @@ float bit patterns (NaN, infinities, huge values) in CI.
 
 **What the wearer hears during a fallback** is the microphone signal itself, limited, without the
 compression and volume of their program. That is chosen over silence: silence is the failure the wearer
-cannot work around. The fallback gain is fixed at start (`-g`, 0 dB here).
+cannot work around. Its gain is the average of (output - input) over openMHA's last ~2 s of blocks with
+sound in them, frozen when the fallback starts, never above `-g` (0 dB here) and never below -40 dB, so
+the fallback is about as loud as the program it stands in for (within 2 dB in the
+[listening test](listen)) and never louder than the configured maximum.
 
 ## Scene classifier: the model proposes, `/dev/mha` decides
 
