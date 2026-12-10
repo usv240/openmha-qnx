@@ -38,7 +38,7 @@ microphone ─► io-snd ─► hearing-guard ───────────�
 ```
 
 [![ci](https://github.com/usv240/openmha-qnx/actions/workflows/ci.yml/badge.svg)](https://github.com/usv240/openmha-qnx/actions/workflows/ci.yml)
-Category: **Open-Source Contribution & Ports**, plus a [codelab](codelab/qnx-audio-qemu.md). Runs in
+Category: **Open-Source Contribution & Ports**, plus a [codelab](https://usv240.github.io/openmha-qnx/qnx-audio-qemu/) ([source](codelab/qnx-audio-qemu.md)). Runs in
 QEMU (x86_64) on QNX 8.0. Built from a fresh clone with one command, and every number below was
 measured on the image that build produced, except where marked as an earlier run. 9 openMHA patches, 2
 driver patches, all 233 unit tests of the 14 openMHA test runners that build for QNX passing, 102 on-target checks, and 108 on the
@@ -282,7 +282,8 @@ wearer's settings kept, the compressed fallback, a tampered settings file, a rol
 
 ## Codelab: sound on QNX 8.0 in QEMU
 
-[`codelab/qnx-audio-qemu.md`](codelab/qnx-audio-qemu.md) is a 75-minute hands-on lab in the format of
+[**Open the codelab**](https://usv240.github.io/openmha-qnx/qnx-audio-qemu/) (rendered with Google's `claat` from
+[`codelab/qnx-audio-qemu.md`](codelab/qnx-audio-qemu.md) on every push). It is a 75-minute hands-on lab in the format of
 [QNX's codelabs](https://qnx.github.io/codelabs/), and needs no openMHA build. It goes from a silent
 VM to a supervised real-time audio app:
 - give QEMU a virtio sound card and start io-snd;
