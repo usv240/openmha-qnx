@@ -579,8 +579,10 @@ On ARM, all 132 on-target checks passed at once. openMHA's unit tests did not: 2
 against a tolerance of 0.001. The test sums 600 float squares, and GCC fuses multiply and add by default
 on aarch64. A copy of the test's arithmetic, built both ways and run on the ARM target, gave the same
 seeds and values with fused multiply-add, and at most 0.0006 with `-ffp-contract=off`. openMHA patch 0010
-widens that tolerance to 0.002; with it, all 233 pass on ARM. This is a test that only ever ran on x86;
-it is worth offering upstream.
+widens that tolerance to 0.002; with it, all 233 pass on ARM. The test had only ever run on x86. It is
+offered upstream as [openMHA #77](https://github.com/HoerTech-gGmbH/openMHA/pull/77), and the driver change as
+[qnx-virtio-snd #3](https://github.com/Midknight56/qnx-virtio-snd/pull/3). Writing that PR's host test
+found that `VSND_MMIO=0x0a000000:` (no interrupt) was taken as interrupt 0; each number now needs digits.
 
 ARM here is emulated (QEMU TCG on a PC), so its timings say nothing about ARM hardware; the measurements
 in the README are all from x86_64.

@@ -1,5 +1,5 @@
 From 7dbe74196ea0935ded94b5f28f1ad4f183338d2f Mon Sep 17 00:00:00 2001
-From: usv240 <ujwalsureshv@gmail.com>
+From: usv240 <51437409+usv240@users.noreply.github.com>
 Date: Tue, 8 Dec 2026 21:56:46 -0500
 Subject: [PATCH 4/9] MHAIOalsa: wait for the device when a transfer moves no
  frames

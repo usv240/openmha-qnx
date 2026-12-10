@@ -2,6 +2,7 @@
 
 Upstream: https://github.com/HoerTech-gGmbH/openMHA at `f7869611` (2026-08-05).
 Offered upstream: patches 0001-0006 in [openMHA #76](https://github.com/HoerTech-gGmbH/openMHA/pull/76)
+and 0010 in [openMHA #77](https://github.com/HoerTech-gGmbH/openMHA/pull/77)
 (branch `qnx-build`); all 10 are on the [`qnx-port`](https://github.com/usv240/openMHA/tree/qnx-port) branch.
 Toolchain: QNX SDP 8.0, gcc 12.2.0 (`x86_64-pc-nto-qnx8.0.0`), cross-compiled from Linux/WSL2.
 The changes are small. QNX is POSIX, so most of the port is build configuration, plus the parts where
@@ -103,14 +104,15 @@ aarch64, which rounds the float sums differently than on x86_64: the two seeds c
 0.0010986 from 600. A copy of the test's arithmetic, built for aarch64 both ways and run on the target,
 gave the same two seeds and values with fused multiply-add, and at most 0.0006 for all 100 seeds with
 `-ffp-contract=off`. The level is right either way; the tolerance is now 0.002. Nothing outside the test
-changes.
+changes. Offered upstream as [openMHA #77](https://github.com/HoerTech-gGmbH/openMHA/pull/77).
 
 ## qnx-virtio-snd patches (`patches/qnx-virtio-snd`)
 
 Upstream: https://github.com/Midknight56/qnx-virtio-snd at `109716e` (Apache-2.0), an io-snd driver for
-virtio-sound devices. Without it QEMU gives QNX no working sound card (see below). Patches 0001 and 0002 are
-offered upstream: [#1](https://github.com/Midknight56/qnx-virtio-snd/pull/1) and
-[#2](https://github.com/Midknight56/qnx-virtio-snd/pull/2).
+virtio-sound devices. Without it QEMU gives QNX no working sound card (see below). All three are
+offered upstream: [#1](https://github.com/Midknight56/qnx-virtio-snd/pull/1),
+[#2](https://github.com/Midknight56/qnx-virtio-snd/pull/2) and
+[#3](https://github.com/Midknight56/qnx-virtio-snd/pull/3).
 
 | Patch | Problem | Fix |
 |---|---|---|

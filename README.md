@@ -54,10 +54,11 @@ measured on the image that build produced, except where marked as an earlier run
 driver patches, all 233 unit tests of the 14 openMHA test runners that build for QNX passing, 132 on-target checks, and 138 on the
 image with a QNX security policy enforced.
 
-**Upstream pull requests** (open): [openMHA #76](https://github.com/HoerTech-gGmbH/openMHA/pull/76),
+**Upstream pull requests** (open): [openMHA #76](https://github.com/HoerTech-gGmbH/openMHA/pull/76)
+and [#77](https://github.com/HoerTech-gGmbH/openMHA/pull/77),
 [qnx-ports/build-files #367](https://github.com/qnx-ports/build-files/pull/367),
-[qnx/codelabs #120](https://github.com/qnx/codelabs/pull/120), [qnx-virtio-snd #1](https://github.com/Midknight56/qnx-virtio-snd/pull/1)
-and [#2](https://github.com/Midknight56/qnx-virtio-snd/pull/2); what each holds is in [docs/porting.md](docs/porting.md).
+[qnx/codelabs #120](https://github.com/qnx/codelabs/pull/120), [qnx-virtio-snd #1](https://github.com/Midknight56/qnx-virtio-snd/pull/1),
+[#2](https://github.com/Midknight56/qnx-virtio-snd/pull/2) and [#3](https://github.com/Midknight56/qnx-virtio-snd/pull/3); what each holds is in [docs/porting.md](docs/porting.md).
 
 > A software port and a demonstration. Not a medical device, not fitted or validated for anyone's
 > hearing.

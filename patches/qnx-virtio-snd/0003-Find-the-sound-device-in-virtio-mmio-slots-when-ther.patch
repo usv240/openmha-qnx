@@ -1,45 +1,70 @@
-From a6556609d889d8a3d75f1e8a7f54bf3a3b082d33 Mon Sep 17 00:00:00 2001
+From ace80bbe25851656965c3a393121e078fa23016d Mon Sep 17 00:00:00 2001
 From: usv240 <51437409+usv240@users.noreply.github.com>
 Date: Thu, 10 Dec 2026 11:27:39 -0500
 Subject: [PATCH] Find the sound device in virtio-mmio slots when there is no
  PCI
 
-QNX has no PCI support for QEMU's ARM virt board, whose virtio devices sit in memory-mapped slots.
-When no PCI sound device is found, VSND_MMIO="base:irq[:count]" names the first slot's address
-and interrupt and how many slots (0x200 bytes and one interrupt apart) to search with
-viod_find_mmio. On QEMU virt: VSND_MMIO=0x0a000000:48:32 with
--global virtio-mmio.force-legacy=false -device virtio-sound-device.
+QNX has no PCI support for QEMU's ARM virt board, whose virtio devices sit in memory-mapped slots;
+the driver only looked on PCI, so io-snd found no card there ("Failed to mount sndrv DLLs").
+
+When no PCI sound device is found, VSND_MMIO="base:irq[:count]" names the first slot's address and
+interrupt and how many slots (0x200 bytes and one interrupt apart, at most 64) to search with
+viod_find_mmio. Without VSND_MMIO nothing changes. Malformed values are ignored.
+
+On QEMU virt (QNX 8.0, Cortex-A76): VSND_MMIO=0x0a000000:48:32, with QEMU started with
+-global virtio-mmio.force-legacy=false -device virtio-sound-device,audiodev=snd0.
+The host transport test covers the search and the malformed values.
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
- src/qnx/transport_hyp.c | 31 +++++++++++++++++++++++++++++++
- 1 file changed, 31 insertions(+)
+ src/qnx/transport_hyp.c     | 44 +++++++++++++++++++++++++
+ tests/host/test_transport.c | 65 +++++++++++++++++++++++++++++++++++++
+ 2 files changed, 109 insertions(+)
 
 diff --git a/src/qnx/transport_hyp.c b/src/qnx/transport_hyp.c
-index 60075db..7289e90 100644
+index 60075db..dd4454c 100644
 --- a/src/qnx/transport_hyp.c
 +++ b/src/qnx/transport_hyp.c
-@@ -50,10 +50,41 @@ static int io_permission(void)
+@@ -1,5 +1,6 @@
+ #include "transport.h"
+ #include <errno.h>
++#include <limits.h>
+ #include <stdlib.h>
+ #include <string.h>
+ #ifndef VSND_TRANSPORT_HOST_TEST
+@@ -50,10 +51,53 @@ static int io_permission(void)
      return 0;
  }
  
 +/* Boards without PCI, such as QEMU's ARM virt board, put virtio devices in memory-mapped slots.
 + * VSND_MMIO="base:irq[:count]" names the first slot's address and interrupt and how many slots
 + * (0x200 bytes and one interrupt apart) to search for the sound device. */
++/* A decimal or 0x number: digits required, no sign or spaces. Advances *text past it. */
++static bool parse_number(const char **text, unsigned long long *value)
++{
++    if (**text < '0' || **text > '9')
++        return false;
++    char *end;
++    const int saved = errno;
++    errno = 0;
++    *value = strtoull(*text, &end, 0);
++    const bool fits = errno == 0;
++    errno = saved;
++    *text = end;
++    return fits;
++}
++
 +static struct viod *find_mmio(void)
 +{
 +    const char *spec = getenv("VSND_MMIO");
 +    if (!spec)
 +        return NULL;
-+    char *end;
-+    unsigned long long base = strtoull(spec, &end, 0);
-+    if (*end != ':')
++    unsigned long long base, irq, count = 1;
++    if (!parse_number(&spec, &base) || *spec++ != ':' || !parse_number(&spec, &irq))
 +        return NULL;
-+    unsigned long irq = strtoul(end + 1, &end, 0);
-+    unsigned long count = 1;
-+    if (*end == ':')
-+        count = strtoul(end + 1, &end, 0);
-+    if (*end || count == 0 || count > 64)
++    if (*spec == ':' && (++spec, !parse_number(&spec, &count)))
++        return NULL;
++    if (*spec || count == 0 || count > 64 || irq + count > UINT_MAX)
 +        return NULL;
 +    for (unsigned long i = 0; i < count; i++) {
 +        struct viod *device = viod_find_mmio(VIRTIO_DT_SOUND, base + i * 0x200, VFF_VERSION_100,
@@ -61,6 +86,102 @@ index 60075db..7289e90 100644
      return t->device ? 0 : (errno ? errno : ENODEV);
  }
  
+diff --git a/tests/host/test_transport.c b/tests/host/test_transport.c
+index a196777..34872c3 100644
+--- a/tests/host/test_transport.c
++++ b/tests/host/test_transport.c
+@@ -1,3 +1,4 @@
++#define _POSIX_C_SOURCE 200809L /* setenv */
+ #include "check.h"
+ #include "transport.h"
+ #include <errno.h>
+@@ -169,9 +170,30 @@ int ThreadCtl(int cmd, void *level)
+     return 0;
+ }
+ 
++static bool pci_absent;
++static unsigned mmio_calls, mmio_slot_found = ~0u;
++static uint64_t mmio_location;
++static unsigned mmio_irq;
++
+ struct viod *viod_find_pci(unsigned type, unsigned instance, unsigned flags)
+ {
+     assert(type == VIRTIO_DT_SOUND && instance == 0 && flags == VFF_VERSION_100);
++    if (pci_absent)
++        return NULL;
++    device = (struct viod){ .version = flags, .num_queues = 4 };
++    return &device;
++}
++
++/* Slots are 0x200 apart from 0x0a000000; only slot mmio_slot_found holds a sound device. */
++struct viod *viod_find_mmio(unsigned type, uint64_t location, unsigned flags, size_t cfg_size,
++                            unsigned intr)
++{
++    assert(type == VIRTIO_DT_SOUND && flags == VFF_VERSION_100 && cfg_size == 12);
++    ++mmio_calls;
++    if ((location - 0x0a000000u) / 0x200 != mmio_slot_found)
++        return NULL;
++    mmio_location = location;
++    mmio_irq = intr;
+     device = (struct viod){ .version = flags, .num_queues = 4 };
+     return &device;
+ }
+@@ -408,6 +430,45 @@ static int host_check(struct vsnd_transport *t)
+     return 0;
+ }
+ 
++/* Without PCI, VSND_MMIO="base:irq[:count]" names the virtio-mmio slots to search. */
++static int host_mmio_check(void)
++{
++    struct vsnd_transport *t;
++    pci_absent = true;
++    mmio_slot_found = 5;
++
++    CHECK(unsetenv("VSND_MMIO") == 0);
++    CHECK(vsnd_find(0, &t) == ENODEV && mmio_calls == 0);
++
++    const char *malformed[] = { "", "0x0a000000", "0x0a000000:", "0x0a000000:48:0",
++                                "0x0a000000:48:65", "0x0a000000:48:4x", "zz:48", "0x0a000000::4",
++                                "0x0a000000:-48", " 0x0a000000:48", "0x0a000000:48:",
++                                "0x0a000000:4294967295:2", "99999999999999999999:48" };
++    for (unsigned i = 0; i < sizeof malformed / sizeof malformed[0]; ++i) {
++        CHECK(setenv("VSND_MMIO", malformed[i], 1) == 0);
++        CHECK(vsnd_find(0, &t) == ENODEV);
++    }
++    CHECK(mmio_calls == 0);
++
++    CHECK(setenv("VSND_MMIO", "0x0a000000:48:4", 1) == 0);
++    CHECK(vsnd_find(0, &t) == ENODEV && mmio_calls == 4);
++
++    mmio_calls = 0;
++    CHECK(setenv("VSND_MMIO", "0x0a000000:48:32", 1) == 0);
++    CHECK(vsnd_find(0, &t) == 0 && mmio_calls == 6);
++    CHECK(mmio_location == 0x0a000a00u && mmio_irq == 53);
++    vsnd_close(t);
++
++    CHECK(setenv("VSND_MMIO", "0x0a000a00:53", 1) == 0);
++    CHECK(vsnd_find(0, &t) == 0 && mmio_location == 0x0a000a00u && mmio_irq == 53);
++    vsnd_close(t);
++
++    CHECK(unsetenv("VSND_MMIO") == 0);
++    pci_absent = false;
++    puts("transport mmio: no PCI device, slots searched as VSND_MMIO names them, bad values ignored");
++    return 0;
++}
++
+ #endif
+ 
+ int main(void)
+@@ -423,5 +484,9 @@ int main(void)
+     vsnd_close(t);
+     if (error == 0)
+         puts("transport close: done");
++#ifndef __QNXNTO__
++    if (error == 0)
++        error = host_mmio_check();
++#endif
+     return error;
+ }
 -- 
 2.34.1
 
