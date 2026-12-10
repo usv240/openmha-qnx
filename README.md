@@ -17,8 +17,8 @@ a hearing-aid processing chain around it from QNX parts.
   refused.
 
 [**Listen to it**](docs/listen): 32 s of speech through the chain on QNX while openMHA, both openMHAs and
-the guard are killed. 29.5 s of it is openMHA's processed output, 0.06 s the standby taking over, 1.7 s
-the guard's limited fallback (both killed), and 0.77 s nothing (the guard killed).
+the guard are killed. 29.9 s of it is openMHA's processed output, 0.03 s the standby taking over, 1.4 s
+the guard's limited fallback at the wearer's loudness (both killed), and 0.62 s nothing (the guard killed).
 [**Watch the classifier**](docs/scene): a minute through five places on the live chain.
 
 [![what the guard played, with the four faults marked](docs/listen/heard.png)](docs/listen)
@@ -153,51 +153,56 @@ line in the exact form openMHA's parser will see, and send that form
 ([architecture](docs/architecture.md#control-path-and-rules)). openMHA patch 0007 gives its control port
 a token only openMHA's user and root can read, so another user's program cannot go around `/dev/mha`.
 
-## Where this fits
+## Where this fits: hearing-loss processing in the car, on QNX Sound
 
-**The need.** The WHO estimates that more than 1.5 billion people live with hearing loss, and that of
-those who could benefit from a hearing aid, only 17% use one
-([World Report on Hearing, 2021](https://cdn.who.int/media/docs/default-source/documents/health-topics/deafness-and-hearing-loss/world-report-on-hearing/wrh-executive-summary.en.pdf)).
-Hearing-aid processing is moving into software on general-purpose hardware: in 2024 the FDA authorized
-the [first over-the-counter hearing-aid *software* device](https://www.fda.gov/news-events/press-announcements/fda-authorizes-first-over-counter-hearing-aid-software),
-running on consumer earbuds. Software that runs beside other software fails in new ways.
+**The market is already on QNX, and already off the DSP.** QNX software runs in more than 275 million
+vehicles ([2025](https://www.automotiveworld.com/topics/software-defined-vehicle/qnx-software-now-embedded-in-275-million-vehicles/)).
+[QNX Sound](https://qnx.software/en/software/products-and-solutions/qnx-sound), QNX's audio platform,
+manages "in-car communications, safety alerts" and offers "an extension mechanism for audio signal
+processing suppliers" to bring their own processing. It runs that processing on the car's central
+computer: a top Chinese automaker is deploying it across its luxury EV lineup in 2026, "eliminating
+traditional DSPs" ([QNX, December 2025](https://finance.yahoo.com/news/leading-chinese-automaker-selects-qnxs-060000912.html)).
+So a hearing-aid processing chain on QNX 8.0, on a general-purpose processor, is the form such a
+supplier component would take.
 
-**What failure costs, and the limits a device has to keep.**
-- Software faults reach wearers. In 2019 a bug in a manufacturer's repair tool left repaired hearing
-  aids with changed gain, in the worst case full-on gain, and led to an FDA Class 2 recall of 285 units
-  ([Z-0584-2020](https://www.accessdata.fda.gov/scripts/cdrh/cfdocs/cfres/res.cfm?id=176727); no injuries
-  were reported). Of 829 events in FDA's adverse-event database for prescription hearing aids, 2014-2024,
-  59.6% were device malfunctions ([Lu et al., Cureus 2025](https://pmc.ncbi.nlm.nih.gov/articles/PMC11784808/)).
-- The US rule for over-the-counter hearing aids caps output at 111 dB SPL (117 dB SPL with
-  input-controlled compression) and latency at 15 ms
-  ([21 CFR 800.30](https://www.govinfo.gov/content/pkg/FR-2022-08-17/pdf/2022-17230.pdf)).
-- Here, the output ceiling is enforced in a process no control path reaches, and `/dev/mha` refuses a
-  gain outside the fitted range from any writer, including this project's own scene classifier. That is
-  the same kind of limit the rule sets, enforced by the OS; it does not make anything compliant.
-- On delay: listeners with open fittings found about 5-6 ms just acceptable
-  ([Stone et al. 2008](https://europepmc.org/article/MED/18469715)), hearing-impaired listeners 14-30 ms
-  depending on their loss ([Stone & Moore 2005](https://europepmc.org/article/MED/15809547)), and
-  openMHA's authors name 10 ms as the usual upper limit
-  ([Kayser et al. 2022](https://arxiv.org/abs/2103.02313)). The live chain here is far from that under
-  QEMU (80 ms, see [Limitations](#limitations)); openMHA itself reaches 2.7 ms at 1 ms blocks on QNX.
+**Who it is for.** About 36 million licensed US drivers are 70 or older
+([IIHS, 2024](https://www.iihs.org/research-areas/older-drivers)), and nearly two-thirds of US adults over
+70 have hearing loss ([Goman & Lin, AJPH 2016](https://doi.org/10.2105/AJPH.2016.303299)); 430 million
+people worldwide have disabling hearing loss ([WHO](https://www.who.int/news-room/fact-sheets/detail/deafness-and-hearing-loss)).
+The industry is moving towards processing for one listener's hearing: Cerence was granted a patent in
+2024 on in-car audio that applies a user's hearing-device settings to the car's playback
+([US12063476B2](https://patents.google.com/patent/US12063476B2/en)), and Harman's Personi-Fi builds a
+hearing profile in the car ([2019](https://news.harman.com/releases/media_kit_release-20190416)).
+openMHA brings 110 research-grade plugins (compression, noise reduction, beamforming, feedback
+control) from the hearing-aid lab to that component.
 
-**Where QNX already is.**
-- **The car.** QNX's acoustics platform shipped with in-car communication, which picks up the driver's
-  voice and plays it to the rear seats ([QNX, CES 2016](http://www.qnx.com/news/pr_6297_1.html)); QNX
-  software is in more than 275 million vehicles
-  ([2025](https://finance.yahoo.com/news/qnx-embedded-technology-now-powering-130000544.html)). In-car
-  communication is sold for conversation in noisy cabins, not for hearing loss. A chain that follows one
-  listener's hearing, keeps playing when its processing fails and never passes its ceiling would be a
-  next step on the same platform.
-- **Medical and safety software.** QNX OS for Safety 8.0 is assessed as compliant with IEC 62304 Class C
-  (medical device software) and ISO 26262 ASIL D ([QNX](https://qnx.software/en/software/products-and-solutions/qnx-os-and-os-for-safety)).
-  This project uses the standard QNX SDP 8.0, not the certified variant, and claims no certification.
-- **Hearing research.** openMHA runs on Linux, macOS, Windows and ARM boards; its portable hearing lab
-  is a BeagleBone worn on a neckband ([openMHA hardware](http://www.openmha.org/hardware/)). A QNX
-  target gives such a lab a supervised process model, priorities that hold under load, and failures
-  that do not end a listening session.
-- **Assistive listening in halls and clinics**, where a dropout means a missed sentence for everyone on
-  the system.
+**Why failure handling is the product, not a feature.** Car audio software has failed silently before.
+A software error kept the seat-belt chime from sounding in 817,143 Teslas
+([2022](https://techcrunch.com/2022/02/03/tesla-recalls-more-than-817000-cars-over-faulty-seat-belt-chimes/)),
+and 57,512 GM trucks lost their door and seat-belt chimes until dealers updated the radio software
+([14V-301](https://repairpal.com/recall/14V301000)). A hearing-loss component sits in the path of the
+car's speech: if it crashes, hangs or is starved, an occupant who depends on it must keep hearing, and
+no setting may push the sound past a safe level. That is what this project measures:
+
+| the car's need | here | measured |
+|---|---|---|
+| speech never stops when the processing fails | the guard plays the standby's block, else the limited microphone | 16 kills and hangs of the played openMHA: at most 16 ms unprocessed, no silence |
+| a third-party component cannot take over the audio | `secpol`: openMHA's type cannot open the sound card or signal the guard, even as root | 108 of 108 checks under the policy |
+| no request pushes gain past the fitting | `/dev/mha` refuses out-of-range writes from any client, the classifier included | `EPERM`, the setting unchanged |
+| it comes back by itself | SLM restarts each part, with the occupant's settings | 1.5-3.3 s to full redundancy |
+
+**What is not there yet: delay.** Speech reinforcement in a car has to stay within about 30 ms of the
+direct voice, and QNX's own in-car communication was designed for 5 ms of algorithmic latency
+([QNX, 2016](http://qnxauto.blogspot.com/2016/08/in-car-communications-icc-solution_8.html)). Here
+openMHA's own delay is 2.7 ms at 1 ms blocks, but the live chain in QEMU measures 80 ms, most of it the
+emulated sound card's 16 ms blocks and queue (see [Measured results](#measured-results)). Real hardware
+with 1-2 ms blocks is the next step.
+
+**Also useful to hearing research.** openMHA's portable hearing lab is a BeagleBone on a neckband
+([openMHA hardware](http://www.openmha.org/hardware/)); a QNX target gives such a lab supervised
+processes and failures that do not end a listening session. Nothing here is a medical device; for
+reference, QNX OS for Safety 8.0, a separate product this project does not use, is assessed to IEC
+62304 Class C and ISO 26262 ASIL D ([QNX](https://qnx.software/en/software/products-and-solutions/qnx-os-and-os-for-safety)).
 
 ## Measured results
 
@@ -421,8 +426,9 @@ Windows. Use headphones: laptop speakers next to the laptop microphone can howl.
   the QEMU buffer setting. With QEMU's timed backend the same chain loses almost nothing.
 - The live chain uses 16 ms blocks, and the delay from microphone to speaker is 80 ms (see above).
 - The fallback is the microphone signal at a fixed gain through a simple broadband compressor (3:1 above
-  -20 dBFS), then limited: audible and not too loud, but not the wearer's own 2-band fitting, and in the
-  listening test about 4 dB louder than the fitted output. With one openMHA, about 1 block in 100 missed
+  -20 dBFS), then limited, at the broadband gain the wearer was getting just before (within 2 dB of the
+  fitted output in the listening test, where a fixed gain had been 5 dB louder), but not the wearer's
+  own 2-band fitting. With one openMHA, about 1 block in 100 missed
   its deadline under QEMU and was played that way; with the standby, none did in 60 s.
 - The two openMHAs run the same code, settings and input, so a fault that is in the input or a setting
   (a common-mode fault) can stop both at once. Settings, the likeliest shared path, reach both only

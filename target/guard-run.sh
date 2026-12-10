@@ -2,7 +2,8 @@
 # guard-run.sh: SLM component for hearing-guard, which owns the sound device (see guard/hearing-guard.c).
 # The ceiling here (-c) is the same 0.2 full scale as openMHA's output stage, enforced again in a
 # process openMHA cannot configure. Only openMHA's user (1500, see openmha-run.sh) may feed it: any other
-# process, root's included, is refused. -g is the fallback gain, a fitting value (0 dB here).
+# process, root's included, is refused. -g is the most the fallback may gain (0 dB here); within it the
+# guard plays the fallback at the gain the wearer was getting from openMHA just before (guard_dsp.h).
 # Test runs put GUARD_TEST="-t tone:-20 -r /tmp/guard-levels.txt" in /tmp/guard-test.env: a test signal in
 # place of the microphone, and the level of every block played (see recovery-time.sh -t).
 # -k -20:3: the fallback is compressed above -20 dB peak, ratio 3, so a fault does not also take away the

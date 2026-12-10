@@ -218,12 +218,40 @@ static void compressor(void)
     printf("fallback compressor: checked\n");
 }
 
+static void loudness_match(void)
+{
+    struct guard_match m = { 0, 0 };
+    CHECK(guard_match_gain_db(&m, 0.0f) == 0.0f, "unseen: not the maximum");
+    for (int k = 0; k < 300; ++k) /* openMHA turns speech at -27 dB down by 7 dB */
+        guard_match_update(&m, -27.0f, -34.0f);
+    CHECK(fabsf(guard_match_gain_db(&m, 0.0f) + 7.0f) < 0.01f, "matched %g, want -7", (double)guard_match_gain_db(&m, 0.0f));
+    CHECK(guard_match_gain_db(&m, -10.0f) == -10.0f, "the maximum does not cap it");
+    for (int k = 0; k < 300; ++k) /* quiet blocks and silence do not move it */
+        guard_match_update(&m, -70.0f, 0.0f), guard_match_update(&m, -200.0f, -200.0f);
+    CHECK(fabsf(guard_match_gain_db(&m, 0.0f) + 7.0f) < 0.01f, "moved by quiet blocks");
+    for (int k = 0; k < 300; ++k) /* a gain of +12 dB is capped at the maximum */
+        guard_match_update(&m, -40.0f, -28.0f);
+    CHECK(guard_match_gain_db(&m, 0.0f) == 0.0f, "above the maximum: %g", (double)guard_match_gain_db(&m, 0.0f));
+    for (int k = 0; k < 300; ++k) /* and a huge cut at -40 dB */
+        guard_match_update(&m, -20.0f, -110.0f);
+    CHECK(guard_match_gain_db(&m, 0.0f) == -40.0f, "below -40: %g", (double)guard_match_gain_db(&m, 0.0f));
+    /* any levels: the gain stays finite and within [-40, max] */
+    struct guard_match a = { 0, 0 };
+    for (int k = 0; k < 100000; ++k) {
+        guard_match_update(&a, any_float(), any_float());
+        float g = guard_match_gain_db(&a, 6.0f);
+        CHECK(isfinite(g) && g >= -40.0f && g <= 6.0f, "gain %g out of range", (double)g);
+    }
+    printf("fallback loudness match: checked\n");
+}
+
 int main(int argc, char **argv)
 {
     long samples = argc > 1 ? atol(argv[1]) : 1000000;
     table();
     signals_and_watchdog();
     compressor();
+    loudness_match();
     properties(samples);
     printf("%ld checks, %ld failed\n", checks, failed);
     return failed != 0;

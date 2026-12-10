@@ -46,6 +46,37 @@ static inline void guard_fallback(const float *in, float *out, long n, float gai
         out[i] = in[i] * gain;
 }
 
+/* The fallback's gain, matched to the wearer's loudness: the average of (output - input) dB over the
+ * last ~2 s of openMHA's blocks that had sound in them (input above -60 dB). While openMHA plays, every
+ * block updates it; in a fallback nothing does, so it stays what the wearer was getting just before.
+ * The fallback then plays the input at that gain, never above the configured maximum (-g) and never
+ * below -40 dB, so a fallback is no louder than the program it stands in for. Until it has seen
+ * GUARD_MATCH_MIN blocks it gives the maximum (the old fixed gain). */
+#define GUARD_MATCH_BLOCKS 125 /* ~2 s of 16 ms blocks */
+#define GUARD_MATCH_MIN 8
+struct guard_match {
+    float gain_db;
+    long n;
+};
+
+static inline void guard_match_update(struct guard_match *m, float in_db, float out_db)
+{
+    float d = out_db - in_db;
+    if (!(in_db > -60.0f) || !(out_db > -120.0f) || !isfinite(d))
+        return;
+    long k = m->n < GUARD_MATCH_BLOCKS ? m->n + 1 : GUARD_MATCH_BLOCKS;
+    m->gain_db += (d - m->gain_db) / (float)k;
+    m->n = k;
+}
+
+static inline float guard_match_gain_db(const struct guard_match *m, float max_db)
+{
+    if (m->n < GUARD_MATCH_MIN || !isfinite(m->gain_db))
+        return max_db;
+    float g = m->gain_db < max_db ? m->gain_db : max_db;
+    return g < -40.0f ? -40.0f : g;
+}
+
 /* The fallback's compressor: one broadband gain for all channels, from a peak envelope with a 5 ms
  * attack and a 100 ms release. Above the threshold the level rises 1/ratio dB per dB; below it nothing
  * changes. Not a fitting (openMHA's two bands are that): it keeps the loud sounds of a fault down while
