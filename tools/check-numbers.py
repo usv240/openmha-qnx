@@ -204,6 +204,21 @@ def main() -> int:
         print(f"FAIL any-processor: README.md should say {w!r} (from docs/results/any-processor-qnx.txt)")
     if not gone:
         print(f"ok   any-processor: {len(want)} figures match any-processor-qnx.txt")
+    # the same two on the ARM image
+    arm_obs = re.search(r"^summary: (\d+) passed, (\d+) failed",
+                        (ROOT / "docs/results/observe-aarch64le.txt").read_text(encoding="utf-8"), re.M)
+    arm_runs = re.findall(r"^summary: (\d+) passed, (\d+) failed",
+                          (ROOT / "docs/results/any-processor-aarch64le.txt").read_text(encoding="utf-8"), re.M)
+    arm_total = sum(int(p) + int(f) for p, f in arm_runs)
+    want = [f"hearing-test checks ({arm_obs[1]} of {int(arm_obs[1]) + int(arm_obs[2])},",
+            f"openMHA's place ({sum(int(p) for p, _ in arm_runs)} of {arm_total} in {len(arm_runs)} runs,"]
+    gone = [w for w in want if w not in flat]
+    extra += len(want)
+    bad += len(gone)
+    for w in gone:
+        print(f"FAIL arm: README.md should say {w!r} (from docs/results/*-aarch64le.txt)")
+    if not gone:
+        print(f"ok   arm: {len(want)} figures match observe-aarch64le.txt and any-processor-aarch64le.txt")
     print(f"{'FAILED' if bad else 'all'}: {bad} mismatch(es) in {len(CLAIMS) + 1 + len(rows) + extra} checks")
     return 1 if bad else 0
 
