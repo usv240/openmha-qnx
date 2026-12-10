@@ -20,7 +20,7 @@ arch_opts=(); [ $ARCH = aarch64le ] && arch_opts=(--aarch64-version=8.2)
 H="$I/data-stage"; mkdir -p "$I/local/snippets"; rm -rf "$H"; mkdir -p "$H"
 
 step "stage /data"
-for f in openmha-qnx.tar mha-unit-tests.tar qnx-snd.tar slm-pkg.tar mha-resmgr mhatalk hog since-boot hearing-guard hearing-alert guard-probe priv-probe hearing-scene hearing-panel; do cp "$OUT/$f" "$H/"; done
+for f in openmha-qnx.tar mha-unit-tests.tar qnx-snd.tar slm-pkg.tar mha-resmgr mhatalk hog since-boot hearing-guard hearing-alert guard-probe priv-probe hearing-scene hearing-panel speech-lift; do cp "$OUT/$f" "$H/"; done
 cp "$REPO/panel/index.html" "$H/panel.html"
 # Inputs for listen-demo.sh (speech) and scene-demo.sh (a minute through five places), as the guard plays them.
 python3 "$REPO/tools/wav2raw.py" "$REPO/target/media/speech.wav" "$H/speech.raw"
@@ -32,7 +32,7 @@ sed -i 's/\r$//' "$H"/*.sh "$H"/*.cfg "$H"/*.xml "$H"/*.args "$H"/hearing
 {
   echo "# data_files.custom - openmha-qnx hearing-aid chain"
   for f in "$H"/*; do
-      b=$(basename "$f"); case $b in *.sh|mha-resmgr|mhatalk|hog|since-boot|hearing|hearing-guard|hearing-alert|guard-probe|priv-probe|hearing-scene|hearing-panel) p=755 ;; *) p=644 ;; esac
+      b=$(basename "$f"); case $b in *.sh|mha-resmgr|mhatalk|hog|since-boot|hearing|hearing-guard|hearing-alert|guard-probe|priv-probe|hearing-scene|hearing-panel|speech-lift) p=755 ;; *) p=644 ;; esac
       echo "[uid=0 gid=0 perms=$p] $b = $f"
   done
 } > "$I/local/snippets/data_files.custom"

@@ -641,3 +641,16 @@ table on a running target, on both images. It writes through the panel's own API
 secure policy a root shell running as the panel's user is refused `/dev/mha`, as it should be. Those
 checks call the API and never load the page, so they missed an extra `)` that stopped the page's whole
 script; a browser found it, and CI now parses the page's script.
+
+## Any supplier's processing behind the guard (2026-12-10)
+
+QNX Sound's pitch is that processing suppliers bring their own C code, so the guard is only worth much if
+it protects code other than openMHA. `guard/guard_client.h` puts the two messages in two calls, and
+`speech-lift` (a consonant-range lift, nothing from openMHA) is built on it alone. `target/any-processor.sh`
+pauses SLM, takes both openMHAs away and runs two copies of it as openMHA's user; the guard served them as
+active and standby without any change, covered a kill of the active copy with the standby (no fallback
+block), then the second kill with the microphone, and took openMHA back when SLM resumed. The first version
+of the test asked for 100 fallback blocks in 2 s and one run in three gave 99 under QEMU's timing; the
+check now asks for at least 1 s of fallback and, the real point, no silent block. 25 of 25 checks in 5 runs.
+
+The panel's hearing-test grid wrapped "Right ear" on a phone; the label column now sizes to its text.

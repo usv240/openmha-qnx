@@ -42,6 +42,7 @@ qcc -Vgcc_nto$ARCH -std=gnu11 -O2 -Wall -Wextra -Werror -I"$REPO/codelab/src" \
 qcc -Vgcc_nto$ARCH -std=gnu11 -O2 -Wall -Wextra -Werror -o "$OUT/hearing-alert" "$REPO/guard/hearing-alert.c"
 qcc -Vgcc_nto$ARCH -std=gnu11 -O2 -Wall -Wextra -Werror -o "$OUT/guard-probe" "$REPO/guard/guard-probe.c"
 qcc -Vgcc_nto$ARCH -std=gnu11 -O2 -Wall -Wextra -Werror -o "$OUT/priv-probe" "$REPO/guard/priv-probe.c"
+qcc -Vgcc_nto$ARCH -std=gnu11 -O2 -Wall -Wextra -Werror -o "$OUT/speech-lift" "$REPO/guard/speech-lift.c" -lm # a second supplier's processing, on guard_client.h
 
 step "hearing-scene (scene classifier: reads the guard's input from shared memory, writes programs to /dev/mha)"
 qcc -Vgcc_nto$ARCH -std=gnu11 -O2 -Wall -Wextra -Werror -o "$OUT/hearing-scene" "$REPO/scene/hearing-scene.c" -lm

@@ -55,6 +55,16 @@ keeps the required sounds?** Here, the answer is a small process that owns the s
 does not, limits every sample, and plays the warning itself, mixed in after it has chosen what to play.
 openMHA is the third-party processing; the warning is a cabin chime.
 
+The guard is not about openMHA. Any supplier's code connects through one header
+([`guard/guard_client.h`](../guard/guard_client.h): connect once, then one call per 16 ms block) and gets
+the same: its late, hung, dead or unplayable blocks are replaced, the chime and the ceiling are applied
+after it. To check that, [`target/any-processor.sh`](../target/any-processor.sh) takes both openMHAs away
+and runs two copies of [`speech-lift`](../guard/speech-lift.c), a consonant-range lift that shares no code
+with openMHA, in their place, then kills each in turn. Over 5 runs the standby copy took over with no
+block of fallback, the microphone followed with no silent block, and SLM brought openMHA back without the
+guard restarting ([results](results/any-processor-qnx.txt)). One guard can stand in front of whichever
+processing a car maker buys.
+
 ## Each failure in those recalls, tried on this chain
 
 [`target/recall-modes.sh`](../target/recall-modes.sh) on QNX 8.0 in QEMU, on the image this repository

@@ -78,7 +78,7 @@ hearing-aid latency. On hardware, 1-2 ms blocks are the target.
 
 ## hearing-guard
 
-[`guard/hearing-guard.c`](../guard/hearing-guard.c) is about 1050 lines of C, plus the pure functions in
+[`guard/hearing-guard.c`](../guard/hearing-guard.c) is about 1250 lines of C, plus the pure functions in
 [`guard_dsp.h`](../guard/guard_dsp.h) and [`guard_watch.h`](../guard/guard_watch.h) that the host tests cover. It is the only process that
 opens the sound device. openMHA's IO library [`MHAIOqnxmsg`](../patches/openmha) (openMHA patch 0008)
 opens no device; it exchanges one block per period with the guard over QNX message passing
@@ -88,6 +88,13 @@ opens no device; it exchanges one block per period with the guard over QNX messa
 openMHA  MsgSendv(hello)                  → guard replies with input block 0
 openMHA  MsgSendv(output of block n)      → guard replies with input block n+1
 ```
+
+Nothing in this is about openMHA. Another supplier's processing speaks the same two messages through
+[`guard_client.h`](../guard/guard_client.h) (`guard_client_open`, then `guard_client_block` once per block);
+[`speech-lift`](../guard/speech-lift.c) is such a client, and [`target/any-processor.sh`](../target/any-processor.sh)
+runs two copies of it in openMHA's place and kills them
+([results](results/any-processor-qnx.txt)). The guard tells clients apart only by user (`-u`) and serves two at a
+time, so the active one and its standby can be any processing, as long as both run as that user.
 
 For every block the guard:
 1. reads the input block from io-snd, and copies it (mono) into the shared memory hearing-scene reads;
