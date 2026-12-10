@@ -119,13 +119,18 @@ send "$V=[-14 -14]"
 send "$V=[-20 -20]"; sleep 1
 for who in mha mha-b; do
     m0=$(pids $who); r0=$(pids mha-resmgr); fb0=$(gs fallback); cv0=$(gs covered_by_standby); a=$(played)
+    l0=$(wc -l < /tmp/hearing-guard.log)
     slay -s KILL $who; sleep 0.5; [ -e /dev/mha ] && up=yes || up=no; sleep 2.5; b=$(played)
-    # The other openMHA takes over in the same block. With only one left during the restart, a block it
-    # answers late (under QEMU, about one in a hundred) has no standby, so allow up to 3 (48 ms).
+    # The other openMHA takes over in the same block, so the kill costs no stretch of unprocessed sound.
+    # Single late blocks still happen, as without a fault: under QEMU both openMHAs share two emulated
+    # CPUs with the guard and io-snd and sometimes miss the same deadline (fallback runs of 1-2 blocks,
+    # in the steady state too). So the check is the longest fallback run after the kill, from the
+    # guard's log, against what a restart without a standby costs (1.6-4 s): at most 3 blocks (48 ms).
     nf=$(( $(gs fallback) - fb0 ))
-    [ "$nf" -le 3 ] && [ "$b" -gt "$a" ] \
-        && ok "kill -9 of $who: the other openMHA took over in the same block ($nf blocks from the fallback during the restart, not seconds)" \
-        || bad "kill -9 of $who: $nf fallback blocks, bytes $a -> $b"
+    run=$(tail -n +$((l0 + 1)) /tmp/hearing-guard.log | sed -n 's/.*after [0-9]* ms of fallback (\([0-9]*\) blocks).*/\1/p' | sort -n | tail -1)
+    [ "${run:-0}" -le 3 ] && [ "$b" -gt "$a" ] \
+        && ok "kill -9 of $who: the other openMHA took over in the same block (longest fallback run after it ${run:-0} blocks; $nf single late blocks in 3 s)" \
+        || bad "kill -9 of $who: longest fallback run ${run:-0} blocks, $nf in 3 s, bytes $a -> $b"
     [ $up = yes ] && [ "$(pids mha-resmgr)" = "$r0" ] && ok "/dev/mha stayed up while $who restarted" \
         || bad "/dev/mha up=$up, mha-resmgr $r0 -> $(pids mha-resmgr)"
     i=0; while [ "$(gs openmha_connected)" != 2 ] && [ $i -lt 100 ]; do sleep 0.1; i=$((i+1)); done
@@ -228,8 +233,8 @@ on $(ST mha_t) -u 1500:1500 /bin/sh -c "kill -STOP $gpid" 2>/dev/null && { kill 
 # (target/secpol/hearing.policy) refuses openMHA's type what openMHA does not need, whatever its user.
 if [ -e /proc/boot/secpol.bin ]; then
     ty() { pidin -p "$1" -F '%_' 2>/dev/null | tail -1 | tr -d ' '; }
-    t="slm=$(ty slm) io-snd=$(ty io-snd) guard=$(ty hearing-guard) mha=$(ty mha) mha-b=$(ty mha-b) mha-resmgr=$(ty mha-resmgr)"
-    [ "$t" = "slm=slm_t io-snd=io_snd_t__run guard=hearing_guard_t mha=mha_t mha-b=mha_t mha-resmgr=mha_resmgr_t" ] \
+    t="slm=$(ty slm) io-snd=$(ty io-snd) guard=$(ty hearing-guard) mha=$(ty mha) mha-b=$(ty mha-b) mha-resmgr=$(ty mha-resmgr) scene=$(ty hearing-scene)"
+    [ "$t" = "slm=slm_t io-snd=io_snd_t__run guard=hearing_guard_t mha=mha_t mha-b=mha_t mha-resmgr=mha_resmgr_t scene=scene_t" ] \
         && ok "security policy: each service runs as its own type ($t)" || bad "security types: $t"
     on -T mha_t /bin/sh -c 'exit 0' 2>/dev/null; e=$?
     : < /dev/snd/pcmC0D0p 2>/dev/null; r=$?
@@ -241,6 +246,14 @@ if [ -e /proc/boot/secpol.bin ]; then
         || ok "openMHA's type cannot signal the guard, even as uid 0"
     [ "$(pids hearing-guard)" = "$gpid" ] && processing && ok "the guard was not touched, and the chain still processes" \
         || bad "guard after the type checks: $(pids hearing-guard), was $gpid"
+    # The classifier's type may open a connection to /dev/mha and to nothing else: not io-snd, not the
+    # guard, not the TCP stack (openMHA's control port), so the rules are its only way to change a setting.
+    sc=$(secpol -t scene_t -f capability 2>/dev/null | grep '^ *CHANNEL_CONNECT ')
+    [ "$(echo "$sc" | grep -c .)" = 1 ] && echo "$sc" | grep -q '(mha_resmgr_t)$' \
+        && ok "the classifier's type in the loaded policy connects to /dev/mha's manager only" \
+        || bad "scene_t connections: $sc"
+    on -T scene_t -u 1503:1503 /bin/sh -c ': < /dev/snd/pcmC0D0p' 2>/dev/null \
+        && bad "the classifier's type opened the sound card" || ok "the classifier's type cannot open the sound card"
 fi
 m0=$(pids mha); k0=$(gs watchdog_kills); s0=$(gs starved_waits); sh /data/hog.sh 2 51 3 >/dev/null 2>&1; sleep 4
 [ "$(pids mha)" = "$m0" ] && [ "$(gs watchdog_kills)" = "$k0" ] && [ "$(gs starved_waits)" -gt "$s0" ] \

@@ -1,15 +1,16 @@
-# QNX security policy on the SECPOL=secure image - 2026-12-09T19:36Z - QNX qnxmha 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
-## loaded policy: -r-xr-xr-x  1 root root 9328 2026-12-09 19:32 /proc/boot/secpol.bin
+# QNX security policy on the SECPOL=secure image - 2026-12-09T23:20Z - QNX qnxmha 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+## loaded policy: -r-xr-xr-x  1 root root 9536 2026-12-09 23:19 /proc/boot/secpol.bin
 
 ## the hearing chain and its types (pidin %_)
-  319502 sshd                       47 sshd_t          
-  655362 slm                         0 slm_t           
-10960918 io-snd                      0 io_snd_t__run   
-13471768 mha                      1500 mha_t           
-13815837 hearing-guard            1501 hearing_guard_t 
-14196754 mha-resmgr               1502 mha_resmgr_t    
-15880215 sshd-session               47 user_root_t     
-15917081 sshd-session                0 user_root_t     
+  786458 hearing-guard            1501 hearing_guard_t 
+  704539 hearing-scene            1503 scene_t         
+  725015 io-snd                      0 io_snd_t__run   
+  700438 mha                      1500 mha_t           
+  700441 mha-b                    1500 mha_t           
+  704536 mha-resmgr               1502 mha_resmgr_t    
+  688130 slm                         0 slm_t           
+  319503 sshd                       47 sshd_t          
+ 2416659 sshd-session               47 user_root_t     
 
 ## secpol -t mha_t -f capability
 SECPOL_BLOB_PMR
@@ -51,14 +52,55 @@ hearing_guard_t  crc:19b1c828
     iofunc/chown deny non-root
     iofunc/chown allow root inherit lock
     EOL deny root non-root inherit lock
--------------------------------------------------
-SECPOL_BLOB_PMA_RULES
-allow_attach hearing_guard_t /dev/name/local/hearing-guard;
+
+## secpol -t mha_resmgr_t -f capability
+SECPOL_BLOB_PMR
+mha_resmgr_t  crc:ed9416b8
+    SETUID allow root inherit lock subrange 1502-1502
+    SETGID allow root subrange 0-0
+    SETGID allow root inherit lock subrange 1502-1502
+    PATHSPACE allow root inherit lock
+    SPAWN deny non-root
+    SPAWN allow root inherit lock
+    FORK deny non-root
+    FORK allow root inherit lock
+    PROT_EXEC deny non-root
+    PROT_EXEC allow root inherit lock
+    MAP_FIXED deny non-root
+    MAP_FIXED allow root inherit lock
+    PUBLIC_CHANNEL deny non-root
+    PUBLIC_CHANNEL allow root inherit lock
+    CHANNEL_CONNECT allow root subrange 16-16 (io_sock_t)
+    CHANNEL_CONNECT allow root subrange 24-24 (pipe_t)
+    CHANNEL_CONNECT allow root non-root inherit lock subrange 16-16 (io_sock_t)
+    network/jailroot allow root non-root inherit lock
+    EOL deny root non-root inherit lock
+
+## secpol -t scene_t -f capability
+SECPOL_BLOB_PMR
+scene_t  crc:bbebc07a
+    SPAWN_SETUID allow root inherit lock subrange 1503-1503
+    SPAWN_SETGID allow root inherit lock subrange 1503-1503
+    SETGID allow root inherit lock subrange 0-0
+    SPAWN deny non-root
+    SPAWN allow root inherit lock
+    PROT_EXEC allow root non-root inherit lock
+    MAP_FIXED allow root non-root inherit lock
+    CHANNEL_CONNECT allow root non-root inherit lock subrange 19-19 (mha_resmgr_t)
+    EOL deny root non-root inherit lock
 
 ## openMHA type, uid 0: open the sound card, stop the guard
 /bin/sh: cannot open /dev/snd/pcmC0D0p: Operation not permitted
 open: exit 1
-/bin/sh: kill: 13815837: Operation not permitted
+/bin/sh: kill: 786458: Operation not permitted
+kill -STOP guard: exit 1
+
+## the classifier's type: open the sound card, reach openMHA's control port, stop the guard
+/bin/sh: cannot open /dev/snd/pcmC0D0p: Operation not permitted
+open: exit 1
+mhatalk: connect: Bad file descriptor
+TCP to openMHA: exit 2
+/bin/sh: kill: 786458: Operation not permitted
 kill -STOP guard: exit 1
 
 ## root (user_root_t), for comparison

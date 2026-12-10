@@ -1,7 +1,7 @@
-# target/load-test.sh 10 (3 rounds) - 2026-12-09T19:45Z - QNX qnxmha 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
-2 hogs at priority 20 for 10 s: missing 59 ms; openMHA output 1339 blocks, guard fallback 135 blocks (2160 ms); watchdog: starved 0 times, stopped 0; openMHA kept running
-2 hogs at priority 51 for 10 s: missing -58 ms; openMHA output 775 blocks, guard fallback 655 blocks (10480 ms); watchdog: starved 18 times, stopped 0; openMHA kept running
-2 hogs at priority 20 for 10 s: missing 101 ms; openMHA output 1366 blocks, guard fallback 31 blocks (496 ms); watchdog: starved 0 times, stopped 0; openMHA kept running
-2 hogs at priority 51 for 10 s: missing -71 ms; openMHA output 754 blocks, guard fallback 649 blocks (10384 ms); watchdog: starved 18 times, stopped 0; openMHA kept running
-2 hogs at priority 20 for 10 s: missing 86 ms; openMHA output 1387 blocks, guard fallback 43 blocks (688 ms); watchdog: starved 0 times, stopped 0; openMHA kept running
-2 hogs at priority 51 for 10 s: missing 94 ms; openMHA output 814 blocks, guard fallback 636 blocks (10176 ms); watchdog: starved 18 times, stopped 0; openMHA kept running
+# target/load-test.sh 10 (3 rounds) - 2026-12-09T23:32Z - QNX qnxmha 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+2 hogs at priority 20 for 10 s: missing 24 ms; openMHA output 1415 blocks, guard fallback 0 blocks (0 ms); watchdog: starved 0 times, stopped 0; openMHA kept running
+2 hogs at priority 51 for 10 s: missing -67 ms; openMHA output 794 blocks, guard fallback 630 blocks (10080 ms); watchdog: starved 36 times, stopped 0; openMHA kept running
+2 hogs at priority 20 for 10 s: missing 57 ms; openMHA output 1443 blocks, guard fallback 0 blocks (0 ms); watchdog: starved 0 times, stopped 0; openMHA kept running
+2 hogs at priority 51 for 10 s: missing 76 ms; openMHA output 790 blocks, guard fallback 626 blocks (10016 ms); watchdog: starved 36 times, stopped 0; openMHA kept running
+2 hogs at priority 20 for 10 s: missing 199 ms; openMHA output 1429 blocks, guard fallback 4 blocks (64 ms); watchdog: starved 0 times, stopped 0; openMHA kept running
+2 hogs at priority 51 for 10 s: missing 41 ms; openMHA output 795 blocks, guard fallback 625 blocks (10000 ms); watchdog: starved 36 times, stopped 0; openMHA kept running

@@ -128,7 +128,7 @@ through /dev/mha. SLM's default restart limit (2/min) gave up during repeated ki
 
 `test-hearing.sh` (first version): 27/27 pass. It checks the rules (volume cap, compression-gain range,
 locked ceiling, mixed write refused as a whole, ?read and ?save refused, structure locked, quit refused)
-and recovery. It had 70 checks when this was written, and has 77 now (81 under the security policy); see "Rule bypasses found and closed" below.
+and recovery. It had 70 checks when this was written, and has 102 now (108 under the security policy); see "Rule bypasses found and closed" below.
 
 `recovery-time.sh` (first version). Audio flow is read from the virtio driver's playback byte counter,
 not via /dev/mha. 1 s resolution; 5 rounds over two runs:
@@ -390,3 +390,72 @@ one turned up:
    `hearing_guard_t` was refused by `secpolcompile`, since a type switch may only give up abilities, so
    the guard's limits are read from the loaded policy instead. New checks: each service's type, and
    `mha_t` refused the sound card and any signal to the guard even as uid 0. Result: 81 of 81.
+
+## Hot standby: a crash of openMHA costs nothing (2026-12-09)
+
+The guard made an openMHA crash cost 1.6-4 s of unprocessed sound instead of silence. That time is
+openMHA's start-up under QEMU, and no tuning of the restart removes it. So a second openMHA runs all
+the time and processes every block too; the guard plays one and has the other's output for the same
+block when the first is late or gone.
+
+- **Two clients.** The guard serves up to two connections of openMHA's user (a third is refused). It
+  hands each the input block, the active one first, and plays the active one's output, else the
+  standby's (which becomes the active one), else the fallback. A per-slot watchdog applies to both.
+- **Same settings in both.** `mha-resmgr` takes two `-P` ports: a write is checked once, applied with
+  undo to the first openMHA that answers, then sent to the other; a restarted one gets the kept settings
+  first. SLM restarts a component's dependents even without `state="session"`, so `mha-resmgr` had
+  to lose its dependency on openMHA, or every openMHA crash would also have restarted `/dev/mha`. It
+  reconnects by itself now.
+- **Proof that they agree.** The guard compares the two outputs sample by sample (tolerance 1e-4).
+  At first only 42% of blocks could be compared, because the standby's answer often came after the
+  played block had gone; comparing a late answer with a saved copy of the played block brought it to
+  about 100%. A restarted openMHA matches the running one 64-96 ms after it connects.
+- **What it cost.** Tone runs, three rounds each: `kill -9` of the played openMHA 0 ms of fallback, its
+  hang 0-80 ms, `kill -9` of the standby 16-80 ms (while only one runs, its late blocks have no cover),
+  both 1.8-2.6 s. A 60 s steady-state check showed 3 of 3783 blocks from the fallback, against 33 of 3779
+  with one openMHA: the standby also covers ordinary late blocks.
+- **A listening test.** The guard can now play a file in place of the microphone (`-t file:`) and record
+  every block it sends to io-snd (`-o`). [`listen-demo.sh`](../target/listen-demo.sh) plays speech while
+  killing parts of the chain; [`listen.py`](../host/listen.py) turns the record into a WAV, a spectrogram
+  and an MP4 with a moving play head ([docs/listen](listen)). Getting the play head to move took an
+  ffmpeg `overlay` with `eval=frame` (`drawbox` does not animate `t`), and its offset was wrong until the
+  figure's 100 dpi window coordinates were scaled to the 110 dpi PNG.
+
+## A scene classifier with no authority (2026-12-09)
+
+`hearing-scene` picks the program from what the microphone hears (details in the
+[architecture](architecture.md#scene-classifier-the-model-proposes-devmha-decides)). Design rule: it may
+only ask, through `/dev/mha`, like the wearer.
+
+- **Same features on both sides.** The features are one C header. The training script does not
+  reimplement them in numpy; it pipes its clips through the header compiled for the host
+  (`scene-feat`), so a train/target mismatch cannot creep in. The host has 32-bit MinGW and 64-bit
+  Python, so a pipe, not a DLL.
+- **Silence.** The first model on the target called the VM's silent input "music" with probability
+  1.00: digital silence was in no training class. Quiet now includes a muted microphone and the
+  converter's noise floor. A learned component meets inputs its data never had; here that is harmless,
+  because the worst it can do is choose another permitted program.
+- **A race it exposed.** With a second client on `/dev/mha`, `hearing` printed a compression table as the
+  output ceiling: it wrote its query on one open and read the reply with `cat` on another, and a new
+  open shows the manager's last reply to anyone, which was hearing-scene's. Query and reply now share
+  one open (`3<>/dev/mha`) in `hearing` and the tests.
+- **On the target**: a minute through five places, every place got its program 4.2-7.9 s after it
+  began, no wrong change; a 40 dB table proposed by the classifier was refused with `EPERM`
+  ([docs/scene](scene)).
+
+## Root, /tmp and symbolic links (2026-12-09)
+
+Reading the start-up scripts again for the shared-memory work turned up three ways a local user could
+reach root's hands:
+- `guard-run.sh` (run as root by SLM) sourced `/tmp/guard-test.env` if it existed. `/tmp` is writable by
+  every user, so any process, openMHA's included, could have put shell commands there for root to run at
+  the next guard restart. Now the file is read only if it is a regular file owned by root that no one
+  else may write.
+- The same script chowned its files in `/tmp` to the guard's user; a symbolic link left in their place
+  would have given that user any file. Now `chown -h`.
+- `hearing-up.sh` wrote the control token into a directory that openMHA's user owns after boot (a link
+  there would have sent root's write anywhere), and chowned `/data/var/hearing` recursively. The token
+  directory is now removed and made afresh, and links in the settings directory are removed before
+  `chown -Rh`.
+- The guard refuses a `/hearing-input` shared-memory object that another user created first, and
+  hearing-scene uses one only if the guard's user owns it.

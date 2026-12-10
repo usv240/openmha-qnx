@@ -1,32 +1,29 @@
-8266 blocks over 134 s: 6202 openMHA's output, 2064 the guard's fallback, 0 silent with a non-silent input
-     9.0 s  starve openMHA 2 s: fallback 2000 ms, no gap in the blocks played
-    15.5 s  SIGSTOP openMHA: fallback 1936 ms, no gap in the blocks played
-    17.8 s  SIGSTOP openMHA: fallback 1664 ms, no gap in the blocks played
-    19.9 s  kill -9 openMHA: fallback 1536 ms, no gap in the blocks played
-    22.2 s  SIGSTOP openMHA: fallback 1488 ms, nothing played for 466 ms
-    24.3 s  SIGSTOP openMHA: fallback 2176 ms, nothing played for 466 ms
-    29.5 s  kill -9 mha-resmgr: fallback 32 ms, nothing played for 466 ms
-    32.1 s  kill -9 hearing-guard: fallback 32 ms, nothing played for 466 ms
-    36.4 s  kill -9 mha-resmgr: fallback 16 ms, no gap in the blocks played
-    41.8 s  kill -9 mha-resmgr: fallback 16 ms, no gap in the blocks played
-    44.3 s  SIGSTOP openMHA: fallback 2336 ms, nothing played for 342 ms
-    48.6 s  SIGSTOP openMHA: fallback 1584 ms, nothing played for 342 ms
-    53.8 s  kill -9 hearing-guard: fallback 32 ms, nothing played for 342 ms
-    57.1 s  starve openMHA 2 s: fallback 2016 ms, no gap in the blocks played
-    64.8 s  kill -9 mha-resmgr: fallback 16 ms, no gap in the blocks played
-    68.2 s  kill -9 mha-resmgr: fallback 16 ms, no gap in the blocks played
-    71.5 s  kill -9 openMHA: fallback 1264 ms, no gap in the blocks played
-    75.9 s  kill -9 mha-resmgr: fallback 16 ms, nothing played for 522 ms
-    79.2 s  kill -9 mha-resmgr: fallback 16 ms, nothing played for 522 ms
-    83.4 s  kill -9 hearing-guard: fallback 32 ms, nothing played for 522 ms
-    88.7 s  kill -9 hearing-guard: fallback 32 ms, nothing played for 296 ms
-    90.9 s  SIGSTOP openMHA: fallback 1872 ms, no gap in the blocks played
-    96.1 s  starve openMHA 2 s: fallback 2016 ms, nothing played for 76 ms
-   101.4 s  SIGSTOP openMHA: fallback 1888 ms, nothing played for 76 ms
-   105.7 s  starve openMHA 2 s: fallback 2016 ms, nothing played for 335 ms
-   110.1 s  kill -9 openMHA: fallback 1616 ms, nothing played for 335 ms
-   115.3 s  kill -9 hearing-guard: fallback 32 ms, nothing played for 335 ms
-   117.6 s  kill -9 openMHA: fallback 1568 ms, no gap in the blocks played
-   120.1 s  SIGSTOP openMHA: fallback 1584 ms, no gap in the blocks played
-   124.3 s  starve openMHA 2 s: fallback 2016 ms, no gap in the blocks played
+8132 blocks over 133 s: 7098 openMHA's output, 1034 the guard's fallback, 0 silent with a non-silent input
+     9.4 s  kill -9 mha-resmgr: fallback 0 ms, no gap in the blocks played
+    11.8 s  kill -9 both openMHAs: fallback 1296 ms, no gap in the blocks played
+    16.3 s  kill -9 both openMHAs: fallback 1552 ms, no gap in the blocks played
+    18.6 s  SIGSTOP openMHA mha: fallback 32 ms, no gap in the blocks played
+    22.8 s  starve openMHA 2 s: fallback 1984 ms, no gap in the blocks played
+    27.8 s  kill -9 openMHA mha-b: fallback 32 ms, nothing played for 78 ms
+    33.7 s  starve openMHA 2 s: fallback 2000 ms, no gap in the blocks played
+    39.1 s  kill -9 mha-resmgr: fallback 0 ms, no gap in the blocks played
+    43.4 s  SIGSTOP openMHA mha-b: fallback 0 ms, no gap in the blocks played
+    48.9 s  SIGSTOP openMHA mha-b: fallback 0 ms, no gap in the blocks played
+    54.3 s  starve openMHA 2 s: fallback 2016 ms, no gap in the blocks played
+    59.9 s  kill -9 hearing-guard: fallback 32 ms, nothing played for 746 ms
+    62.4 s  SIGSTOP openMHA mha: fallback 32 ms, no gap in the blocks played
+    67.8 s  starve openMHA 2 s: fallback 1984 ms, no gap in the blocks played
+    75.5 s  kill -9 openMHA mha: fallback 0 ms, no gap in the blocks played
+    78.9 s  kill -9 hearing-guard: fallback 32 ms, nothing played for 844 ms
+    82.4 s  kill -9 both openMHAs: fallback 2480 ms, no gap in the blocks played
+    85.4 s  kill -9 openMHA mha-b: fallback 16 ms, no gap in the blocks played
+    90.9 s  SIGSTOP openMHA mha: fallback 0 ms, no gap in the blocks played
+    96.3 s  kill -9 both openMHAs: fallback 1488 ms, no gap in the blocks played
+   100.6 s  kill -9 openMHA mha: fallback 0 ms, nothing played for 76 ms
+   103.0 s  kill -9 hearing-guard: fallback 32 ms, nothing played for 761 ms
+   105.6 s  kill -9 both openMHAs: fallback 1280 ms, no gap in the blocks played
+   108.0 s  kill -9 openMHA mha-b: fallback 16 ms, no gap in the blocks played
+   112.3 s  kill -9 hearing-guard: fallback 32 ms, nothing played for 522 ms
+   117.7 s  kill -9 openMHA mha: fallback 32 ms, no gap in the blocks played
+   123.8 s  kill -9 openMHA mha-b: fallback 0 ms, no gap in the blocks played
 wrote C:/Hackathons/QNX Global Hackathon/work/openmha-qnx/docs/results/chaos-levels.png
