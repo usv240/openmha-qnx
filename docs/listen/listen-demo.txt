@@ -1,0 +1,6 @@
+kill -9 openMHA A
+kill -9 both openMHAs
+SIGSTOP openMHA B
+kill -9 hearing-guard
+record: 6015528 bytes
+hearing chain back on the microphone

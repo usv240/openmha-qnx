@@ -52,8 +52,12 @@ measure() { # $1 = label, $2 = signal, $3 = process name(s)
         [ -n "$b" ] && last=$b
         [ -e /dev/mha ] || gone=1
         [ -z "$td" ] && [ -n "$gone" ] && [ -e /dev/mha ] && td=$el
-        g=$(pid hearing-guard); c=$(gs openmha_connected)
-        if [ -z "$tp" ] && [ "$(gs mode)" = processing ]; then
+        g=$(pid hearing-guard); c=$(gs openmha_connected); md=$(gs mode)
+        # A fallback after an earlier "processing" means the output was not back yet: with "both
+        # openMHAs", slay can kill one a moment before the other, and the standby covers a block in
+        # between. Only a processing that lasts counts.
+        [ "$md" = fallback ] && [ "$tp" != 0.0 ] && tp=""
+        if [ -z "$tp" ] && [ "$md" = processing ]; then
             # openMHA's output is playing again: through a new guard, or after a fallback of this one;
             # or it never stopped (the standby covered) and the failed openMHA has been replaced
             if [ -n "$g" ] && [ "$g" != "$g0" ]; then tp=$el

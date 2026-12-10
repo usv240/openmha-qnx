@@ -1,15 +1,15 @@
 playing /data/day.raw (58 s) in place of the microphone
-21:29:16 pid 274440215, uid 1503: hold 3.0 s, confidence 0.60, wearer's choice kept 300 s
-21:29:20 scene quiet (1.00, 3.5 s): program quiet
-21:29:48 pid 276172823, uid 1503: hold 3.0 s, confidence 0.60, wearer's choice kept 300 s
-21:29:53 scene quiet (0.98, 3.5 s): program quiet
-21:30:04 scene everyday (1.00, 3.5 s): program everyday
-21:30:16 scene noisy (0.91, 3.5 s): program noisy
-21:30:30 scene music (0.89, 3.5 s): program music
-21:30:39 scene everyday (0.70, 3.5 s): program everyday
+23:46:19 scene everyday (0.84, 3.5 s): program everyday
+23:46:52 scene quiet (1.00, 3.5 s): program quiet
+23:47:07 pid 90947617, uid 1503: hold 3.0 s, confidence 0.60, wearer's choice kept 300 s
+23:47:11 scene quiet (0.98, 3.5 s): program quiet
+23:47:22 scene everyday (1.00, 3.5 s): program everyday
+23:47:35 scene noisy (0.91, 3.5 s): program noisy
+23:47:49 scene music (0.89, 3.5 s): program music
+23:47:58 scene everyday (0.70, 3.5 s): program everyday
 the classifier proposes 40 dB of gain for 'noisy' (the fitted limit is 30 dB):
 program noisy: refused by /dev/mha: Operation not permitted: refused: mha.mhachain.overlapadd.mhachain.dc.gtdata = 40 is outside the allowed range [-10, 30]
 refused with status 2; the program in openMHA is still: [[15 10 0];[25 15 5];[15 10 0];[25 15 5]]
 (before: [[15 10 0];[25 15 5];[15 10 0];[25 15 5]])
-record: 11154888 bytes
+record: 11198232 bytes
 hearing chain back on the microphone

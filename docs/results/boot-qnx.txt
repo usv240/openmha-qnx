@@ -1,26 +1,28 @@
-# boot: /tmp/hearing-boot.log and the processes SLM started - 2026-12-09T19:39Z - QNX qnxmha 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+# boot: /tmp/hearing-boot.log and the processes SLM started - 2026-12-09T23:23Z - QNX qnxmha 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
 hearing chain up: controlC0 pcmC0D0p pcmC0D1c pcmPreferredc pcmPreferredp virtio_mix /dev/mha
 
-  561154   1 slm                 30r RECEIVE       
-  561154   2 slm                 30r CONDVAR       
-  598037   1 mha                 10r SIGWAITINFO   
-  598037   2 mha                 50f REPLY         
-  598041   1 mha-resmgr          10r RECEIVE       
-  634909   1 io-snd              10r SIGWAITINFO   
-  634909   2 io-snd              55r RECEIVE       
-  634909   3 io-snd             254i INTR          
-  634909   4 io-snd              60r RECEIVE       
-  634909   5 io-snd              56r CONDVAR       
-  634909   6 io-snd              56r CONDVAR       
-  634909   7 io-snd              56r CONDVAR       
-  634909   8 io-snd              10r RECEIVE       
-  634909  10 io-snd              53r RECEIVE       
-  634909  11 io-snd              53r RECEIVE       
-  634909  12 io-snd              10r RECEIVE       
-  708636   1 hearing-guard       53f SIGWAITINFO   
-  708636   2 hearing-guard       10r NANOSLEEP     
+  589826   1 slm                 30r RECEIVE       
+  589826   2 slm                 30r CONDVAR       
+  602134   1 mha                 10r SIGWAITINFO   
+  602134   2 mha                 50f REPLY         
+  602135   1 mha-b               10r SIGWAITINFO   
+  602135   2 mha-b               50f REPLY         
+  602136   1 mha-resmgr           8r RECEIVE       
+  626713   1 io-snd              10r SIGWAITINFO   
+  626713   2 io-snd              55r RECEIVE       
+  626713   3 io-snd             254i INTR          
+  626713   4 io-snd              60r RECEIVE       
+  626713   5 io-snd              56r CONDVAR       
+  626713   6 io-snd              56r CONDVAR       
+  626713   7 io-snd              56r CONDVAR       
+  626713   8 io-snd              53r RECEIVE       
+  626713  10 io-snd              10r RECEIVE       
+  626713  11 io-snd              53r RECEIVE       
+  626713  12 io-snd              53r RECEIVE       
+  684061   1 hearing-guard       53f SIGWAITINFO   
+  684061   2 hearing-guard       10r NANOSLEEP     
 
 total 16
-drwx------  2 1500 1500 4096 2026-12-09 19:38 .
-drwxr-xr-x  4 root root 4096 2026-12-09 19:38 ..
--r--------  1 1500 1500   33 2026-12-09 19:38 control.token
+drwx------  2 1500 1500 4096 2026-12-09 23:23 .
+drwxr-xr-x  4 root root 4096 2026-12-09 23:23 ..
+-r--------  1 1500 1500   33 2026-12-09 23:23 control.token

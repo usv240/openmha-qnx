@@ -38,6 +38,8 @@ jobs:
           done
       - name: Python byte-compile
         run: python3 -m py_compile $(git ls-files '*.py')
+      - name: README numbers match the raw results in docs/
+        run: python3 tools/check-numbers.py
       - name: Executable bits on scripts
         run: |
           bad=$(git ls-files -s '*.sh' '*.py' target/hearing | awk '$1 != "100755" {print $4}')

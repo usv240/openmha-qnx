@@ -7,7 +7,7 @@
 # (marked "Edited") and one rule added by hand at the end.
 # In secure mode, anything not listed here is refused.
 #
-# The four hearing-aid services each get a type from SLM (<SLM:type> in slm-hearing.xml):
+# The hearing-aid services each get a type from SLM (<SLM:type> in slm-hearing.xml):
 #   io_snd_t         the sound service; root, but only the abilities below (no signals, no settypeid
 #                    but its own run type)
 #   hearing_guard_t  may connect only to io-snd, may send only SIGKILL (signal:9), may query only
@@ -15,8 +15,11 @@
 #   mha_t            openMHA: may connect only to the guard, pipes and the TCP stack; no connection to
 #                    io_snd_t (it cannot open the sound card itself), no signals, no path attach
 #   mha_resmgr_t     may register only /dev/mha, connect only to pipes and the TCP stack (openMHA's
-#                    control port)
-#   slm_t            SLM: may start processes only as the four types above, and send only SIGTERM
+#                    control port; as uid 1502 too, to reconnect to a restarted openMHA)
+#   scene_t          hearing-scene, the scene classifier (added by hand, see the end): may connect
+#                    only to /dev/mha's manager, may become only its own user (1503), no priority
+#                    above an ordinary user's; no signals, no path attach, no TCP
+#   slm_t            SLM: may start processes only as the five types above, and send only SIGTERM
 #
 # The rest (devb_t, io_sock_t, sshd_t, ...) are the image's own services, as mkqnximage types them.
 
@@ -64,6 +67,7 @@ type pipe_t__run;
 type qconn_t;
 type random_t;
 type random_t__run;
+type scene_t;
 type slm_t;
 type slogger_t;
 type slogger_t__run;
@@ -418,6 +422,14 @@ allow io_usb_t self:ability {
 allow_attach mha_resmgr_t {
     /dev/mha
 };
+# Added from the 2026-12-09 recording: with a hot standby, mha-resmgr is no longer restarted when an
+# openMHA restarts; it reconnects by itself, after it has become uid 1502. Without this, every reconnect
+# was refused on the secure image ("openMHA not reachable"), and test-hearing.sh caught it.
+allow mha_resmgr_t self:ability {
+    nonroot
+    channel_connect:io_sock_t
+    network/jailroot
+};
 allow mha_resmgr_t self:ability {
     setuid:1502
     setgid:0,1502
@@ -573,7 +585,7 @@ allow slm_t self:ability {
     child_newapp
     public_channel
     channel_connect:slogger_t,random_t,io_snd_t,mha_resmgr_t
-    settypeid:io_snd_t,mha_t,mha_resmgr_t,hearing_guard_t
+    settypeid:io_snd_t,mha_t,mha_resmgr_t,hearing_guard_t,scene_t
 };
 
 # === Rules for type slogger_t ============
@@ -645,8 +657,8 @@ allow user_root_t self:ability {
     network/jailroot
 };
 allow user_root_t self:ability {
-    spawn_setuid:1000,1500
-    spawn_setgid:1000,1500
+    spawn_setuid:1000,1500,1503
+    spawn_setgid:1000,1500,1503
     setuid:1501
     setgid:0,1000,1501
     mem_lock
@@ -654,7 +666,7 @@ allow user_root_t self:ability {
     priority:0-253
     signal:0,9,15,19,23,25
     pgrp
-    xprocess_query:20-22,24-25,29-30,33-34,37-38,43-44,47-48,1500-1502
+    xprocess_query:20-22,24-25,29-30,33-34,37-38,43-44,47-48,1500-1503
     channel_connect:slogger_t,devb_t,random_t,pipe_t,io_sock_t,io_snd_t,mha_resmgr_t,hearing_guard_t
     settypeid:slm_t
     iofunc/chown
@@ -693,5 +705,31 @@ allow user_root_t self:ability {
 # for hearing_guard_t, which has abilities user_root_t lacks (SIGKILL to non-root users, a
 # connection to io-snd as non-root).
 allow user_root_t self:ability {
-    settypeid:mha_t
+    settypeid:mha_t,scene_t
+};
+
+# hearing-scene (scene/hearing-scene.c), the scene classifier, added after the policy above was recorded.
+# A new recording (every test and both demos under secpolgenerate, 2026-12-09) gave the rules for
+# scene_t below, except priority, which it recorded as 0-253 and is left out: priority 8 is below the
+# unprivileged maximum (63), so setting it needs no ability, and a priority:8 rule made every switch to
+# scene_t fail with EPERM (the new process starts at its parent's priority, 10, outside the range).
+# Other changes in that recording were not taken: they came from the tests'
+# own attempts, which unrestricted recording lets through (mha_t connecting to io_snd_t is test-hearing.sh
+# checking that openMHA's type cannot open the sound card), and the rest were not needed for 81 of 81.
+# Also above: slm_t may start scene_t; root's shell may spawn as 1503, query its processes and switch to
+# scene_t (for the tests). The shared memory hearing-scene reads (/dev/shmem/hearing-input) needs no
+# rule: it is a file under procnto, protected by its owner (the guard's user) and mode 0644.
+allow scene_t self:ability {
+    nonroot
+    prot_exec
+    map_fixed
+    channel_connect:mha_resmgr_t
+};
+# Only while root: `on -u 1503:1503` sets the user as it starts hearing-scene. setgid:0 as every
+# recorded service type has it.
+allow scene_t self:ability {
+    setgid:0
+    spawn_setuid:1503
+    spawn_setgid:1503
+    spawn
 };

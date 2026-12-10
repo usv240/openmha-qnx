@@ -1,14 +1,20 @@
-10968 blocks over 184 s: 9917 openMHA's output, 1051 the guard's fallback, 0 silent with a non-silent input
-    35.4 s  kill -9 openMHA: fallback 2320 ms, nothing played for 50 ms
-    48.3 s  SIGSTOP openMHA (hang): fallback 2240 ms, no gap in the blocks played
-    61.6 s  kill -9 hearing-guard: fallback 64 ms, nothing played for 1181 ms
-    73.3 s  SIGABRT io-snd: fallback 32 ms, nothing played for 1915 ms
-    85.8 s  kill -9 openMHA: fallback 2448 ms, no gap in the blocks played
-    98.5 s  SIGSTOP openMHA (hang): fallback 3456 ms, no gap in the blocks played
-   113.3 s  kill -9 hearing-guard: fallback 32 ms, nothing played for 798 ms
-   124.7 s  SIGABRT io-snd: fallback 32 ms, nothing played for 1855 ms
-   137.8 s  kill -9 openMHA: fallback 1728 ms, no gap in the blocks played
-   150.2 s  SIGSTOP openMHA (hang): fallback 2192 ms, no gap in the blocks played
-   162.9 s  kill -9 hearing-guard: fallback 32 ms, nothing played for 683 ms
-   173.7 s  SIGABRT io-snd: fallback 32 ms, nothing played for 2206 ms
-wrote C:/Hackathons/QNX Global Hackathon/work/openmha-qnx/docs/results/guard-levels.png
+16007 blocks over 264 s: 15584 openMHA's output, 423 the guard's fallback, 0 silent with a non-silent input
+    33.9 s  kill -9 openMHA A: fallback 16 ms, no gap in the blocks played
+    46.8 s  SIGSTOP openMHA A (hang): fallback 0 ms, no gap in the blocks played
+    59.0 s  kill -9 openMHA B: fallback 0 ms, no gap in the blocks played
+    72.1 s  kill -9 both openMHAs: fallback 2000 ms, no gap in the blocks played
+    84.8 s  kill -9 hearing-guard: fallback 48 ms, nothing played for 907 ms
+    97.1 s  SIGABRT io-snd: fallback 32 ms, nothing played for 1592 ms
+   110.5 s  kill -9 openMHA A: fallback 0 ms, nothing played for 63 ms
+   123.1 s  SIGSTOP openMHA A (hang): fallback 16 ms, no gap in the blocks played
+   134.7 s  kill -9 openMHA B: fallback 0 ms, no gap in the blocks played
+   147.1 s  kill -9 both openMHAs: fallback 2096 ms, no gap in the blocks played
+   160.4 s  kill -9 hearing-guard: fallback 64 ms, nothing played for 733 ms
+   172.1 s  SIGABRT io-snd: fallback 32 ms, nothing played for 1344 ms
+   184.4 s  kill -9 openMHA A: fallback 0 ms, no gap in the blocks played
+   197.2 s  SIGSTOP openMHA A (hang): fallback 0 ms, no gap in the blocks played
+   210.2 s  kill -9 openMHA B: fallback 16 ms, nothing played for 119 ms
+   222.9 s  kill -9 both openMHAs: fallback 2192 ms, no gap in the blocks played
+   239.1 s  kill -9 hearing-guard: fallback 32 ms, nothing played for 809 ms
+   250.6 s  SIGABRT io-snd: fallback 48 ms, nothing played for 1628 ms
+wrote docs/results/guard-levels.png

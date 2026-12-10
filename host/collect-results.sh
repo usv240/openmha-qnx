@@ -43,6 +43,21 @@ rm -f "$T/null.wav"
 rm -rf "$T"
 W=${WORK:-$HOME/openmha-qnx-work}
 [ -f "$W/out/build-summary.txt" ] && cp "$W/out/build-summary.txt" "$W/out/unit-test-dirs.txt" "$R/"
+# The two demos, as sound, pictures and video (docs/listen, docs/scene); the plots need numpy, scipy and
+# matplotlib, the videos ffmpeg.
+G=(scp "${O[@]}" -P "$PORT" -O)
+echo "listening test"; L="$REPO/docs/listen"; mkdir -p "$L"
+q 'sh /data/listen-demo.sh 2>&1' > "$L/listen-demo.txt"
+"${G[@]}" root@127.0.0.1:/tmp/guard-out.bin root@127.0.0.1:/tmp/guard-faults.txt "$L/" >/dev/null
+$PY "$REPO/tools/wav2raw.py" "$REPO/target/media/speech.wav" "$L/speech.raw"
+$PY "$HERE/listen.py" "$L/guard-out.bin" "$L/guard-faults.txt" "$L" "$L/speech.raw" || echo "listen.py failed (needs numpy, scipy, matplotlib)"
+rm -f "$L/guard-out.bin" "$L/speech.raw"
+echo "scene classifier"; C="$REPO/docs/scene"; mkdir -p "$C"
+q 'sh /data/scene-demo.sh 2>&1' > "$C/scene-demo.txt"
+"${G[@]}" root@127.0.0.1:/tmp/guard-out.bin root@127.0.0.1:/tmp/scene-timeline.txt "$C/" >/dev/null
+$PY "$REPO/scene/plot-day.py" "$C/guard-out.bin" "$C/scene-timeline.txt" "$REPO/target/media/day-places.txt" "$C" \
+    || echo "plot-day.py failed (needs numpy, scipy, matplotlib)"
+rm -f "$C/guard-out.bin"
 grep -h -E '^summary|^runners|^total tests' "$R/test-hearing-qnx.txt" "$R/unit-tests-qnx.txt"
 cat "$R/steady-state-qnx.txt" "$R/recovery-time-qnx.txt" "$R/load-test-qnx.txt" "$R/guard-levels-summary.txt" "$R/chaos-qnx.txt" "$R/delay-qnx.txt"
 # openMHA's answer time per block from a kernel trace (needs traceprinter: source ~/qnx800/qnxsdp-env.sh).

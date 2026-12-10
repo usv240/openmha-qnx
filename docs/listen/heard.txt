@@ -1,10 +1,10 @@
-2014 blocks recorded over 32.8 s
-openMHA (active): 30608 ms
+1958 blocks recorded over 32.1 s
+openMHA (active): 29536 ms
 openMHA standby took over: 64 ms
-guard's fallback (unprocessed, limited): 1552 ms
-nothing played (guard or io-snd down): 548 ms
-fault at 5.80 s: kill -9 openMHA A
+guard's fallback (unprocessed, limited): 1728 ms
+nothing played (guard or io-snd down): 769 ms
+fault at 5.87 s: kill -9 openMHA A
 fault at 12.16 s: kill -9 both openMHAs
-fault at 19.54 s: SIGSTOP openMHA B
-fault at 26.01 s: kill -9 hearing-guard
-gap of 548 ms at 26.07 s
+fault at 19.56 s: SIGSTOP openMHA B
+fault at 25.79 s: kill -9 hearing-guard
+gap of 769 ms at 25.82 s

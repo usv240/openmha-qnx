@@ -31,15 +31,13 @@ gaps = [(a[0], b[0]) for a, b in zip(levels, levels[1:]) if b[0] - a[0] > 3 * BL
 silent = [l for l in levels if l[3] > -50 and l[4] < l[3] - 40]
 print(f"{len(levels)} blocks over {levels[-1][0] - t0:.0f} s: {sum(l[2] == 'P' for l in levels)} openMHA's output, "
       f"{sum(l[2] == 'F' for l in levels)} the guard's fallback, {len(silent)} silent with a non-silent input")
-for f_t, label in faults:
-    after = [l for l in levels if l[0] >= f_t]
-    g = [b - a for a, b in gaps if a <= f_t + 10 and b >= f_t]
-    fb = 0
-    for l in after:  # the fallback run that follows the fault
-        if l[2] == "F":
-            fb += 1
-        elif fb:
-            break
+for n, (f_t, label) in enumerate(faults):
+    # Count only up to the next fault (at most 10 s): a fault the standby covered must not be
+    # charged with the fallback of the fault after it.
+    end = min(faults[n + 1][0] if n + 1 < len(faults) else f_t + 10, f_t + 10)
+    window = [l for l in levels if f_t <= l[0] < end]
+    g = [b - a for a, b in gaps if a <= end and b >= f_t]
+    fb = sum(l[2] == "F" for l in window)
     print(f"  {f_t - t0:6.1f} s  {label}: fallback {fb * 16} ms" +
           (f", nothing played for {max(g) * 1000:.0f} ms" if g else ", no gap in the blocks played"))
 

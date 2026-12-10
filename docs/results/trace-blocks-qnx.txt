@@ -1,21 +1,21 @@
-# host/trace-blocks.sh 10 - 2026-12-09T19:57Z - QNX qnxmha 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+# host/trace-blocks.sh 10 - 2026-12-09T23:50Z - QNX qnxmha 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
 # on the target: tracelogger -w -s 10 -f /tmp/blocks.kev ; on the host: traceprinter -f blocks.kev
-openMHA pid 59588634, audio thread tid 2, 9.99 s of trace, 624 blocks answered
-answer time per block (ms): median 5.25, 99th percentile 9.87, longest 23.27; deadline 14 ms of each 16 ms block
-blocks answered after the deadline: 2
-hearing-guard fallback blocks during the trace: 17
+openMHA pid 97214489, audio thread tid 2, 10.00 s of trace, 617 blocks answered
+answer time per block (ms): median 9.84, 99th percentile 23.89, longest 31.77; deadline 14 ms of each 16 ms block
+blocks answered after the deadline: 146
+hearing-guard fallback blocks during the trace: 0
 
-# host/trace-blocks.sh 10 - 2026-12-09T19:57Z - QNX qnxmha 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+# host/trace-blocks.sh 10 - 2026-12-09T23:51Z - QNX qnxmha 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
 # on the target: tracelogger -w -s 10 -f /tmp/blocks.kev ; on the host: traceprinter -f blocks.kev
-openMHA pid 59588634, audio thread tid 2, 9.99 s of trace, 624 blocks answered
-answer time per block (ms): median 4.70, 99th percentile 9.64, longest 14.17; deadline 14 ms of each 16 ms block
-blocks answered after the deadline: 1
-hearing-guard fallback blocks during the trace: 3
+openMHA pid 97214489, audio thread tid 2, 9.97 s of trace, 623 blocks answered
+answer time per block (ms): median 4.82, 99th percentile 23.56, longest 25.50; deadline 14 ms of each 16 ms block
+blocks answered after the deadline: 103
+hearing-guard fallback blocks during the trace: 0
 
-# host/trace-blocks.sh 10 - 2026-12-09T19:58Z - QNX qnxmha 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+# host/trace-blocks.sh 10 - 2026-12-09T23:51Z - QNX qnxmha 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
 # on the target: tracelogger -w -s 10 -f /tmp/blocks.kev ; on the host: traceprinter -f blocks.kev
-openMHA pid 59588634, audio thread tid 2, 10.00 s of trace, 624 blocks answered
-answer time per block (ms): median 4.57, 99th percentile 10.44, longest 17.01; deadline 14 ms of each 16 ms block
-blocks answered after the deadline: 1
-hearing-guard fallback blocks during the trace: 2
+openMHA pid 97214489, audio thread tid 2, 10.00 s of trace, 630 blocks answered
+answer time per block (ms): median 4.06, 99th percentile 7.76, longest 11.85; deadline 14 ms of each 16 ms block
+blocks answered after the deadline: 0
+hearing-guard fallback blocks during the trace: 0
 
