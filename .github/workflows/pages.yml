@@ -1,0 +1,43 @@
+# Renders codelab/qnx-audio-qemu.md with claat and publishes it on GitHub Pages, so the page readers
+# follow is always the Markdown in main.
+name: codelab-pages
+
+on:
+  push:
+    branches: [main]
+    paths: ['codelab/**', '.github/workflows/pages.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: claat v2.2.6 (googlecodelabs/tools release)
+        run: |
+          curl -fsSL -o /usr/local/bin/claat https://github.com/googlecodelabs/tools/releases/download/v2.2.6/claat-linux-amd64
+          chmod +x /usr/local/bin/claat
+      - name: Render
+        run: codelab/build-html.sh "$RUNNER_TEMP/site"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
