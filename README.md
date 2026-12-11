@@ -49,7 +49,9 @@ over from the killed and the hung openMHA.
 64-bit ARM: all 233 unit tests of the 14 openMHA test runners that build for QNX pass on both, as do 132
 on-target checks, and 138 on the image with a QNX security policy enforced. Category: **Open-Source
 Contribution & Ports**, plus a [codelab](https://usv240.github.io/openmha-qnx/qnx-audio-qemu/)
-([source](codelab/qnx-audio-qemu.md)). Upstream pull requests, all open: [openMHA #76](https://github.com/HoerTech-gGmbH/openMHA/pull/76)
+([source](codelab/qnx-audio-qemu.md)). It fills a gap: of the 153 ports in qnx-ports/build-files on
+11 December 2026, the only audio ones are libsndfile (sound files) and webrtc (calls); none is hearing-aid or
+hearing-research software. Upstream pull requests, all open: [openMHA #76](https://github.com/HoerTech-gGmbH/openMHA/pull/76)
 and [#77](https://github.com/HoerTech-gGmbH/openMHA/pull/77),
 [qnx-ports/build-files #367](https://github.com/qnx-ports/build-files/pull/367),
 [qnx/codelabs #120](https://github.com/qnx/codelabs/pull/120), [qnx-virtio-snd #1](https://github.com/Midknight56/qnx-virtio-snd/pull/1),
