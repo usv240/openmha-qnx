@@ -4,6 +4,8 @@
 # nomix opens the virtio PCM directly (no io-snd software mixer): one client,
 # lowest latency, and no swmix drain path on client xruns.
 S=/data/snd
+# scp from Windows (over \\wsl$) drops the execute bit: put it back on the codelab's programs.
+for f in tone loopback toned guard proc hog; do [ -f /data/$f ] && chmod 755 /data/$f; done
 slay -f mha 2>/dev/null; slay -f io-snd 2>/dev/null; sleep 1
 mkdir -p $S && cd $S && tar xf /data/qnx-snd.tar && cp vsnd/sndrv-ctrl-virtio_snd.so dll/ && ln -sf /proc/boot/libpci.so.3.0 lib/libpci.so
 export LD_LIBRARY_PATH=$S/lib:$S/dll:$LD_LIBRARY_PATH PATH=$S/bin:$S/vsnd:$PATH

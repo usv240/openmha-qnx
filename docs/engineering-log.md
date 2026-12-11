@@ -671,3 +671,18 @@ The queue did not shrink: io-snd and the virtio driver keep their own three peri
 primes, and io-snd's software mixer is already off (`disable_sw_mixer=1`). With less in front, the card ran
 dry more often. The option was removed. Under QEMU the delay is set by the emulated card's 16 ms periods and
 its queue; the parts that would shrink on hardware are the ones the README's projection already counts.
+
+## A newcomer's run of the codelab (2026-12-10)
+
+An agent with no knowledge of the project followed the codelab from a fresh clone, in new directories, as
+written: about 45 minutes. Every on-target result matched the text (187 of 187 tone blocks, 623 loopback
+blocks, 308 against 1870 under load, SLM's restarts, the guard's fallback with no silent block, and all
+four refusals under the enforced policy). What stopped it was all on the Windows path, the one the codelab
+was tested on: Windows' OpenSSH 9.5 fails against QEMU's user networking ("Corrupted MAC on input"), scp
+from Windows over `\\wsl$` drops the execute bit, WSL cannot reach Windows' 127.0.0.1, and `run-qemu.ps1`
+gave QEMU a `Microsoft.PowerShell.Core\FileSystem::\\wsl$\...` path with `-InPlace`, so QEMU exited at once
+while the script printed a pid, and an old `console.log` looked like a boot. The launcher now passes the
+plain path, clears the old log, checks that QEMU is still running and gives the caller its directory back;
+`snd-start.sh` restores the execute bits; the codelab sends every ssh and scp through Git Bash, says how
+`run-qemu.ps1` differs from `run-qemu.sh` (`-Audio none` is no sound card at all), that `shutdown` reboots
+rather than stops the VM, and adds four troubleshooting rows.
