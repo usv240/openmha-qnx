@@ -654,3 +654,20 @@ of the test asked for 100 fallback blocks in 2 s and one run in three gave 99 un
 check now asks for at least 1 s of fallback and, the real point, no silent block. 25 of 25 checks in 5 runs.
 
 The panel's hearing-test grid wrapped "Right ear" on a phone; the label column now sizes to its text.
+
+## The playback queue is the card's (2026-12-10)
+
+Of the 82 ms, 47.9 ms is io-snd's playback queue: three 16 ms periods in front of each block the guard
+writes. The guard queues two periods of silence when it starts playback, so one period less looked like
+16 ms saved. Measured with `delay-test.sh 60` (which now takes extra guard flags and reports device
+restarts, fallback, late and silent blocks), alternating, two rounds each, with a temporary `-q` option:
+
+| guard prefill | playback queue | end to end | device restarts in 60 s | silent blocks |
+|---|---|---|---|---|
+| 2 periods (as shipped) | 47.7, 47.8 ms | 85.8, 90.1 ms | 2, 4 | 0, 0 |
+| 1 period | 47.0, 47.1 ms | 81.7, 89.9 ms | 9, 15 | 0, 0 |
+
+The queue did not shrink: io-snd and the virtio driver keep their own three periods whatever the guard
+primes, and io-snd's software mixer is already off (`disable_sw_mixer=1`). With less in front, the card ran
+dry more often. The option was removed. Under QEMU the delay is set by the emulated card's 16 ms periods and
+its queue; the parts that would shrink on hardware are the ones the README's projection already counts.
