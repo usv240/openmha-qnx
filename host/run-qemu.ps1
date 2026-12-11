@@ -23,10 +23,13 @@ param([string]$Accel = "tcg,thread=multi,tb-size=256", [ValidateSet("wav","dsoun
       [string]$Image = "", [switch]$InPlace, [ValidateSet("x86_64","aarch64le")][string]$Arch = "x86_64", [string]$Qemu = "")
 if (-not $Qemu) { $Qemu = if ($Arch -eq "aarch64le") { "C:\Program Files\qemu\qemu-system-aarch64.exe" } else { "C:\Program Files\qemu\qemu-system-x86_64.exe" } }
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
-Set-Location $here
+# Work in host\ (console.log, qemu.pid, qemu-stderr.log go there) and give the caller its directory back.
+Push-Location $here
+try {
 $dir = $here
 if ($Image) {
-  if ($InPlace) { $dir = (Resolve-Path $Image).Path }
+  # ProviderPath: for \\wsl$\... .Path is "Microsoft.PowerShell.Core\FileSystem::\\wsl$\...", which QEMU cannot open
+  if ($InPlace) { $dir = (Resolve-Path $Image).ProviderPath }
   else {
     $dir = Join-Path $here "image"
     New-Item -ItemType Directory -Force $dir | Out-Null
@@ -74,9 +77,17 @@ if ($Audio -ne "none") {
 }
 # Windows PowerShell's Start-Process joins arguments with spaces without quoting them: quote paths with spaces.
 $qargs = $qargs | ForEach-Object { if ($_ -match ' ') { '"' + $_ + '"' } else { $_ } }
+# A console.log left by an earlier VM would look like this one booting.
+Remove-Item console.log -ErrorAction SilentlyContinue
 $p = Start-Process -FilePath $Qemu -ArgumentList $qargs -PassThru -WindowStyle Hidden -RedirectStandardError qemu-stderr.log
 # TCG runs the guest's CPUs as host threads: when Windows runs other work first, a guest block takes longer
 # and the hearing-guard plays more fallback blocks (measured: 3.9% of blocks at Normal, 2.5% at High).
 try { $p.PriorityClass = 'High' } catch { "could not raise QEMU's priority: $_" }
+Start-Sleep -Seconds 2
+if ($p.HasExited) {
+  Remove-Item qemu.pid -ErrorAction SilentlyContinue
+  throw "QEMU exited at once (code $($p.ExitCode)): $(Get-Content qemu-stderr.log -Raw)"
+}
 $p.Id | Set-Content qemu.pid
-"QEMU started, pid $($p.Id)"
+"QEMU started, pid $($p.Id); console: $(Join-Path $here 'console.log'); stop with Stop-Process -Id $($p.Id)"
+} finally { Pop-Location }
