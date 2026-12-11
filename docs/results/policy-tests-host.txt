@@ -1,4 +1,4 @@
-# mha-resmgr/tests/test_policy 2000000 - 2026-12-09T17:56Z - host: gcc.exe (MinGW.org GCC-6.3.0-1) 6.3.0
-property test (device policy): 2000000 random lines, 8296 accepted, all consistent with openMHA's parser
-property test (deny-list policy): 2000000 random lines, 405281 accepted, all consistent with openMHA's parser
-4000065 checks, 0 failed
+# mha-resmgr/tests/test_policy 2000000 - 2026-12-11T23:19Z - host: gcc.exe (MinGW.org GCC-6.3.0-1) 6.3.0
+property test (device policy): 2000000 random lines, 3968 accepted, all consistent with openMHA's parser
+property test (deny-list policy): 2000000 random lines, 401033 accepted, all consistent with openMHA's parser
+4000074 checks, 0 failed

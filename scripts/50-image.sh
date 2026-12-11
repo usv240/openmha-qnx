@@ -56,5 +56,19 @@ cd "$I"
 mkqnximage --type=qemu --arch=$ARCH --noprompt --ssh-ident="$KEY" --hostname=qnxmha \
   --ram=512M --cpu=2 --ip=dhcp --graphics=no --data-size=1024 "${secpol_opts[@]}" "${arch_opts[@]}" --force --clean > mkqnximage.log 2>&1 \
   || { tail -20 mkqnximage.log; exit 1; }
+if [ $SECPOL = secure ]; then
+  # No login shell on the serial console of the enforcing image: the only way in is ssh with the key.
+  # (Found by Sentinel, github.com/dropjoin/sentinel-qnx: mkqnximage's startup template always starts
+  # `ksh -l` on the console.) Take it out of the generated startup.sh, then run mkqnximage again with the
+  # same options and --build=all: unchanged options mean it does not regenerate output/build, it only builds
+  # the disk from it. (The `ksh -l` in ifs.build is the shell sshd starts for a login, and stays.)
+  sed -i '/ksh -l$/d' output/build/startup.sh
+  mkqnximage --type=qemu --arch=$ARCH --noprompt --ssh-ident="$KEY" --hostname=qnxmha \
+    --ram=512M --cpu=2 --ip=dhcp --graphics=no --data-size=1024 "${secpol_opts[@]}" "${arch_opts[@]}" --build=all >> mkqnximage.log 2>&1 \
+    || { tail -20 mkqnximage.log; exit 1; }
+  if grep -q 'ksh -l' output/build/startup.sh || grep -aEq -- '-d -t [^ ]+ ksh -l' output/ifs.bin; then
+    echo "the secure image still starts a console shell"; exit 1
+  fi
+fi
 grep -q early-hearing output/build/ifs.build
 ls -la output/ifs.bin output/disk-qemu
