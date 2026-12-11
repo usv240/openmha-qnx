@@ -22,7 +22,7 @@ QNX Sound itself); any other supplier's code gets the same protection through on
 | when this happens | what is played | measured on QNX 8.0 |
 |---|---|---|
 | the processing is killed or hangs mid-sentence | the processed speech carries on: a hot standby has processed the same 16 ms block | In 16 such faults, 3 times one 16 ms block was played unprocessed; twice the speaker's own counter came up short by more than its noise: 0.11 s after a kill, while QEMU started the replacement, and 0.125 s after a hang |
-| both copies are killed, or starved of CPU | the microphone, limited, at the listener's own loudness, until the processing is back | 1.5-2.0 s unprocessed after a double kill; never silence |
+| both copies are killed, or starved of CPU | the microphone, limited, at the listener's own loudness, until the processing is back; the guard asks the kernel whether a silent openMHA is hung or only starved, and stops only a hung one | 1.5-2.0 s unprocessed after a double kill; never silence |
 | a warning chime is sent during any of that, or over loud sound | the chime, whole, at its own level | in 6 failure modes taken from the recalls, everything else at least 9.9 dB under the chime ([how](docs/impact.md#each-failure-in-those-recalls-tried-on-this-chain)) |
 | anything asks for 40 dB of gain, or a -100 dB volume | nothing changes: the OS refuses the write | `/dev/mha`'s rules, for every client, the classifier included |
 | the cabin gets noisy | a small neural network on the target picks a hearing program, and can only ask: its request passes the same limits as the listener's own | a minute through five places, live ([watch](docs/scene)) |

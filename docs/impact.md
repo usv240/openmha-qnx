@@ -39,6 +39,10 @@ The vehicles listed in these 11 recalls add up to 1.78 million (25V-691 counted 
 form; a car in two recalls counts twice). Each one is a required sound that the car's own software
 silenced, shortened, buried or turned down.
 
+None of these recalls involved a hearing-loss component or a supplier's processing: in each, the car
+maker's own audio software lost the sound. They show how required sounds fail in software. The next
+section is why the same sounds are about to share that software with other companies' code.
+
 ## The same path is opening to third-party code
 
 [QNX Sound](https://qnx.software/en/software/products-and-solutions/qnx-sound) moves the car's audio from
