@@ -1,0 +1,45 @@
+# TraceLens (github.com/sheikh2583/QNX-Global-Hackathon @ 70410ea, MIT): tracelens analyze on a kernel trace of the
+# chain while the openMHA being played is killed - 2026-12-11 - QNX qnxmha 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+# capture: host/trace-takeover.sh (tracelogger -w -s 10, kill -9 at 4 s, pidin snapshot); decode: traceprinter
+
+## the guard during the trace (from /tmp/hearing-guard.status, before and after)
+client_pid 483348
+fallback 677
+silent_blocks 0
+standby_pid 483349
+covered_by_standby 741
+--- after
+client_pid 483349
+fallback 677
+silent_blocks 0
+standby_pid 76275732
+covered_by_standby 742
+=> the standby covered 1 block, 0 blocks of fallback, 0 silent; the killed openMHA was replaced (new standby pid).
+
+## tracelens analyze takeover.txt --snapshot takeover.pidin.txt
+  verdict: INCONCLUSIVE - the trace looks lossy (see TRACE INTEGRITY); findings above may be artefacts of dropped events. Recapture, or pass --allow-lossy.
+TraceLens 0.1.0.dev0 | takeover.txt
+  thread snapshot: takeover.pidin.txt
+  537,948 events, 240 threads, 10000.0 ms traced
+  TRACE INTEGRITY: CPU switched threads without the previous one leaving: 10x (first at event E9837, line 24804)
+
+  [MEDIUM] TL-001 Mutex contention hotspot at 0x0000001a19c23038
+      2 threads waited 54 times (5/s) for mutex 0x0000001a19c23038; someone was waiting 0% of the time; p99 wait 6.19 ms.
+  [MEDIUM] TL-002 Mutex contention hotspot at 0x0000001a19c230d8
+      1 threads waited 23 times (2/s) for mutex 0x0000001a19c230d8; someone was waiting 0% of the time; p99 wait 5.90 ms.
+
+  2 findings, 0 at or above 'high' | report: tracelens.html
+
+## whose threads the two findings are
+Both mutexes belong to pid 204816, /system/bin/io-sock (QNX's network stack; threads 'clock (1)', 'pf purge',
+'resmgr chan 2'), most likely the ssh session that ran the capture. None is in hearing-guard, openMHA (mha, mha-b),
+io-snd or mha-resmgr. TraceLens found no priority inversion, no send/reply deadlock and no lock contention in the chain.
+Its verdict is INCONCLUSIVE because the emulated trace dropped events (10 thread switches without the previous
+thread leaving), so a clean result here is evidence, not proof.
+
+## the same analyzer on two earlier traces (host/trace-blocks.sh, 2026-12-09, steady state, no fault)
+blocks.kev (10 s): 2 medium findings, mutexes of io-sock/usbdi_resmgr and devb-eide (the disk driver); lossy (15).
+steady.kev (2 s): 2 medium findings, both inside io-snd (/data/snd/bin/io-snd, QNX's sound server with the virtio
+sound driver: threads dispatch_handler and io-snd[4], [5], [7]): 11 and 5 waits for two of its mutexes, p99 3.17 ms
+and 1.55 ms, within the 16 ms block. Not in this project's code; whether a block was late for it is not in that trace. An open
+lead for the driver (github.com/Midknight56/qnx-virtio-snd), recorded in docs/independent-checks.md.

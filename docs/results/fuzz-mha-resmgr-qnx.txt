@@ -1,0 +1,33 @@
+# resfuzz (github.com/itulo/resfuzz @ 8ddd6d0, Apache-2.0) against /dev/mha - 2026-12-11 - QNX qnxmha 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+# agent built with qcc for x86_64; mha-resmgr built with -fsanitize-coverage=trace-pc,trace-cmp and resfuzz's cov_rt.o,
+# started by the agent as a second instance at /dev/mha-fuzz with the image's own rules (target/mha-rules.args),
+# talking to the running openMHAs A and B. Dictionary: tools/independent/mha.dict. Script: tools/independent/fuzz-mha.sh.
+# --deadline-us 100000 (a reply later than 100 ms counts as a deadline event), --hang-ms 3000, --seed 1.
+
+## Campaign 1, before the fix: 900 s
+[*] execs 149918 (167/s) corpus 8192 edges 273 sigs 8125 crash 0 hang 0 deadline 33 maxlat 1556196us
+149,918 test cases, 0 crashes, 0 hangs, 33 deadline events, slowest reply 1.556 s.
+The 33 deadline events were saved as 3 test cases with one signature (resfuzz keeps a few per signature).
+Replayed on a fresh mha-resmgr 3 times each (resfuzz-agent --replay), all 9 replays missed the deadline:
+{"result":"deadline","op_index":5,"max_latency_us":426220} {"result":"deadline","op_index":5,"max_latency_us":444027} {"result":"deadline","op_index":5,"max_latency_us":381833}
+{"result":"deadline","op_index":3,"max_latency_us":393085} {"result":"deadline","op_index":3,"max_latency_us":490083} {"result":"deadline","op_index":3,"max_latency_us":362879}
+{"result":"deadline","op_index":2,"max_latency_us":470877} {"result":"deadline","op_index":2,"max_latency_us":428305} {"result":"deadline","op_index":2,"max_latency_us":449854}
+The slow operation in each is a write that starts with '?': a query with no name and no command (the rest
+is junk after a NUL). openMHA answers it with its whole configuration; /dev/mha serves one client at a time
+and waits for the answer. Timed through the real /dev/mha with a shell: '?' 416-466 ms, 'name?val' 86-91 ms.
+The sound was not affected: 40 '?' writes, 0 fallback blocks, 0 blocks covered by the standby, 0 silent.
+
+## The fix (mha-resmgr/policy.c): refuse the read-only queries that list a whole subtree
+('name?', '?entries', '?listid', '?subst', '?allvars'); every client here asks 'name?val'.
+Host policy tests: 4000074 checks, 0 failed (docs/results/policy-tests-host.txt).
+The same 3 test cases on the fixed mha-resmgr, 3 times each: all 9 'ok', slowest 4.75 ms.
+echo '?' > /dev/mha: status 1 (refused).
+
+## Campaign 2, after the fix: 600 s
+[*] execs 86172 (144/s) corpus 8192 edges 266 sigs 8125 crash 0 hang 0 deadline 0 maxlat 49218us
+86,172 test cases, 0 crashes, 0 hangs, 0 deadline events, slowest reply 49 ms.
+After both campaigns: both openMHAs connected, 0 silent blocks.
+
+## Note
+The image's /data has 3000 inodes; campaign 1 saved 2815 corpus files and filled them (resfuzz kept fuzzing
+from memory). The chain was unaffected (its settings file was not written during the run); the corpus was deleted.

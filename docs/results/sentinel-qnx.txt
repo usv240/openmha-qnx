@@ -1,0 +1,43 @@
+# Sentinel (github.com/dropjoin/sentinel-qnx @ 7f77235, MIT): python -m sentinel.cli audit <image>/output/build - 2026-12-11
+# Inputs: mkqnximage's generated output/build of each image (buildfiles, startup.sh, passwd, shadow, sshd setup).
+
+## normal image
+[CRITICAL] DEBUG_SHELL image/build/startup.sh:22
+  Interactive shell spawned on a console
+  Why: A root shell on a serial or virtual console gives anyone with physical or emulator access full control of the device. Shipping images must not spawn interactive shells outside a debug build.
+  Fix: Remove the shell spawn from the production startup script, or guard it behind a debug-only build variant.
+[MEDIUM] NO_ADAPTIVE_PARTITIONING (image set)
+  No adaptive partitioning configuration found
+  Why: Without QNX adaptive partitioning, a runaway or compromised process can starve safety-critical threads of CPU. Partition budgets are the standard QNX mechanism for guaranteeing minimum CPU shares to critical work.
+  Fix: Define an APS configuration with guaranteed budgets for the safety-critical partitions and a scheduler policy for the rest.
+
+2 finding(s), 1 critical/high.
+
+## secure image, before
+[CRITICAL] DEBUG_SHELL image-secure/build/startup.sh:24
+  Interactive shell spawned on a console
+  Why: A root shell on a serial or virtual console gives anyone with physical or emulator access full control of the device. Shipping images must not spawn interactive shells outside a debug build.
+  Fix: Remove the shell spawn from the production startup script, or guard it behind a debug-only build variant.
+[MEDIUM] NO_ADAPTIVE_PARTITIONING (image set)
+  No adaptive partitioning configuration found
+  Why: Without QNX adaptive partitioning, a runaway or compromised process can starve safety-critical threads of CPU. Partition budgets are the standard QNX mechanism for guaranteeing minimum CPU shares to critical work.
+  Fix: Define an APS configuration with guaranteed budgets for the safety-critical partitions and a scheduler policy for the rest.
+
+2 finding(s), 1 critical/high.
+
+## secure image, after removing the console shell (scripts/50-image.sh)
+[MEDIUM] NO_ADAPTIVE_PARTITIONING (image set)
+  No adaptive partitioning configuration found
+  Why: Without QNX adaptive partitioning, a runaway or compromised process can starve safety-critical threads of CPU. Partition budgets are the standard QNX mechanism for guaranteeing minimum CPU shares to critical work.
+  Fix: Define an APS configuration with guaranteed budgets for the safety-critical partitions and a scheduler policy for the rest.
+
+1 finding(s), 0 critical/high.
+
+## NO_ADAPTIVE_PARTITIONING
+QNX SDP 8.0 as installed here has no adaptive partitioning: no APS header in usr/include/sys, no SCHED_APS in
+neutrino.h, no aps utility, and one kernel, procnto-smp-instr. The chain bounds a runaway task with SCHED_SPORADIC
+and priorities instead (README, load tests: docs/results/load-test-qnx.txt).
+
+## After the fix, on the secure image (QEMU)
+no ksh is running (pidin -p ksh: none); test-hearing.sh 138 passed, 0 failed (test-hearing-secure-qnx.txt);
+observe.sh 11 passed, 0 failed (observe-secure-qnx.txt); root logs in over ssh with the key only.

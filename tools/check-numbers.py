@@ -258,6 +258,24 @@ def main() -> int:
         print(f"FAIL layers: README.md should say {w!r} (from docs/results/recovery-time-*.txt)")
     if not gone:
         print(f"ok   layers: {len(want)} rows match recovery-time-before-guard.txt and recovery-time-qnx.txt")
+    # "Checked by other people's tools": the two fuzz campaigns (docs/results/fuzz-mha-resmgr-qnx.txt)
+    fz = (ROOT / "docs/results/fuzz-mha-resmgr-qnx.txt").read_text(encoding="utf-8")
+    camp = re.findall(r"^\[\*\] execs (\d+) .* crash (\d+) hang (\d+) deadline (\d+) maxlat (\d+)us", fz, re.M)
+    lat = [int(x) for x in re.findall(r'"result":"deadline","op_index":\d+,"max_latency_us":(\d+)', fz)]
+    want = []
+    if len(camp) == 2 and camp[0][1:3] == ("0", "0") and camp[1][1:4] == ("0", "0", "0") and len(lat) == 9:
+        want = [f"in {int(camp[0][0]):,} test cases sent to `/dev/mha`: no crash, no hang",
+                f"for {min(lat) / 1e6:.2f}-{max(lat) / 1e6:.2f} s, every time",
+                f"{int(camp[1][0]):,} more test cases: slowest reply {round(int(camp[1][4]) / 1000)} ms"]
+    else:
+        want = ["(fuzz-mha-resmgr-qnx.txt: two campaigns, the second with 0 crashes, hangs and deadline events)"]
+    gone = [w for w in want if w not in flat]
+    extra += len(want)
+    bad += len(gone)
+    for w in gone:
+        print(f"FAIL independent: README.md should say {w!r} (from docs/results/fuzz-mha-resmgr-qnx.txt)")
+    if not gone:
+        print(f"ok   independent: {len(want)} figures match fuzz-mha-resmgr-qnx.txt")
     print(f"{'FAILED' if bad else 'all'}: {bad} mismatch(es) in {len(CLAIMS) + 1 + len(rows) + extra} checks")
     return 1 if bad else 0
 

@@ -61,7 +61,7 @@ and [#77](https://github.com/HoerTech-gGmbH/openMHA/pull/77),
 > A software port and a demonstration. Not a medical device, not fitted or validated for anyone's
 > hearing, and not certified or assessed to any vehicle or safety standard.
 
-**Read on:** [listen in the browser](https://usv240.github.io/openmha-qnx/listen/) · [review in five minutes](JUDGES.md) · [the recalls, and each of their failures tried here](docs/impact.md) ·
+**Read on:** [listen in the browser](https://usv240.github.io/openmha-qnx/listen/) · [review in five minutes](JUDGES.md) · [checked by other people's tools](#checked-by-other-peoples-tools) · [the recalls, and each of their failures tried here](docs/impact.md) ·
 [what the listener hears after each fault](#what-the-listener-hears-when-something-breaks) ·
 [how it is put together](#how-it-is-put-together) · [why QNX](#why-qnx) · [the listener's controls](#the-listeners-controls-and-what-they-cannot-do) ·
 [architecture](docs/architecture.md) · [codelab](#codelab-sound-on-qnx-80-in-qemu) · [build](#build) and [run](#run)
@@ -248,7 +248,7 @@ clinics use rules such as NAL-NL2 with more frequencies, and an audiologist chec
 - **CPU, from the kernel.** Every 500 ms the guard reads its own CPU time and each openMHA's (user plus
   system time of the whole process, from the `/proc` entry its watchdog already holds), and the Lab tab
   shows it per process. Averaged over 20 s on QEMU's emulated x86_64 (2 CPUs, 16 ms blocks): each
-  openMHA 21.9-24.7% of one CPU, the guard 8.4-8.9%. The hot standby is the price of no gap: it doubles
+  openMHA 23.2-24.7% of one CPU, the guard 8.7-8.9%. The hot standby is the price of no gap: it doubles
   the processing's CPU ([normal](docs/results/observe-qnx.txt), [secure](docs/results/observe-secure-qnx.txt)
   image). Emulation sets these numbers; they say what the chain costs here, not on hardware.
 - **The guard's status** (every 500 ms: blocks, fallbacks, timing, delay, chime counters), its log, and
@@ -312,6 +312,17 @@ with 1-2 ms blocks is the next step.
 processes and failures that do not end a listening session. Nothing here is a medical device, and
 nothing here is certified or assessed to any safety standard.
 
+## Checked by other people's tools
+
+Three open-source tools by other entrants of this hackathon were run against the chain on QNX 8.0 in QEMU
+([how, and the raw output](docs/independent-checks.md)):
+
+| tool | what it found | what changed |
+|---|---|---|
+| [resfuzz](https://github.com/itulo/resfuzz), a fuzzer for resource managers | in 149,918 test cases sent to `/dev/mha`: no crash, no hang, no setting past the rules; one query (`?`) held `/dev/mha` for 0.36-0.49 s, every time, while openMHA wrote out its whole configuration | `/dev/mha` refuses queries that list a whole subtree; 86,172 more test cases: slowest reply 49 ms |
+| [Sentinel](https://github.com/dropjoin/sentinel-qnx), an image configuration auditor | a root shell on the serial console of the secure image (mkqnximage's template) | removed, and the build fails if it comes back; 138 of 138 on-target checks pass |
+| [TraceLens](https://github.com/sheikh2583/QNX-Global-Hackathon), a kernel trace analyzer | during a takeover: no priority inversion, deadlock or lock contention in the chain (its two findings are in QNX's network stack); at rest, some contention inside io-snd, QNX's sound server | a lead for the virtio sound driver, not yet followed |
+
 ## Measured results
 
 Every image here was built from a fresh clone with one command, and every number was
@@ -319,7 +330,10 @@ measured on the image that build produced, except where marked as an earlier run
 come from the current image; the others from the build before the chime changes, openMHA patches 0010 and 0011 and driver
 patch 0003, none of which touch what they measure (the chime, an ARM test tolerance, the ALSA plugin the live
 chain does not use, the ARM device search); the
-kernel traces are from the evening before.
+kernel traces are from the evening before. The latest change, `/dev/mha` refusing queries that list a whole
+subtree ([independent checks](docs/independent-checks.md)), was checked by installing the new `/dev/mha` on the
+running x86_64 image (132 of 132 on-target checks, and a second fuzz campaign); the secure-image and ARM figures
+are from images built before it (no client here sends such a query).
 
 All from this project's own software on QNX 8.0 in QEMU 11.1 (TCG, Windows 11 host). Emulation sets the
 timing, so these numbers describe this setup, not QNX on hardware.
@@ -624,5 +638,8 @@ Windows. Use headphones: laptop speakers next to the laptop microphone can howl.
 
 - openMHA: HörTech gGmbH and Hörzentrum Oldenburg gGmbH.
 - qnx-virtio-snd: Adrian Ferguson (Midknight56).
+- The independent checks ([docs/independent-checks.md](docs/independent-checks.md)) ran three tools by other QNX Global
+  Hackathon entrants: [resfuzz](https://github.com/itulo/resfuzz) (itulo), [Sentinel](https://github.com/dropjoin/sentinel-qnx)
+  (dropjoin) and [TraceLens](https://github.com/sheikh2583/QNX-Global-Hackathon) (sheikh2583).
 
 See [NOTICE.md](NOTICE.md).

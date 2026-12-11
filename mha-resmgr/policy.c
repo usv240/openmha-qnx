@@ -25,9 +25,15 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* Read-only query commands of openMHA's parser (libmha/src/mha_parser.cpp, activate_query). */
+/* Read-only query commands of openMHA's parser (libmha/src/mha_parser.cpp, activate_query) that answer
+ * with one value or one short description. The read-only queries that list a whole subtree are refused:
+ * "" ("name?" dumps the configuration under name), "entries", "listid", "subst" and "allvars". /dev/mha
+ * serves its clients one at a time, and an outside fuzzer (resfuzz, docs/independent-checks.md) found that
+ * one "?" held it for 0.36-0.49 s on QEMU while openMHA wrote out its whole configuration, so a client
+ * could keep the panel and the classifier waiting by asking again and again. Every client here asks
+ * "name?val". */
 static const char *const read_only_queries[] = {
-    "", "val", "type", "perm", "help", "cmds", "range", "entries", "id", "listid", "version", "subst", "allvars",
+    "val", "type", "perm", "help", "cmds", "range", "id", "version",
 };
 
 static const char *refuse(char *why, size_t whylen, const char *fmt, ...)

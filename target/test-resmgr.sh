@@ -15,16 +15,16 @@ cat /dev/mha | head -4
 
 echo "mha.sine.lev=70" > /dev/mha && ok "set allowed value (70)" || bad "set allowed value"
 cat /dev/mha | grep -q 'MHA:success' && ok "openMHA confirmed the change" || bad "no success reply"
-echo "mha.sine.lev?" > /dev/mha; v=$(cat /dev/mha | grep -E '^[0-9.]+$' | tail -1)
+echo "mha.sine.lev?val" > /dev/mha; v=$(cat /dev/mha | grep -E '^[0-9.]+$' | tail -1)
 [ "$v" = 70 ] && ok "read back value 70" || bad "read back value ($v)"
 
 if echo "mha.sine.lev=100" > /dev/mha 2>/tmp/err; then bad "100 dB accepted"; else ok "100 dB refused: $(cat /tmp/err)"; fi
 cat /dev/mha | grep -q 'outside the allowed range' && ok "refusal explained" || bad "no refusal text"
-echo "mha.sine.lev?" > /dev/mha; v=$(cat /dev/mha | grep -E '^[0-9.]+$' | tail -1)
+echo "mha.sine.lev?val" > /dev/mha; v=$(cat /dev/mha | grep -E '^[0-9.]+$' | tail -1)
 [ "$v" = 70 ] && ok "value unchanged after refusal ($v)" || bad "value changed after refusal ($v)"
 
 printf 'mha.sine.lev=60\nmha.sine.lev=999\n' > /dev/mha 2>/dev/null && bad "mixed write accepted" || ok "mixed write refused"
-echo "mha.sine.lev?" > /dev/mha; v=$(cat /dev/mha | grep -E '^[0-9.]+$' | tail -1)
+echo "mha.sine.lev?val" > /dev/mha; v=$(cat /dev/mha | grep -E '^[0-9.]+$' | tail -1)
 [ "$v" = 70 ] && ok "nothing from the refused write was applied ($v)" || bad "partial apply ($v)"
 
 echo "cmd=quit" > /dev/mha 2>/dev/null && bad "cmd=quit accepted" || ok "cmd=quit refused"
@@ -36,6 +36,6 @@ b0=$(bytes); slay -f mha-resmgr; sleep 3; b1=$(bytes)
 
 /data/mha-resmgr -l mha.sine.lev:0:85 -x cmd=quit -m 0666 </dev/null >>/tmp/resmgr.log 2>&1 &
 waitfor /dev/mha 5 >/dev/null 2>&1
-echo "mha.sine.lev?" > /dev/mha; v=$(cat /dev/mha | grep -E '^[0-9.]+$' | tail -1)
+echo "mha.sine.lev?val" > /dev/mha; v=$(cat /dev/mha | grep -E '^[0-9.]+$' | tail -1)
 [ "$v" = 70 ] && ok "restarted manager reads the kept setting ($v)" || bad "after restart ($v)"
 echo "summary: $pass passed, $fail failed"

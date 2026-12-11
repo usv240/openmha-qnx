@@ -112,7 +112,17 @@ static void table(void)
     snprintf(b, sizeof b, "%s=[$[V] 0]", V);                  expect(&d, b, 0, NULL);
     /* queries: read-only ones pass, everything else is refused */
     expect(&d, "mha.calib_out.softclip.hardlimit?val", 1, NULL);
-    expect(&d, "mha.calib_out.softclip.hardlimit?", 1, NULL);
+    /* queries that list a whole subtree are refused: they hold /dev/mha while openMHA writes them out */
+    expect(&d, "mha.calib_out.softclip.hardlimit?", 0, NULL);
+    expect(&d, "?", 0, NULL);
+    expect(&d, " ? ", 0, NULL);
+    expect(&d, "mha?", 0, NULL);
+    expect(&d, "?allvars", 0, NULL);
+    expect(&d, "mha?listid", 0, NULL);
+    expect(&d, "mha?entries", 0, NULL);
+    expect(&d, "mha?subst", 0, NULL);
+    expect(&d, "mha.calib_out?range", 1, NULL);
+    expect(&d, "mha?version", 1, NULL);
     expect(&d, "mha.calib_out?help", 1, NULL);
     expect(&d, "mha . calib_out ? val", 1, "mha.calib_out?val");
     expect(&d, "?cmds", 1, NULL);

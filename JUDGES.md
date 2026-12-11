@@ -24,6 +24,7 @@ which CI runs on every push.
 | The car's chime still plays when both openMHAs are dead, over the fallback | [recall-modes-qnx.txt](docs/results/recall-modes-qnx.txt) | [`recall-modes.sh`](target/recall-modes.sh) |
 | The panel, the one part on the network, cannot open the sound device, and a setting outside `/dev/mha`'s limits is refused and logged | [secpol-qnx.txt](docs/results/secpol-qnx.txt), [observe-secure-qnx.txt](docs/results/observe-secure-qnx.txt) | [`hearing.policy`](target/secpol/hearing.policy), [`policy.c`](mha-resmgr/policy.c) |
 | Any supplier's processor gets the same protection through one header | [any-processor-qnx.txt](docs/results/any-processor-qnx.txt) | [`guard_client.h`](guard/guard_client.h), [`speech-lift.c`](guard/speech-lift.c) |
+| Three tools by other entrants (a fuzzer, an image auditor, a trace analyzer) found two problems, both fixed and measured | [independent-checks.md](docs/independent-checks.md), [fuzz](docs/results/fuzz-mha-resmgr-qnx.txt), [audit](docs/results/sentinel-qnx.txt), [trace](docs/results/tracelens-takeover-qnx.txt) | resfuzz, Sentinel, TraceLens |
 | The same chain runs on 64-bit ARM | [test-hearing-aarch64le.txt](docs/results/test-hearing-aarch64le.txt), [observe-aarch64le.txt](docs/results/observe-aarch64le.txt) | `ARCH=aarch64le` build |
 
 The full fault table, with how "missing" is measured and its noise, is in the
