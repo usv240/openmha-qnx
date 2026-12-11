@@ -683,7 +683,9 @@ function renderLab(s) {
     ["Covered by the standby", g.covered_by_standby], ["Broken blocks refused (NaN, over full scale)", g.broken_blocks],
     ["Late blocks", g.late], ["Silent blocks", g.silent_blocks], ["Hung openMHA stopped by the watchdog", g.watchdog_kills],
     ["Waits for a starved openMHA", g.starved_waits], ["Sound device restarts", g.device_restarts],
-    ["Delay once a block is captured", g.end_to_end_ms != null ? parseFloat(g.end_to_end_ms).toFixed(1) + " ms" : null],
+    [+g.openmha_delay_ms > 0 ? "Delay once a block is captured, openMHA's filter included"
+                             : "Delay once a block is captured, without openMHA's filter (measured only with test clicks)",
+     g.end_to_end_ms != null ? parseFloat(g.end_to_end_ms).toFixed(1) + " ms" : null],
     ["Warning chimes played", g.alerts], ["Chime blocks played (over the fallback)", g.alert_blocks != null ? fmt(+g.alert_blocks) + " (" + fmt(+g.alert_fallback_blocks) + ")" : null],
     ["Rest of the sound under the last chime", +g.alerts > 0 && g.last_alert_clear_db != null ? (+g.last_alert_clear_db >= 98 ? "nothing else playing" : parseFloat(g.last_alert_clear_db).toFixed(1) + " dB") : null],
     ["Chime blocks replayed after an underrun", g.alert_blocks_replayed],
