@@ -59,12 +59,22 @@ and [#77](https://github.com/HoerTech-gGmbH/openMHA/pull/77),
 > A software port and a demonstration. Not a medical device, not fitted or validated for anyone's
 > hearing, and not certified or assessed to any vehicle or safety standard.
 
-**Read on:** [the recalls, and each of their failures tried here](docs/impact.md) ·
+**Read on:** [review in five minutes](JUDGES.md) · [the recalls, and each of their failures tried here](docs/impact.md) ·
 [what the listener hears after each fault](#what-the-listener-hears-when-something-breaks) ·
 [how it is put together](#how-it-is-put-together) · [why QNX](#why-qnx) · [the listener's controls](#the-listeners-controls-and-what-they-cannot-do) ·
 [architecture](docs/architecture.md) · [codelab](#codelab-sound-on-qnx-80-in-qemu) · [build](#build) and [run](#run)
 
 ## What the listener hears when something breaks
+
+**What each layer is worth.** The same kill of openMHA mid-sentence, 5 times each, with less and less
+protection ([before the guard](docs/results/recovery-time-before-guard.txt),
+[with it](docs/results/recovery-time-qnx.txt), microphone rounds):
+
+| what keeps the sound going | silence the listener hears | unprocessed sound (the guard's fallback) |
+|---|---|---|
+| only QNX's launcher restarting openMHA (no guard) | 2.1-2.5 s, every time | none: there is no sound to fall back on |
+| the guard's fallback, with no standby left (both openMHAs killed) | none above the counter's noise, 5 of 5 | 1.6-2.0 s, until openMHA is back |
+| the guard with the hot standby (the played openMHA killed) | none above the counter's noise, 5 of 5 | none, 5 of 5 |
 
 On QNX 8.0 in QEMU ([`recovery-time.sh`](target/recovery-time.sh), [`load-test.sh`](target/load-test.sh),
 [`chaos.sh`](target/chaos.sh); raw output in [`docs/results`](docs/results); 8 rounds of each fault, 5 with

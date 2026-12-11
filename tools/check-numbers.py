@@ -231,6 +231,33 @@ def main() -> int:
         print(f"FAIL arm: README.md should say {w!r} (from docs/results/*-aarch64le.txt)")
     if not gone:
         print(f"ok   arm: {len(want)} figures match observe-aarch64le.txt and any-processor-aarch64le.txt")
+    # "What each layer is worth": the same kill with no guard, fallback only, and the hot standby
+    before = (ROOT / "docs/results/recovery-time-before-guard.txt").read_text(encoding="utf-8")
+    after = (ROOT / "docs/results/recovery-time-qnx.txt").read_text(encoding="utf-8")
+    silent = [float(x) for x in re.findall(r"^kill -9 openMHA: .*audio ([\d.]+)s", before, re.M)]
+    noise = [int(x) for x in re.findall(r"^no fault, 6 s: missing (-?\d+) ms", after, re.M)]
+    def fault(key):
+        return [tuple(map(int, m)) for m in re.findall(
+            r"^" + key + r": missing (-?\d+) ms; unprocessed \(fallback\) (\d+) ms", after, re.M)][:5]
+    both, one = fault("kill -9 both openMHAs"), fault("kill -9 openMHA A")
+    quiet = lambda rs: all(min(noise) <= m <= max(noise) for m, _ in rs)
+    want = [f"| only QNX's launcher restarting openMHA (no guard) | {min(silent):.1f}-{max(silent):.1f} s, every time |"]
+    if len(both) == 5 and quiet(both):
+        want.append(f"none above the counter's noise, 5 of 5 | "
+                    f"{min(u for _, u in both) / 1000:.1f}-{max(u for _, u in both) / 1000:.1f} s, until openMHA is back |")
+    else:
+        want.append("(kill -9 both openMHAs: a round is outside the no-fault noise)")
+    if len(one) == 5 and quiet(one) and not any(u for _, u in one):
+        want.append("| the guard with the hot standby (the played openMHA killed) | none above the counter's noise, 5 of 5 | none, 5 of 5 |")
+    else:
+        want.append("(kill -9 openMHA A: a round is outside the noise or played unprocessed sound)")
+    gone = [w for w in want if w not in readme]
+    extra += len(want)
+    bad += len(gone)
+    for w in gone:
+        print(f"FAIL layers: README.md should say {w!r} (from docs/results/recovery-time-*.txt)")
+    if not gone:
+        print(f"ok   layers: {len(want)} rows match recovery-time-before-guard.txt and recovery-time-qnx.txt")
     print(f"{'FAILED' if bad else 'all'}: {bad} mismatch(es) in {len(CLAIMS) + 1 + len(rows) + extra} checks")
     return 1 if bad else 0
 
