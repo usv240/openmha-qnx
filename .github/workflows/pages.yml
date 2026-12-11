@@ -1,11 +1,11 @@
-# Renders codelab/qnx-audio-qemu.md with claat and publishes it on GitHub Pages, so the page readers
+# Renders codelab/qnx-audio-qemu.md with claat, adds the listening page (site/listen), and publishes them on GitHub Pages, so the page readers
 # follow is always the Markdown in main.
 name: codelab-pages
 
 on:
   push:
     branches: [main]
-    paths: ['codelab/**', '.github/workflows/pages.yml']
+    paths: ['codelab/**', 'site/**', 'docs/listen/**', 'docs/img/panel-faults.mp4', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:

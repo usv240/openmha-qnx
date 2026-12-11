@@ -20,4 +20,9 @@ cat > "$OUT/index.html" <<'EOF'
 <meta http-equiv="refresh" content="0; url=qnx-audio-qemu/">
 <p><a href="qnx-audio-qemu/">Sound on QNX 8.0 in QEMU: from a Silent VM to a Supervised Real-Time Audio App</a></p>
 EOF
+# The listening page, with its recordings and the panel film.
+ROOT="$(cd "$HERE/.." && pwd)"
+mkdir -p "$OUT/listen"
+cp "$ROOT/site/listen/index.html" "$ROOT/docs/listen/heard.mp4" "$ROOT/docs/listen/heard.wav" \
+   "$ROOT/docs/listen/heard.png" "$ROOT/docs/listen/input.wav" "$ROOT/docs/img/panel-faults.mp4" "$OUT/listen/"
 echo "codelab site in $OUT (open $OUT/qnx-audio-qemu/index.html)"
