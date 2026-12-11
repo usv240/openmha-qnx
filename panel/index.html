@@ -379,7 +379,7 @@ footer { max-width: 1240px; margin: 0 auto; padding: 0 var(--pad) 40px; font-siz
         <div>Output<b id="lvOut">-</b></div>
         <div>Output ceiling<b id="ceil">-</b></div>
       </div>
-      <p class="note">Uncalibrated dB: the digital level, with full scale read as 100 dB. Below 20 dB reads as silence.</p>
+      <p class="note">Uncalibrated dB: the digital level, with full scale read as 100 dB. Below 20 dB reads as silence. The levels are openMHA's own meters: while no openMHA runs, the stretch is shaded "no meter", and the guard's strip above shows what was played.</p>
     </section>
 
     <section class="card counts" aria-labelledby="h-c">
@@ -495,7 +495,8 @@ function record(s) {
   const t = s.time, g = s.guard || {};
   const lvl = (v) => { const n = nums(v); return n.length ? Math.max(...n) : NaN; }; /* "[-31.2 -30.8]": the louder ear */
   const lin = lvl(s.mha && s.mha.in_db), lout = lvl(s.mha && s.mha.out_db);
-  lv.push({ t, in: isFinite(lin) && lin > 20 ? lin : null, out: isFinite(lout) && lout > 20 ? lout : null });
+  /* no reading at all (not just quiet): no openMHA was there to meter it, so the chart marks the stretch */
+  lv.push({ t, in: isFinite(lin) && lin > 20 ? lin : null, out: isFinite(lout) && lout > 20 ? lout : null, nometer: !isFinite(lin) && !isFinite(lout) });
   while (lv.length && lv[0].t < t - WINDOW_S) lv.shift();
 
   const blocks = +g.blocks;
@@ -733,6 +734,16 @@ function drawLevels(tEnd) {
     o += '<text x="' + (L - 8) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + v + "</text>";
   });
   [60, 45, 30, 15, 0].forEach((a) => { o += '<text x="' + x(tEnd - a) + '" y="' + (H - 4) + '" text-anchor="' + (a === 60 ? "start" : a === 0 ? "end" : "middle") + '">' + (a === 0 ? "now" : a + " s") + "</text>"; });
+  /* stretches with no meter: shaded and named, so a hole in the lines is not read as silence */
+  let run = null;
+  const shade = (a, b) => {
+    o += '<rect x="' + x(a).toFixed(1) + '" y="' + T + '" width="' + Math.max(2, x(b) - x(a)).toFixed(1) + '" height="' + (H - T - B) + '" fill="#eceef1"/>';
+    if (x(b) - x(a) > 70) o += '<text x="' + ((x(a) + x(b)) / 2).toFixed(1) + '" y="' + (T + 16) + '" text-anchor="middle">no meter</text>';
+  };
+  lv.forEach((p, i) => {
+    if (p.nometer && run == null) run = p.t;
+    if ((!p.nometer || i === lv.length - 1) && run != null) { shade(run, p.t); run = null; }
+  });
   const path = (k) => { let d = "", pen = false; lv.forEach((p) => { if (p[k] == null) { pen = false; return; } d += (pen ? "L" : "M") + x(p.t).toFixed(1) + " " + y(Math.min(hi, p[k])).toFixed(1); pen = true; }); return d; };
   o += '<path d="' + path("in") + '" fill="none" stroke="var(--grey-data)" stroke-width="1.5" vector-effect="non-scaling-stroke"/>';
   o += '<path d="' + path("out") + '" fill="none" stroke="var(--hue)" stroke-width="2" vector-effect="non-scaling-stroke"/>';
