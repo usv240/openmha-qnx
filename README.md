@@ -340,6 +340,9 @@ write; averaged per block); and io-snd's playback queue, 47.9 ms (three 16 ms pe
 block has been captured, so it leaves out the 16 ms capture period and QEMU's host audio buffers: the delay
 from microphone to speaker is longer still. That is far from a hearing aid's 10 ms. Most of it is block size
 and buffering that QEMU's emulated sound card needs, and it is what real hardware with 1-2 ms blocks would cut.
+The queue is the card's, not the guard's: queuing one period of silence before playback instead of two
+left it at 47.0-47.1 ms (against 47.7-47.8 ms) and made the sound device restart more often (9 and 15 times
+in 60 s, against 2 and 4), so the guard keeps two ([engineering log](docs/engineering-log.md#the-playback-queue-is-the-cards-2026-12-10)).
 
 Where the 82 ms goes, and what each part would be at 1 ms blocks. The left column is measured here; the
 right one is a projection from the measured parts, not a measurement:
