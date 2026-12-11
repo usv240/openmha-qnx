@@ -8,7 +8,7 @@ when the processing crashes or hangs.
 
 - [The Lab tab filmed live](docs/img/panel-faults.gif) while the played openMHA is killed, then hung, then
   both are killed as a chime is sent. Each bar is who made the 16 ms block the speaker played.
-- [32 s of speech through the chain while it is broken](docs/listen/heard.mp4) (plays on GitHub), with the
+- [Listen in the browser](https://usv240.github.io/openmha-qnx/listen/): 32 s of speech through the chain while it is broken, with a button for each fault ([also on GitHub](docs/listen/heard.mp4)), with the
   [input](docs/listen/input.wav) and [what each fault sounds like](docs/listen/README.md).
 
 ## 2. Check the main claims (2 minutes)

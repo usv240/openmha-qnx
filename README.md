@@ -59,7 +59,7 @@ and [#77](https://github.com/HoerTech-gGmbH/openMHA/pull/77),
 > A software port and a demonstration. Not a medical device, not fitted or validated for anyone's
 > hearing, and not certified or assessed to any vehicle or safety standard.
 
-**Read on:** [review in five minutes](JUDGES.md) · [the recalls, and each of their failures tried here](docs/impact.md) ·
+**Read on:** [listen in the browser](https://usv240.github.io/openmha-qnx/listen/) · [review in five minutes](JUDGES.md) · [the recalls, and each of their failures tried here](docs/impact.md) ·
 [what the listener hears after each fault](#what-the-listener-hears-when-something-breaks) ·
 [how it is put together](#how-it-is-put-together) · [why QNX](#why-qnx) · [the listener's controls](#the-listeners-controls-and-what-they-cannot-do) ·
 [architecture](docs/architecture.md) · [codelab](#codelab-sound-on-qnx-80-in-qemu) · [build](#build) and [run](#run)
