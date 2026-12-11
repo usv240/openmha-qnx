@@ -12,6 +12,12 @@ recalls covering 1.78 million vehicles, a required seat-belt or pedestrian warni
 short, buried under other sound or turned down by the car's own audio software
 ([the recalls](docs/impact.md)).
 
+![The panel's Lab tab, live from the QNX target, as the chain is broken three times: the played openMHA killed, then hung, then both killed while the car sends a seat-belt chime. The strip shows which process made each 16 ms block.](docs/img/panel-faults.gif)
+
+*The Lab tab, live from QNX 8.0 in QEMU, at twice the speed, while the played openMHA is killed, then hung, then both are
+killed as a chime is sent. Each bar is who made the blocks the speaker played: A, B, or the guard's fallback; no block
+was silent. The input is a speech recording fed in place of the microphone ([how this was filmed](docs/img/README.md)).*
+
 This repository ports [openMHA](https://github.com/HoerTech-gGmbH/openMHA), the open-source hearing-aid
 platform used in hearing research, to **QNX 8.0**, and puts it behind a small QNX process that owns the
 speaker. openMHA plays the part of a third-party processing supplier on
