@@ -332,8 +332,8 @@ patch 0003, none of which touch what they measure (the chime, an ARM test tolera
 chain does not use, the ARM device search); the
 kernel traces are from the evening before. The latest change, `/dev/mha` refusing queries that list a whole
 subtree ([independent checks](docs/independent-checks.md)), and the secure image without a console shell, were checked on
-x86_64 images rebuilt with them (132 of 132 on-target checks, 138 of 138 with the security policy, 11 of 11
-observability checks on each); the ARM figures are from the image before them (no client here sends such a query).
+images rebuilt with them: 132 of 132 on-target checks on x86_64 and on ARM, 138 of 138 with the security policy,
+and 11 of 11 observability checks on each.
 
 All from this project's own software on QNX 8.0 in QEMU 11.1 (TCG, Windows 11 host). Emulation sets the
 timing, so these numbers describe this setup, not QNX on hardware.

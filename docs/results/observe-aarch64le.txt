@@ -1,26 +1,26 @@
-# host/observe.sh - 2026-12-10T23:49Z - QNX qnxmha 8.0.0 2026/10/30-09:09:47EDT QEMU_virt aarch64le
+# host/observe.sh - 2026-12-12T00:53Z - QNX qnxmha 8.0.0 2026/10/30-09:09:47EDT QEMU_virt aarch64le
 # ARM image (QEMU virt, Cortex-A76, emulated)
 
 ## 1. CPU use, read from the kernel by the guard (% of one CPU, 40 samples over 20 s)
-cpu_guard_pct mean 11.0, range 9.7-12.5 over 40 samples
-cpu_openmha_pct mean 19.4, range 16.2-22.3 over 40 samples
-cpu_standby_pct mean 21.9, range 18.9-24.6 over 40 samples
+cpu_guard_pct mean 11.4, range 10.0-13.7 over 40 samples
+cpu_openmha_pct mean 20.1, range 16.3-26.5 over 40 samples
+cpu_standby_pct mean 19.2, range 16.7-23.0 over 40 samples
 PASS the guard reports the CPU use of itself, the played openMHA and the standby
 block_ms 16.0
-answer_ms 3.9
+answer_ms 15.8
 openmha_connected 2
 CPUs: 2
 
 ## 2. The system log (slog2)
 ### slog2info -b hearing_guard (last 4)
-Dec 10 23:49:19.557           hearing_guard.823326               events      0  openMHA connected (pid 9158685, thread 2) as the standby
-Dec 10 23:49:19.580           hearing_guard.823326               events      0  openMHA output again after 4416 ms of fallback (276 blocks); no block was silent
-Dec 10 23:49:19.662           hearing_guard.823326               events      0  openMHA pid 9158689 matches pid 9158685 sample for sample, 112 ms after it connected
-Dec 10 23:50:01.564           hearing_guard.823326               events      0  alert from pid 11612185: chime x1, while openMHA is played
+Dec 12 00:52:05.154          hearing_guard.9977885               events      0  alert from pid 9969677: chime x1, while the fallback is played
+Dec 12 00:52:05.179          hearing_guard.9977885               events      0  openMHA pid 9703444 matches pid 9351200 sample for sample, 32 ms after it connected
+Dec 12 00:52:05.181          hearing_guard.9977885               events      0  openMHA output again after 32 ms of fallback (2 blocks); no block was silent
+Dec 12 00:53:36.132          hearing_guard.9977885               events      0  alert from pid 17289243: chime x1, while openMHA is played
 ### slog2info -b mha_resmgr (last 3)
-Dec 10 23:46:59.484              mha_resmgr.720919                audit      0  pid 720922 (uid 1503) changed: mha.mhachain.overlapadd.mhachain.dc.gtdata=[[20 14 4];[30 20 8];[20 14 4];[30 20 8]]
-Dec 10 23:50:01.661              mha_resmgr.720919                audit      0  pid 725020 (uid 1504) refused: mha.mhachain.overlapadd.mhachain.dc.gtdata = 40 is outside the allowed range [-10, 30] (line: mha.mhachain.overlapadd.mhachain.dc.gtdata=[[40 30 20];[40 30 20];[40 30 20];[40 30 20]])
-Dec 10 23:50:01.870              mha_resmgr.720919                audit      0  pid 725020 (uid 1504) changed: mha.mhachain.volume.gains=[-11 -11]
+Dec 12 00:52:49.725            mha_resmgr.10235927                audit      0  pid 725020 (uid 1504) changed: mha.mhachain.volume.gains=[-10 -10]
+Dec 12 00:53:36.246            mha_resmgr.10235927                audit      0  pid 14643228 (uid 1504) refused: mha.mhachain.overlapadd.mhachain.dc.gtdata = 40 is outside the allowed range [-10, 30] (line: mha.mhachain.overlapadd.mhachain.dc.gtdata=[[40 30 20];[40 30 20];[40 30 20];[40 30 20]])
+Dec 12 00:53:36.422            mha_resmgr.10235927                audit      0  pid 14643228 (uid 1504) changed: mha.mhachain.volume.gains=[-11 -11]
 PASS the guard's alert is in the system log
 PASS /dev/mha's refusal is in the system log, with the writer's process and user
 PASS /dev/mha's accepted change is in the system log, with the writer's process and user
