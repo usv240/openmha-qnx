@@ -1,5 +1,5 @@
-# target/test-hearing.sh - 2026-12-11T23:38Z - QNX qnxmha 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64 (image built 2026-12-11; mha-resmgr replaced on the running target by the build with the narrower query rules, docs/independent-checks.md)
-PASS audio flowing at start (19671 blocks)
+# target/test-hearing.sh - 2026-12-12T00:48Z - QNX qnxmha 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+PASS audio flowing at start (654 blocks)
 -- rules
 PASS volume -20 dB accepted
 PASS volume reads back -20
@@ -35,34 +35,34 @@ PASS qnxuser can change the volume through /dev/mha
 PASS qnxuser +6 dB refused by the same rules
 PASS root with the token is answered (mha-resmgr's path)
 -- recovery (SLM)
-PASS audio kept flowing while /dev/mha was gone (502969344 -> 503190528 bytes)
-PASS SLM restarted mha-resmgr (pid 54788128 -> 87748640)
+PASS audio kept flowing while /dev/mha was gone (2933760 -> 3179520 bytes)
+PASS SLM restarted mha-resmgr (pid 720924 -> 2293793)
 PASS restarted manager enforces the same rules
 PASS openMHA kept the volume across the manager restart
 -- hot standby: two openMHAs process every block
-PASS openMHA A (pid 76275732) and B (pid 483349) are both the guard's clients
-PASS their outputs match sample for sample (160450 of 160450 blocks compared)
+PASS openMHA A (pid 716823) and B (pid 716825) are both the guard's clients
+PASS their outputs match sample for sample (1180 of 1180 blocks compared)
 PASS a /dev/mha write reaches both openMHAs
 PASS kill -9 of mha: the other openMHA took over in the same block (longest fallback run after it 0 blocks; 0 single late blocks in 3 s)
 PASS /dev/mha stayed up while mha restarted
-PASS SLM restarted mha (pid 76275732 -> 88555540) and it is the standby again
+PASS SLM restarted mha (pid 716823 -> 3092503) and it is the standby again
 PASS kill -9 of mha-b: the other openMHA took over in the same block (longest fallback run after it 0 blocks; 0 single late blocks in 3 s)
 PASS /dev/mha stayed up while mha-b restarted
-PASS SLM restarted mha-b (pid 483349 -> 89165845) and it is the standby again
-PASS the restarted openMHAs match the running one again (in 48 ms)
+PASS SLM restarted mha-b (pid 716825 -> 3690521) and it is the standby again
+PASS the restarted openMHAs match the running one again (in 80 ms)
 PASS both restarted openMHAs have the wearer's volume
 -- both openMHAs down: the guard's own fallback
-PASS sound kept playing while both openMHAs were down (507629568 -> 507949056 -> 508087296 bytes): the guard's fallback
+PASS sound kept playing while both openMHAs were down (7074816 -> 7351296 -> 7480320 bytes): the guard's fallback
 PASS restarted openMHA's first answer is already the wearer's volume ([-20 -20]), not the default
-PASS SLM restarted openMHA (pid 88555540 -> 90030100)
+PASS SLM restarted openMHA (pid 3092503 -> 4554775)
 PASS /dev/mha stayed up: mha-resmgr was not restarted, it reconnected to the new openMHAs
 PASS audio flowing after the openMHA restart
-PASS the guard played 1504 ms unprocessed, then openMHA's output again
+PASS the guard played 1264 ms unprocessed, then openMHA's output again
 PASS wearer's volume (-20 dB) restored after the openMHA crash, not the default -10
 PASS wearer's compression table restored too
-PASS SLM restarted io-snd after SIGABRT (pid 565270 -> 90943509)
+PASS SLM restarted io-snd after SIGABRT (pid 823311 -> 5439512)
 PASS SLM restarted hearing-guard with it (session dependency)
-PASS openMHA A (pid 90030100) and B kept running and reconnected to the new guard
+PASS openMHA A (pid 4554775) and B kept running and reconnected to the new guard
 PASS audio flowing after the io-snd restart
 PASS wearer's volume restored after the io-snd crash
 PASS rules still enforced after recovery
@@ -71,14 +71,14 @@ PASS hearing-guard's audio thread runs at SCHED_FIFO 53, above openMHA's audio t
 PASS its log and status writer runs at 10: no file I/O at the audio thread's priority
 PASS the guard compresses its fallback (above -20 dB, ratio 3), so a fault keeps loud sounds down
 PASS the guard limits every block to 0.2 full scale itself, whatever openMHA sends
-PASS openMHA (pid 90042396) is the guard's active client, and its output is playing
+PASS openMHA (pid 4554775) is the guard's active client, and its output is playing
 PASS openMHA runs as its own user (1500), not root
 PASS qnxuser cannot even connect to the guard (only openMHA's user may)
 PASS root cannot connect to the guard either
 PASS a third client of openMHA's user is refused while A and B are connected
 PASS openMHA B runs as the same user (1500)
 PASS mha-resmgr runs as its own user (1502) once /dev/mha is registered
-PASS 20 threads flooding the guard with refused messages for 5 s did not stop the sound (352 blocks played)
+PASS 20 threads flooding the guard with refused messages for 5 s did not stop the sound (351 blocks played)
 PASS both openMHAs sending NaN in time (a common-mode fault): none of their 376 blocks played, the fallback played 221 blocks, sound never stopped
 PASS after it, SLM restarted both openMHAs and both serve the guard again
 PASS the guard's privileges, applied by priv-probe: openMHA's thread state readable, SIGKILL allowed, SIGTERM, SIGSTOP and setuid(0) refused
@@ -87,7 +87,7 @@ PASS openMHA's user cannot signal the guard
 PASS the guard was not touched by that attempt
 PASS openMHA starved by priority-51 load for 3 s: the guard saw it was starved, not hung, and left it running
 PASS hung openMHA (SIGSTOP) stopped by the guard's watchdog, and SLM started a new one
-PASS sound kept playing while openMHA was hung (7514112 -> 7784448 bytes)
+PASS sound kept playing while openMHA was hung (6991872 -> 7234560 bytes)
 PASS openMHA B covered the hang in the same block (0 blocks from the fallback during it, not seconds)
 PASS after a guard crash, SLM restarted it and the same two openMHAs reconnected
 PASS volume untouched by the guard crash
@@ -95,10 +95,10 @@ PASS volume untouched by the guard crash
 PASS openMHA's user cannot sound an alert (it may only connect to send blocks)
 PASS root cannot sound an alert either
 PASS an alert of 9 repeats is refused (1-8)
-PASS the alert user's chime played whole over openMHA's output: 32 blocks (500 ms); alert delivered after 9 ms (1 tries)
+PASS the alert user's chime played whole over openMHA's output: 32 blocks (500 ms); alert delivered after 3 ms (1 tries)
 PASS with both openMHAs killed, the chime still played whole: 63 blocks, 63 of them over the guard's fallback
 PASS with the played openMHA hung, the chime played whole (32 blocks)
-PASS an alert sent as the guard was killed was delivered to the restarted guard after 185 ms and played whole: late, not lost
+PASS an alert sent as the guard was killed was delivered to the restarted guard after 176 ms and played whole: late, not lost
 -- kept settings cannot smuggle a value past the rules
 PASS out-of-range value in the state file was not replayed
 PASS the manager reports the refused replay
@@ -113,7 +113,7 @@ PASS hearing-scene runs as its own user (1503)
 PASS hearing-scene runs at priority 8, below everything in the audio path
 PASS the guard shares its input read-only: /dev/shmem/hearing-input belongs to the guard's user, mode 0644
 PASS hearing-scene's user cannot write the guard's input
-PASS it classifies the input every 0.5 s (5289 -> 5292 decisions)
+PASS it classifies the input every 0.5 s (216 -> 219 decisions)
 PASS on its own it moved openMHA to the program for what it hears (quiet), through /dev/mha
 PASS a program the wearer chose by hand is left alone (state paused, still music)
 PASS a 40 dB table from the classifier is refused by /dev/mha (EPERM), openMHA's program unchanged

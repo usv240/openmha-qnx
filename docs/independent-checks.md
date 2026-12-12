@@ -36,8 +36,8 @@ fallback, because the guard's path to the speaker does not go through `/dev/mha`
 `?range`, `?perm`, `?help`, `?cmds`, `?id`, `?version`) and refuses the ones that list a whole subtree (`name?`,
 `?entries`, `?listid`, `?subst`, `?allvars`). Every client here asks `name?val`. The host policy tests pass
 (4,000,074 checks, still property-tested against a model of openMHA's parser), the three saved test cases now
-finish in at most 4.75 ms, and `echo '?' > /dev/mha` is refused. With the new `/dev/mha` installed on the running
-image, all 132 on-target checks pass.
+finish in at most 4.75 ms, and `echo '?' > /dev/mha` is refused. On x86_64 images rebuilt with the new `/dev/mha`, all 132
+on-target checks pass, and 138 of 138 on the secure image.
 
 **After the fix, 600 s:** 86,172 test cases, 0 crashes, 0 hangs, 0 deadline events, slowest reply 49 ms. Both
 openMHAs stayed connected and no block was silent during either campaign.
