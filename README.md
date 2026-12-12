@@ -163,6 +163,10 @@ Each box is its own QNX process and its own user; the details are in [docs/archi
 
 ## Why QNX
 
+**The one-line test:** take away QNX's message passing and the guard can no longer hold the active
+openMHA and the standby to the same 16 ms block, with a deadline and a pulse when either dies. A crash
+then costs what it cost before the guard: 2.1 to 2.5 s of silence, every time.
+
 | What a hearing aid needs | The QNX part that provides it |
 |---|---|
 | No silence when the processing fails | **Message passing** between the two openMHAs and the guard: a send-receive-reply exchange per block, a receive deadline, and pulses when a client dies or is killed. The standby's answer to the same block is already in the guard when the active one's is not |
