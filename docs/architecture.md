@@ -265,7 +265,7 @@ hearing-guard ──► /dev/shmem/hearing-input (mode 0644, the guard's user) �
   would) is refused with `EPERM` and never reaches openMHA. If it crashes, SLM restarts it and the sound
   does not notice ([checks](../target/test-hearing.sh), part 4).
 
-**Training data, and what the accuracy means.** All synthetic: speech from Windows text-to-speech voices
+**Training data, and what the accuracy means.** Generated, so every clip's label is known: speech from Windows text-to-speech voices
 ([`make-voices.ps1`](../scene/make-voices.ps1), three voices at three rates), room noise with hum, babble
 from several talkers, traffic rumble, cafeteria clatter, wideband noise, and generated music (chords,
 melody, bass, sometimes drums), at a range of levels and signal-to-noise ratios, sometimes through a

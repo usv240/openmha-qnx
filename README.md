@@ -20,9 +20,8 @@ was silent. The input is a speech recording fed in place of the microphone ([how
 
 This repository ports [openMHA](https://github.com/HoerTech-gGmbH/openMHA), the open-source hearing-aid
 platform used in hearing research, to **QNX 8.0**, and puts it behind a small QNX process that owns the
-speaker. openMHA plays the part of a third-party processing supplier on
-[QNX Sound](#where-this-fits-hearing-loss-processing-in-the-car-on-qnx-sound) (this project does not use
-QNX Sound itself); any other supplier's code gets the same protection through one small header
+speaker. openMHA stands in for a third-party processing supplier, the role such software has on
+[QNX Sound](#where-this-fits-hearing-loss-processing-in-the-car-on-qnx-sound); any other supplier's code gets the same protection through one small header
 ([`guard_client.h`](guard/guard_client.h), tried with a second processor in openMHA's place). Then it breaks it on purpose:
 
 | when this happens | what is played | measured on QNX 8.0 |
@@ -249,7 +248,7 @@ capped, and malformed tests were refused before anything was sent
   shows it per process. Averaged over 20 s on QEMU's emulated x86_64 (2 CPUs, 16 ms blocks): each
   openMHA 20.9-21.7% of one CPU, the guard 8.3-8.4%. The hot standby is the price of no gap: it doubles
   the processing's CPU ([normal](docs/results/observe-qnx.txt), [secure](docs/results/observe-secure-qnx.txt)
-  image). Emulation sets these numbers; they say what the chain costs here, not on hardware.
+  image).
 - **The guard's status** (every 500 ms: blocks, fallbacks, timing, delay, chime counters), its log, and
   `tracelogger` kernel traces of each block ([`host/trace-blocks.sh`](host/trace-blocks.sh)).
 
@@ -319,7 +318,7 @@ Three open-source tools by other entrants of this hackathon were run against the
 |---|---|---|
 | [resfuzz](https://github.com/itulo/resfuzz), a fuzzer for resource managers | in 149,918 test cases sent to `/dev/mha`: no crash, no hang, no setting past the rules; one query (`?`) held `/dev/mha` for 0.36-0.49 s, every time, while openMHA wrote out its whole configuration | `/dev/mha` refuses queries that list a whole subtree; 86,172 more test cases: slowest reply 49 ms |
 | [Sentinel](https://github.com/dropjoin/sentinel-qnx), an image configuration auditor | a root shell on the serial console of the secure image (mkqnximage's template) | removed, and the build fails if it comes back; 138 of 138 on-target checks pass |
-| [TraceLens](https://github.com/sheikh2583/QNX-Global-Hackathon), a kernel trace analyzer | during a takeover: no priority inversion, deadlock or lock contention in the chain (its two findings are in QNX's network stack); at rest, some contention inside io-snd, QNX's sound server | a lead for the virtio sound driver, not yet followed |
+| [TraceLens](https://github.com/sheikh2583/QNX-Global-Hackathon), a kernel trace analyzer | during a takeover: no priority inversion, deadlock or lock contention in the chain (its two findings are in QNX's network stack); at rest, some contention inside io-snd, QNX's sound server | a lead for tuning the virtio sound driver next |
 
 ## Measured results
 
