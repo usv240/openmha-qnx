@@ -19,7 +19,7 @@ which CI runs on every push.
 | claim | evidence | made by |
 |---|---|---|
 | Before the guard, a crash of openMHA meant 2.1-2.5 s of silence (5 of 5) | [recovery-time-before-guard.txt](docs/results/recovery-time-before-guard.txt) | [`recovery-time.sh`](target/recovery-time.sh) |
-| With the hot standby, the same kill: no change 7 times in 8, 0.11 s missing once | [recovery-time-qnx.txt](docs/results/recovery-time-qnx.txt), [recovery-tone-qnx.txt](docs/results/recovery-tone-qnx.txt) | [`recovery-time.sh`](target/recovery-time.sh) |
+| With the hot standby, the same kill: unheard 7 times in 8, the eighth back in 0.11 s | [recovery-time-qnx.txt](docs/results/recovery-time-qnx.txt), [recovery-tone-qnx.txt](docs/results/recovery-tone-qnx.txt) | [`recovery-time.sh`](target/recovery-time.sh) |
 | A hang is told from a starved process by asking the kernel, and only a hung one is stopped | [chaos-qnx.txt](docs/results/chaos-qnx.txt), [load-test-qnx.txt](docs/results/load-test-qnx.txt) | [`guard_watch.h`](guard/guard_watch.h) |
 | The car's chime still plays when both openMHAs are dead, over the fallback | [recall-modes-qnx.txt](docs/results/recall-modes-qnx.txt) | [`recall-modes.sh`](target/recall-modes.sh) |
 | The panel, the one part on the network, cannot open the sound device, and a setting outside `/dev/mha`'s limits is refused and logged | [secpol-qnx.txt](docs/results/secpol-qnx.txt), [observe-secure-qnx.txt](docs/results/observe-secure-qnx.txt) | [`hearing.policy`](target/secpol/hearing.policy), [`policy.c`](mha-resmgr/policy.c) |
