@@ -94,7 +94,7 @@ def main() -> int:
     gaps = [int(g) for g in re.findall(r"(?:kill -9 openMHA A|SIGSTOP openMHA A \(hang\)): .*nothing played for (\d+) ms",
                                        summary.read_text(encoding="utf-8") if summary.exists() else "")]
     words = {1: "once", 2: "twice"}
-    expect = [f"In {len(runs)} such faults, {unprocessed} times one 16 ms block was played"]
+    expect = [f"In all {len(runs)} such faults the speech carried on", f"one 16 ms block played unprocessed {unprocessed} times"]
     # Gaps: the per-block record's (tone rounds), and any microphone round whose byte counter came up
     # short by more than its noise during a restart (0.1 s); both count, so neither can be left out.
     rt = (ROOT / "docs/results/recovery-time-qnx.txt").read_text(encoding="utf-8")
@@ -106,7 +106,7 @@ def main() -> int:
                          summary.read_text(encoding="utf-8") if summary.exists() else "")]
     allgaps = blocks + counted
     if allgaps:
-        expect.append(f"{words.get(len(allgaps), f'{len(allgaps)} times')} the speaker's own counter came up short")
+        expect.append(f"{words.get(len(allgaps), f'{len(allgaps)} times')} a pause by the speaker's own counter")
         expect += [f"{ms / 1000:.2f} s after a {k}" for k, ms in blocks]
         expect += [f"{f'{ms / 1000:.3f}'.rstrip('0')} s after a {k}" for k, ms in counted]
     flat = " ".join(readme.split())

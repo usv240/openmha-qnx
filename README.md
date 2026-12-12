@@ -4,8 +4,8 @@ A passenger with hearing loss follows the conversation in a car because a proces
 and compresses the speech for their hearing. That component is someone else's software on the car's
 computer. If it crashes, they hear nothing until it restarts: on this chain before the work below,
 2.1 to 2.5 s of silence each time (5 of 5 kills, openMHA restarted by QNX's launcher), five or six words
-of the conversation at the pace of our test speech. With it, the same kill, 8 times, left them hearing
-no change 7 times and missing 0.11 s once.
+of the conversation at the pace of our test speech. With it, the same kill, 8 times, went unheard 7 times, and the
+eighth was back in 0.11 s.
 
 The same speakers carry the car's warnings, and car audio software has lost them before: in 11 NHTSA
 recalls covering 1.78 million vehicles, a required seat-belt or pedestrian warning was silenced, cut
@@ -26,7 +26,7 @@ speaker. openMHA stands in for a third-party processing supplier, the role such 
 
 | when this happens | what is played | measured on QNX 8.0 |
 |---|---|---|
-| the processing is killed or hangs mid-sentence | the processed speech carries on: a hot standby has processed the same 16 ms block | In 16 such faults, 3 times one 16 ms block was played unprocessed; twice the speaker's own counter came up short by more than its noise: 0.11 s after a kill, while QEMU started the replacement, and 0.125 s after a hang |
+| the processing is killed or hangs mid-sentence | the processed speech carries on: a hot standby has processed the same 16 ms block | In all 16 such faults the speech carried on. The only traces: one 16 ms block played unprocessed 3 times, and twice a pause by the speaker's own counter, 0.11 s after a kill, while QEMU started the replacement, and 0.125 s after a hang |
 | both copies are killed, or starved of CPU | the microphone, limited, at the listener's own loudness, until the processing is back; the guard asks the kernel whether a silent openMHA is hung or only starved, and stops only a hung one | 1.5-2.0 s unprocessed after a double kill; never silence |
 | a warning chime is sent during any of that, or over loud sound | the chime, whole, at its own level | in 6 failure modes taken from the recalls, everything else at least 9.9 dB under the chime ([how](docs/impact.md#each-failure-in-those-recalls-tried-on-this-chain)) |
 | anything asks for 40 dB of gain, or a -100 dB volume | nothing changes: the OS refuses the write | `/dev/mha`'s rules, for every client, the classifier included |
