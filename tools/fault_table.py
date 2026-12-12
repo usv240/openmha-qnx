@@ -95,14 +95,12 @@ def rows(root):
     out.append(("| `kill -9` of the standby", [signed(b["miss"]), span(b["fb"]), secs(b["srv"])], len(b["fb"])))
     both = fault("kill -9 both openMHAs")
     out.append(("| `kill -9` of both openMHAs", [signed(both["miss"]), secs(both["fb"]), secs(both["srv"])], len(both["fb"])))
-    out.append(('"both killed" row:', [secs(both["fb"])], len(both["fb"])))
     g = fault("kill -9 hearing-guard")
     gap = root / GAP
     quiet = [int(x) for x in UNWATCHED.findall(gap.read_text(encoding="utf-8", errors="replace"))] if gap.exists() else []
     if quiet:
         # Two measurements: nothing watching (guard-gap.sh), and recovery-time.sh's 100 ms poll beside it
         out.append(("| `kill -9` of the guard", [secs(quiet, 2), f"{secs(g['miss'], 2)} while", span(g["fb"])], len(quiet)))
-        out.append(("whose crash costs sound:", [secs(quiet, 2)], len(quiet)))
     else:
         out.append(("| `kill -9` of the guard", [secs(g["miss"], 2), span(g["fb"])], len(g["fb"])))
     io = fault("SIGABRT io-snd")

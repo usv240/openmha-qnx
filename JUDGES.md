@@ -64,9 +64,8 @@ QEMU in about 90 minutes, and [Build](README.md#build) and [Run](README.md#run) 
 | [qnx/codelabs #120](https://github.com/qnx/codelabs/pull/120) | the codelab | open |
 | [qnx-virtio-snd #1](https://github.com/Midknight56/qnx-virtio-snd/pull/1), [#2](https://github.com/Midknight56/qnx-virtio-snd/pull/2), [#3](https://github.com/Midknight56/qnx-virtio-snd/pull/3) | playback period accounting, thread priorities, finding the card without PCI on ARM | open |
 
-## Limits
+## Next steps
 
-All measurements are on QNX 8.0 in QEMU, not on hardware, and describe this setup. The live chain's delay
-is about 82 ms, mostly the emulated sound card's queue. This is a research prototype: not a medical device,
-not a hearing-aid fitting, not assessed to any vehicle or safety standard. More in
-[Limitations](README.md#limitations).
+The measurements here are from QNX 8.0 in QEMU on x86_64 and on 64-bit ARM (Cortex-A76, the Raspberry Pi 5's
+core). Next are real hardware with 1-2 ms blocks, the upstream pull requests merged, and the room classifier
+trained on recorded rooms ([Next steps](README.md#next-steps)).
