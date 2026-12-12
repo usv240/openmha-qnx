@@ -248,7 +248,7 @@ clinics use rules such as NAL-NL2 with more frequencies, and an audiologist chec
 - **CPU, from the kernel.** Every 500 ms the guard reads its own CPU time and each openMHA's (user plus
   system time of the whole process, from the `/proc` entry its watchdog already holds), and the Lab tab
   shows it per process. Averaged over 20 s on QEMU's emulated x86_64 (2 CPUs, 16 ms blocks): each
-  openMHA 23.2-24.7% of one CPU, the guard 8.7-8.9%. The hot standby is the price of no gap: it doubles
+  openMHA 20.9-21.7% of one CPU, the guard 8.3-8.4%. The hot standby is the price of no gap: it doubles
   the processing's CPU ([normal](docs/results/observe-qnx.txt), [secure](docs/results/observe-secure-qnx.txt)
   image). Emulation sets these numbers; they say what the chain costs here, not on hardware.
 - **The guard's status** (every 500 ms: blocks, fallbacks, timing, delay, chime counters), its log, and
@@ -331,9 +331,9 @@ come from the current image; the others from the build before the chime changes,
 patch 0003, none of which touch what they measure (the chime, an ARM test tolerance, the ALSA plugin the live
 chain does not use, the ARM device search); the
 kernel traces are from the evening before. The latest change, `/dev/mha` refusing queries that list a whole
-subtree ([independent checks](docs/independent-checks.md)), was checked by installing the new `/dev/mha` on the
-running x86_64 image (132 of 132 on-target checks, and a second fuzz campaign); the secure-image and ARM figures
-are from images built before it (no client here sends such a query).
+subtree ([independent checks](docs/independent-checks.md)), and the secure image without a console shell, were checked on
+x86_64 images rebuilt with them (132 of 132 on-target checks, 138 of 138 with the security policy, 11 of 11
+observability checks on each); the ARM figures are from the image before them (no client here sends such a query).
 
 All from this project's own software on QNX 8.0 in QEMU 11.1 (TCG, Windows 11 host). Emulation sets the
 timing, so these numbers describe this setup, not QNX on hardware.

@@ -1,26 +1,26 @@
-# host/observe.sh - 2026-12-11T22:50Z - QNX qnxmha 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+# host/observe.sh - 2026-12-12T00:44Z - QNX qnxmha 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
 # secure image (security policy enforced, no shell on the console)
 
 ## 1. CPU use, read from the kernel by the guard (% of one CPU, 40 samples over 20 s)
-cpu_guard_pct mean 8.7, range 7.8-9.9 over 40 samples
-cpu_openmha_pct mean 24.2, range 21.2-32.4 over 40 samples
-cpu_standby_pct mean 23.5, range 20.4-30.5 over 40 samples
+cpu_guard_pct mean 8.4, range 7.5-13.4 over 40 samples
+cpu_openmha_pct mean 21.7, range 18.1-28.4 over 40 samples
+cpu_standby_pct mean 21.3, range 18.4-24.3 over 40 samples
 PASS the guard reports the CPU use of itself, the played openMHA and the standby
 block_ms 16.0
-answer_ms 15.0
+answer_ms 10.6
 openmha_connected 2
 CPUs: 2
 
 ## 2. The system log (slog2)
 ### slog2info -b hearing_guard (last 4)
-Dec 11 22:50:52.102         hearing_guard.10858520               events      0  openMHA output again after 16 ms of fallback (1 blocks); no block was silent
-Dec 11 22:50:53.572         hearing_guard.10858520               events      0  no output from openMHA for block 3985: playing the input at 0.0 dB (the wearer's loudness), limited to 0.2
-Dec 11 22:50:53.574         hearing_guard.10858520               events      0  openMHA output again after 16 ms of fallback (1 blocks); no block was silent
-Dec 11 22:51:20.623         hearing_guard.10858520               events      0  alert from pid 18149403: chime x1, while openMHA is played
+Dec 12 00:43:58.051         hearing_guard.10637342               events      0  openMHA output again after 16 ms of fallback (1 blocks); no block was silent
+Dec 12 00:44:21.755         hearing_guard.10637342               events      0  no output from openMHA for block 3157: playing the input at 0.0 dB (the wearer's loudness), limited to 0.2
+Dec 12 00:44:21.773         hearing_guard.10637342               events      0  openMHA output again after 16 ms of fallback (1 blocks); no block was silent
+Dec 12 00:44:40.442         hearing_guard.10637342               events      0  alert from pid 17539086: chime x1, while openMHA is played
 ### slog2info -b mha_resmgr (last 3)
-Dec 11 22:50:36.690            mha_resmgr.11112450                audit      0  pid 835612 (uid 1504) changed: mha.mhachain.volume.gains=[-10 -10]
-Dec 11 22:51:20.720            mha_resmgr.11112450                audit      0  pid 15544348 (uid 1504) refused: mha.mhachain.overlapadd.mhachain.dc.gtdata = 40 is outside the allowed range [-10, 30] (line: mha.mhachain.overlapadd.mhachain.dc.gtdata=[[40 30 20];[40 30 20];[40 30 20];[40 30 20]])
-Dec 11 22:51:20.823            mha_resmgr.11112450                audit      0  pid 15544348 (uid 1504) changed: mha.mhachain.volume.gains=[-11 -11]
+Dec 12 00:44:05.585            mha_resmgr.10887200                audit      0  pid 778268 (uid 1504) changed: mha.mhachain.volume.gains=[-10 -10]
+Dec 12 00:44:40.510            mha_resmgr.10887200                audit      0  pid 15163425 (uid 1504) refused: mha.mhachain.overlapadd.mhachain.dc.gtdata = 40 is outside the allowed range [-10, 30] (line: mha.mhachain.overlapadd.mhachain.dc.gtdata=[[40 30 20];[40 30 20];[40 30 20];[40 30 20]])
+Dec 12 00:44:40.621            mha_resmgr.10887200                audit      0  pid 15163425 (uid 1504) changed: mha.mhachain.volume.gains=[-11 -11]
 PASS the guard's alert is in the system log
 PASS /dev/mha's refusal is in the system log, with the writer's process and user
 PASS /dev/mha's accepted change is in the system log, with the writer's process and user
