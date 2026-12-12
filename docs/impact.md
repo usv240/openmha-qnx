@@ -7,7 +7,7 @@ seat-belt chime through the same speakers. When that software fails, they can lo
 2.1 to 2.5 s of silence each time (5 of 5 kills, openMHA restarted by QNX's launcher;
 [results/recovery-time-before-guard.txt](results/recovery-time-before-guard.txt)): five or six words of
 the conversation at the pace of our test speech (81 words in 31.7 s, [`host/make-speech.ps1`](../host/make-speech.ps1)).
-With the guard, the same kill, 8 times, left no change 7 times and 0.11 s missing once
+With the guard, the same kill, 8 times, went unheard 7 times, and the eighth was back in 0.11 s
 ([results/recovery-time-qnx.txt](results/recovery-time-qnx.txt)).
 
 **The warnings.** Below: 11 recalls in which a car's own audio software lost a required warning, and
