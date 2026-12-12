@@ -604,6 +604,14 @@ From the host, `host/collect-results.sh` runs all of these and rewrites `docs/re
 To hear it, boot with your own speakers and microphone: `host/run-qemu.sh pa`, or `-Audio dsound` on
 Windows. Use headphones: laptop speakers next to the laptop microphone can howl.
 
+To hear a fault happen to your own voice, run `sh /data/live-demo.sh guard` and talk. Enter kills the
+openMHA you are hearing, `b` kills both, `s` hangs it, and `q` ends. After each fault it prints how much
+audio the sound card did not play (the driver's own byte counter) and what the guard played instead. It
+also records every block the guard sent to the speaker, for `host/listen.py`. `sh /data/live-demo.sh noguard`
+runs the same openMHA settings straight on the sound card, with QNX's launcher as the only repair, the way
+it was before the guard. Its first test kill on QEMU left 2.2 s unplayed. `sh /data/live-demo.sh back`
+brings back the normal chain.
+
 ## Limitations
 
 - So far it has run only in QEMU; real hardware is next.

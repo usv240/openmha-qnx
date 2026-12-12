@@ -3,7 +3,7 @@
 
     python host/listen.py guard-out.bin guard-faults.txt OUTDIR [input.raw]
 
-guard-out.bin is what target/listen-demo.sh (hearing-guard -o) recorded: every block the guard sent to
+guard-out.bin is what target/listen-demo.sh or target/live-demo.sh (hearing-guard -o) recorded: every block the guard sent to
 io-snd, with the wall-clock time it was sent and where it came from. The blocks are laid end to end, as
 the device plays them; where the record has a hole longer than three blocks (the guard itself was down,
 or io-snd was), that much silence is put in, so the WAV has the gaps the wearer would hear. Writes:
@@ -73,7 +73,8 @@ def main():
         ax.specgram(y + 1e-7, NFFT=1024, Fs=RATE, noverlap=768, cmap="magma", vmin=-130, vmax=-40)
     ax.set_ylim(0, 8000)
     ax.set_ylabel("Hz")
-    ax.set_title("What hearing-guard played while parts of the chain were killed (QNX 8.0 in QEMU; speech in place of the microphone)", fontsize=10)
+    source = "speech in place of the microphone" if inp else "live microphone"   # live-demo.sh takes have no input file
+    ax.set_title(f"What hearing-guard played while parts of the chain were killed (QNX 8.0 in QEMU; {source})", fontsize=10)
     for t, what in faults:
         ax.axvline(at(t), color="white", lw=1, ls="--")
         ax.text(at(t) + 0.15, 7600, what, color="white", fontsize=8, va="top", rotation=90)
