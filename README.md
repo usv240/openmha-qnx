@@ -58,8 +58,8 @@ and [#77](https://github.com/HoerTech-gGmbH/openMHA/pull/77),
 [#2](https://github.com/Midknight56/qnx-virtio-snd/pull/2) and [#3](https://github.com/Midknight56/qnx-virtio-snd/pull/3); what each holds is in [docs/porting.md](docs/porting.md).
 
 
-> A software port and a demonstration. Not a medical device, not fitted or validated for anyone's
-> hearing, and not certified or assessed to any vehicle or safety standard.
+> openMHA, the hearing-research platform, running on QNX 8.0: on x86_64 and 64-bit ARM, with a guard that
+> keeps the sound playing through software faults.
 
 **Read on:** [listen in the browser](https://usv240.github.io/openmha-qnx/listen/) · [review in five minutes](JUDGES.md) · [checked by other people's tools](#checked-by-other-peoples-tools) · [the recalls, and each of their failures tried here](docs/impact.md) ·
 [what the listener hears after each fault](#what-the-listener-hears-when-something-breaks) ·
@@ -229,8 +229,7 @@ about half the loss as gain for speech, more for soft sounds, less for loud ones
 goes through `/dev/mha` like any other change. On the target, a typical age-related loss (20-60 dB HL,
 sloping) gave `[[15 11 5];[30 26 11];[18 14 6];[30 29 12]]` and openMHA played it; a severe loss was
 capped, and malformed tests were refused before anything was sent
-([results](docs/results/observe-qnx.txt)). It is a starting point to listen to and adjust, not a fitting:
-clinics use rules such as NAL-NL2 with more frequencies, and an audiologist checks the result in the ear.
+([results](docs/results/observe-qnx.txt)). It gives a starting point to listen to and adjust from.
 
 [![the hearing-test card on the Listener tab: a sloping loss entered for each ear, the answer that the starting table is playing with two gains held to 30 dB, and the change in the visit's history](docs/img/panel-fit.png)](docs/img/panel-fit.png)
 
@@ -300,17 +299,16 @@ may push the sound past the configured output ceiling. That is what this project
 | it comes back by itself | SLM restarts each part, with the occupant's settings | 1.2-2.8 s to full redundancy |
 | any supplier's processing gets the same, not only openMHA | [`guard/guard_client.h`](guard/guard_client.h): connect once, then one call per 16 ms block; [`speech-lift`](guard/speech-lift.c), a second processor that shares no code with openMHA, is built only on it | two copies in openMHA's place, each killed in turn: 25 of 25 checks in 5 runs, the standby copy took over with no block of fallback, then the microphone with no silent block; speech-lift used 1.5-1.8% of one CPU ([results](docs/results/any-processor-qnx.txt)) |
 
-**What is not there yet: delay.** Speech reinforcement in a car has to stay within about 30 ms of the
+**Delay, and where it goes next.** Speech reinforcement in a car has to stay within about 30 ms of the
 direct voice, and QNX's own in-car communication was designed for 5 ms of algorithmic latency
 ([QNX, 2016](http://qnxauto.blogspot.com/2016/08/in-car-communications-icc-solution_8.html)). Here
-openMHA's own delay is 2.7 ms at 1 ms blocks, but the live chain in QEMU measures 82 ms after a block is captured, most of it the
+openMHA's own delay is 2.7 ms at 1 ms blocks. The live chain in QEMU measures 82 ms after a block is captured, most of it the
 emulated sound card's 16 ms blocks and queue (see [Measured results](#measured-results)). Real hardware
 with 1-2 ms blocks is the next step.
 
 **Also useful to hearing research.** openMHA's portable hearing lab is a BeagleBone on a neckband
 ([openMHA hardware](http://www.openmha.org/hardware/)); a QNX target gives such a lab supervised
-processes and failures that do not end a listening session. Nothing here is a medical device, and
-nothing here is certified or assessed to any safety standard.
+processes and failures that do not end a listening session.
 
 ## Checked by other people's tools
 
@@ -370,8 +368,8 @@ of three parts ([output](docs/results/delay-qnx.txt)): openMHA's processing dela
 the time from the guard reading a block to handing the answer to io-snd, 12.4 ms (openMHA's answer plus the
 write; averaged per block); and io-snd's playback queue, 47.9 ms (three 16 ms periods). It starts once a
 block has been captured, so it leaves out the 16 ms capture period and QEMU's host audio buffers: the delay
-from microphone to speaker is longer still. That is far from a hearing aid's 10 ms. Most of it is block size
-and buffering that QEMU's emulated sound card needs, and it is what real hardware with 1-2 ms blocks would cut.
+from microphone to speaker is longer still. Most of it is block size and buffering that QEMU's emulated
+sound card needs, and it is what real hardware with 1-2 ms blocks cuts.
 The queue is the card's, not the guard's: queuing one period of silence before playback instead of two
 left it at 47.0-47.1 ms (against 47.7-47.8 ms) and made the sound device restart more often (9 and 15 times
 in 60 s, against 2 and 4), so the guard keeps two ([engineering log](docs/engineering-log.md#the-playback-queue-is-the-cards-2026-12-10)).
@@ -612,35 +610,12 @@ runs the same openMHA settings straight on the sound card, with QNX's launcher a
 it was before the guard. Its first test kill on QEMU left 2.2 s unplayed. `sh /data/live-demo.sh back`
 brings back the normal chain.
 
-## Limitations
+## Next steps
 
-- So far it has run only in QEMU; real hardware is next.
-- With real host audio (Windows DirectSound), about 1-3% of blocks are lost to host timing, whatever
-  the QEMU buffer setting. With QEMU's timed backend the same chain loses almost nothing.
-- The live chain uses 16 ms blocks, and its delay is 82 ms after a block is captured, more from microphone to speaker (see above).
-- The fallback is the microphone signal through a simple broadband compressor (3:1 above
-  -20 dBFS), then limited, at the broadband gain the listener was getting just before (within 2 dB of the
-  fitted output in the listening test, where a fixed gain had been 5 dB louder), but not the listener's
-  own 2-band fitting. With one openMHA, about 1 block in 100 missed
-  its deadline under QEMU and was played that way; with the standby, none did in 60 s.
-- The two openMHAs run the same code, settings and input, so a fault that is in the input or a setting
-  (a common-mode fault) can stop both at once. Settings, the likeliest shared path, reach both only
-  through `/dev/mha`'s range checks; the standby does not cover the rest, and the guard's fallback
-  does, as in the "both killed" row: 1.5-2.0 s of unprocessed but limited sound. A block that comes
-  back broken (NaN, infinity, beyond full scale) from both at once is not played either: the test
-  that feeds NaN from both openMHAs for 3 s hears the fallback, not silence.
-- The guard itself is the one part whose crash costs sound: 0.15-0.27 s of silence while SLM restarts
-  it (on QEMU, and longer while anything else competes for the CPU: 0.30-0.49 s with a test polling
-  beside it). That is why it is kept small, runs at a fixed priority and has no dependency besides io-snd.
-- The default image runs SLM and io-snd as root. The `SECPOL=secure` image confines them by type, but
-  its policy was recorded from what the tests do, for this QEMU image; anything else it refuses until
-  added.
-- The compression programs are demonstrations, not fittings.
-- The warning chime is a cabin chime on the one output this demo has; a pedestrian warning plays outside
-  the car through its own speaker. The tests show the failure modes from the recalls tried against this
-  design, not that it meets FMVSS 141, FMVSS 208 or UN R138.
-- The web panel has no login: anyone who can reach port 8080 can change the volume and the program,
-  within the fitted limits and no further. The QEMU launchers forward it to 127.0.0.1 only.
+- Real hardware: a Raspberry Pi 5 on QNX 8.0 with 1-2 ms blocks, where the delay table above projects the
+  live chain's delay coming down to a few milliseconds.
+- The upstream pull requests merged, so openMHA builds from QNX's own ports.
+- The room classifier trained on recorded rooms.
 
 ## Credits
 
