@@ -1,0 +1,15 @@
+mha_frameworks [  PASSED  ] 13 tests.
+mha_libmha [  PASSED  ] 113 tests.
+mha_plugins_ac_mul [  PASSED  ] 22 tests.
+mha_plugins_acrec [  PASSED  ] 1 test.
+mha_plugins_altconfig [  PASSED  ] 6 tests.
+mha_plugins_dc [  PASSED  ] 2 tests.
+mha_plugins_dc_simple [  PASSED  ] 35 tests.
+mha_plugins_delay [  PASSED  ] 3 tests.
+mha_plugins_example7 [  PASSED  ] 2 tests.
+mha_plugins_fshift [  PASSED  ] 5 tests.
+mha_plugins_io [  PASSED  ] 14 tests.
+mha_plugins_overlapadd [  PASSED  ] 4 tests.
+mha_plugins_wave2spec [  PASSED  ] 3 tests.
+mha_plugins_windnoise [  PASSED  ] 10 tests.
+total: 233 tests, 14 of 14 runners passed

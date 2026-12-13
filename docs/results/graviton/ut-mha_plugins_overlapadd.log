@@ -1,0 +1,17 @@
+Running main() from gmock_main.cc
+[==========] Running 4 tests from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 4 tests from overlapadd_testing
+[ RUN      ] overlapadd_testing.scaling_rectangular_signal
+[       OK ] overlapadd_testing.scaling_rectangular_signal (0 ms)
+[ RUN      ] overlapadd_testing.scaling_noise_signal
+[       OK ] overlapadd_testing.scaling_noise_signal (1 ms)
+[ RUN      ] overlapadd_testing.individual_steps
+[       OK ] overlapadd_testing.individual_steps (0 ms)
+[ RUN      ] overlapadd_testing.manual_scaling
+[       OK ] overlapadd_testing.manual_scaling (0 ms)
+[----------] 4 tests from overlapadd_testing (2 ms total)
+
+[----------] Global test environment tear-down
+[==========] 4 tests from 1 test suite ran. (2 ms total)
+[  PASSED  ] 4 tests.

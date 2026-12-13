@@ -1,0 +1,48 @@
+Running main() from gmock_main.cc
+[==========] Running 14 tests from 4 test suites.
+[----------] Global test environment set-up.
+[----------] 5 tests from MHAIOqnxmsg
+[ RUN      ] MHAIOqnxmsg.exchanges_blocks_with_the_server_in_order
+[       OK ] MHAIOqnxmsg.exchanges_blocks_with_the_server_in_order (61 ms)
+[ RUN      ] MHAIOqnxmsg.wrong_user_stops_with_an_error_instead_of_retrying
+MHAIOqnxmsg: the server refused this user (EPERM)
+[       OK ] MHAIOqnxmsg.wrong_user_stops_with_an_error_instead_of_retrying (254 ms)
+[ RUN      ] MHAIOqnxmsg.wrong_block_size_stops_with_an_error
+MHAIOqnxmsg: the server needs a different block size or channel count (EINVAL)
+[       OK ] MHAIOqnxmsg.wrong_block_size_stops_with_an_error (50 ms)
+[ RUN      ] MHAIOqnxmsg.a_server_that_stops_replying_is_left_and_reconnected
+[       OK ] MHAIOqnxmsg.a_server_that_stops_replying_is_left_and_reconnected (1557 ms)
+[ RUN      ] MHAIOqnxmsg.stop_returns_while_the_server_is_absent
+[       OK ] MHAIOqnxmsg.stop_returns_while_the_server_is_absent (104 ms)
+[----------] 5 tests from MHAIOqnxmsg (2030 ms total)
+
+[----------] 1 test from to_int_clamped
+[ RUN      ] to_int_clamped.test_data
+[       OK ] to_int_clamped.test_data (0 ms)
+[----------] 1 test from to_int_clamped (0 ms total)
+
+[----------] 4 tests from to_int_clamped_int16_t
+[ RUN      ] to_int_clamped_int16_t.zero_nan
+[       OK ] to_int_clamped_int16_t.zero_nan (0 ms)
+[ RUN      ] to_int_clamped_int16_t.clamps_low
+[       OK ] to_int_clamped_int16_t.clamps_low (0 ms)
+[ RUN      ] to_int_clamped_int16_t.clamps_high
+[       OK ] to_int_clamped_int16_t.clamps_high (0 ms)
+[ RUN      ] to_int_clamped_int16_t.monotony
+[       OK ] to_int_clamped_int16_t.monotony (0 ms)
+[----------] 4 tests from to_int_clamped_int16_t (0 ms total)
+
+[----------] 4 tests from to_int_clamped_int32_t
+[ RUN      ] to_int_clamped_int32_t.zero_nan
+[       OK ] to_int_clamped_int32_t.zero_nan (0 ms)
+[ RUN      ] to_int_clamped_int32_t.clamps_low
+[       OK ] to_int_clamped_int32_t.clamps_low (0 ms)
+[ RUN      ] to_int_clamped_int32_t.clamps_high
+[       OK ] to_int_clamped_int32_t.clamps_high (0 ms)
+[ RUN      ] to_int_clamped_int32_t.monotony
+[       OK ] to_int_clamped_int32_t.monotony (0 ms)
+[----------] 4 tests from to_int_clamped_int32_t (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 14 tests from 4 test suites ran. (2031 ms total)
+[  PASSED  ] 14 tests.

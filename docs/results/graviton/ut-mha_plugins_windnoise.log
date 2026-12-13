@@ -1,0 +1,29 @@
+Running main() from gmock_main.cc
+[==========] Running 10 tests from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 10 tests from windnoise_testing
+[ RUN      ] windnoise_testing.has_parameter_UseChannel_LF_attenuation
+[       OK ] windnoise_testing.has_parameter_UseChannel_LF_attenuation (0 ms)
+[ RUN      ] windnoise_testing.has_parameter_tau_Lowpass
+[       OK ] windnoise_testing.has_parameter_tau_Lowpass (0 ms)
+[ RUN      ] windnoise_testing.has_parameter_LowPassCutOffFrequency
+[       OK ] windnoise_testing.has_parameter_LowPassCutOffFrequency (0 ms)
+[ RUN      ] windnoise_testing.has_parameter_LowPassFraction
+[       OK ] windnoise_testing.has_parameter_LowPassFraction (0 ms)
+[ RUN      ] windnoise_testing.has_parameter_LowPassWindGain
+[       OK ] windnoise_testing.has_parameter_LowPassWindGain (0 ms)
+[ RUN      ] windnoise_testing.has_parameter_WindNoiseDetector
+[       OK ] windnoise_testing.has_parameter_WindNoiseDetector (0 ms)
+[ RUN      ] windnoise_testing.cannot_be_prepared_for_waveform_processing
+[       OK ] windnoise_testing.cannot_be_prepared_for_waveform_processing (0 ms)
+[ RUN      ] windnoise_testing.can_be_prepared_for_spectral_processing
+[       OK ] windnoise_testing.can_be_prepared_for_spectral_processing (0 ms)
+[ RUN      ] windnoise_testing.all_configuration_variables_are_registered
+[       OK ] windnoise_testing.all_configuration_variables_are_registered (0 ms)
+[ RUN      ] windnoise_testing.runtime_parameters_from_default_values
+[       OK ] windnoise_testing.runtime_parameters_from_default_values (0 ms)
+[----------] 10 tests from windnoise_testing (1 ms total)
+
+[----------] Global test environment tear-down
+[==========] 10 tests from 1 test suite ran. (1 ms total)
+[  PASSED  ] 10 tests.

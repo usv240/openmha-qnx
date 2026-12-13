@@ -1,0 +1,35 @@
+Running main() from gmock_main.cc
+[==========] Running 13 tests from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 13 tests from server_test
+[ RUN      ] server_test.os_finds_free_port_when_port_is_0
+[       OK ] server_test.os_finds_free_port_when_port_is_0 (0 ms)
+[ RUN      ] server_test.invalid_interface_name_throws
+[       OK ] server_test.invalid_interface_name_throws (33 ms)
+[ RUN      ] server_test.two_identical_ports_throw
+[       OK ] server_test.two_identical_ports_throw (5 ms)
+[ RUN      ] server_test.can_find_free_port_of_choice_w_enough_tries
+[       OK ] server_test.can_find_free_port_of_choice_w_enough_tries (0 ms)
+[ RUN      ] server_test.canonical_ipv4_interface_choices_work
+[       OK ] server_test.canonical_ipv4_interface_choices_work (0 ms)
+[ RUN      ] server_test.canonical_ipv6_interface_choices_work
+[       OK ] server_test.canonical_ipv6_interface_choices_work (0 ms)
+[ RUN      ] server_test.client_can_connect
+[       OK ] server_test.client_can_connect (0 ms)
+[ RUN      ] server_test.server_accepts_client
+[       OK ] server_test.server_accepts_client (1001 ms)
+[ RUN      ] server_test.disallows_multiple_calls_to_run
+[       OK ] server_test.disallows_multiple_calls_to_run (1 ms)
+[ RUN      ] server_test.on_received_line_default_impl_returns_false
+[       OK ] server_test.on_received_line_default_impl_returns_false (0 ms)
+[ RUN      ] server_test.server_reads_client
+[       OK ] server_test.server_reads_client (1000 ms)
+[ RUN      ] server_test.server_answers
+[       OK ] server_test.server_answers (1000 ms)
+[ RUN      ] server_test.server_shutdown_refuses_connections
+[       OK ] server_test.server_shutdown_refuses_connections (1000 ms)
+[----------] 13 tests from server_test (4047 ms total)
+
+[----------] Global test environment tear-down
+[==========] 13 tests from 1 test suite ran. (4047 ms total)
+[  PASSED  ] 13 tests.

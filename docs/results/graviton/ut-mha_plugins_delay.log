@@ -1,0 +1,15 @@
+Running main() from gmock_main.cc
+[==========] Running 3 tests from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 3 tests from delay_testing
+[ RUN      ] delay_testing.has_parameter_delay
+[       OK ] delay_testing.has_parameter_delay (0 ms)
+[ RUN      ] delay_testing.cannot_be_prepared_for_spectral_processing
+[       OK ] delay_testing.cannot_be_prepared_for_spectral_processing (0 ms)
+[ RUN      ] delay_testing.test_delay
+[       OK ] delay_testing.test_delay (0 ms)
+[----------] 3 tests from delay_testing (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 3 tests from 1 test suite ran. (0 ms total)
+[  PASSED  ] 3 tests.

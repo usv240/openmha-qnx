@@ -1,0 +1,85 @@
+Running main() from gmock_main.cc
+[==========] Running 35 tests from 3 test suites.
+[----------] Global test environment set-up.
+[----------] 12 tests from dc_simple_testing
+[ RUN      ] dc_simple_testing.test_helper_functions
+[       OK ] dc_simple_testing.test_helper_functions (0 ms)
+[ RUN      ] dc_simple_testing.can_be_prepared_for_spectral_and_waveform_processing
+[       OK ] dc_simple_testing.can_be_prepared_for_spectral_and_waveform_processing (0 ms)
+[ RUN      ] dc_simple_testing.test_parameter_g50
+[       OK ] dc_simple_testing.test_parameter_g50 (0 ms)
+[ RUN      ] dc_simple_testing.test_parameter_g80
+[       OK ] dc_simple_testing.test_parameter_g80 (0 ms)
+[ RUN      ] dc_simple_testing.test_parameter_maxgain
+[       OK ] dc_simple_testing.test_parameter_maxgain (0 ms)
+[ RUN      ] dc_simple_testing.test_parameter_expansion_threshold
+[       OK ] dc_simple_testing.test_parameter_expansion_threshold (0 ms)
+[ RUN      ] dc_simple_testing.test_parameter_expansion_slope
+[       OK ] dc_simple_testing.test_parameter_expansion_slope (0 ms)
+[ RUN      ] dc_simple_testing.test_parameter_limiter_threshold
+[       OK ] dc_simple_testing.test_parameter_limiter_threshold (0 ms)
+[ RUN      ] dc_simple_testing.test_parameter_tau_attack
+[       OK ] dc_simple_testing.test_parameter_tau_attack (0 ms)
+[ RUN      ] dc_simple_testing.test_parameter_tau_decay
+[       OK ] dc_simple_testing.test_parameter_tau_decay (0 ms)
+[ RUN      ] dc_simple_testing.test_parameter_bypass
+[       OK ] dc_simple_testing.test_parameter_bypass (0 ms)
+[ RUN      ] dc_simple_testing.test_variable_validator
+[       OK ] dc_simple_testing.test_variable_validator (0 ms)
+[----------] 12 tests from dc_simple_testing (1 ms total)
+
+[----------] 3 tests from level_smoother_t_testing
+[ RUN      ] level_smoother_t_testing.test_level_smoother_t_wave0_attack0_decay0
+[       OK ] level_smoother_t_testing.test_level_smoother_t_wave0_attack0_decay0 (0 ms)
+[ RUN      ] level_smoother_t_testing.test_level_smoother_t_wave1_attack0_decay0
+[       OK ] level_smoother_t_testing.test_level_smoother_t_wave1_attack0_decay0 (0 ms)
+[ RUN      ] level_smoother_t_testing.test_level_smoother_t_spec0_attack0_decay0
+[       OK ] level_smoother_t_testing.test_level_smoother_t_spec0_attack0_decay0 (0 ms)
+[----------] 3 tests from level_smoother_t_testing (0 ms total)
+
+[----------] 20 tests from 30dB_40dB_65dB_85dB/level_smoother_t_filter_parametric_testing
+[ RUN      ] 30dB_40dB_65dB_85dB/level_smoother_t_filter_parametric_testing.test_level_smoother_t_max_tracker/0
+[       OK ] 30dB_40dB_65dB_85dB/level_smoother_t_filter_parametric_testing.test_level_smoother_t_max_tracker/0 (0 ms)
+[ RUN      ] 30dB_40dB_65dB_85dB/level_smoother_t_filter_parametric_testing.test_level_smoother_t_max_tracker/1
+[       OK ] 30dB_40dB_65dB_85dB/level_smoother_t_filter_parametric_testing.test_level_smoother_t_max_tracker/1 (0 ms)
+[ RUN      ] 30dB_40dB_65dB_85dB/level_smoother_t_filter_parametric_testing.test_level_smoother_t_max_tracker/2
+[       OK ] 30dB_40dB_65dB_85dB/level_smoother_t_filter_parametric_testing.test_level_smoother_t_max_tracker/2 (0 ms)
+[ RUN      ] 30dB_40dB_65dB_85dB/level_smoother_t_filter_parametric_testing.test_level_smoother_t_max_tracker/3
+[       OK ] 30dB_40dB_65dB_85dB/level_smoother_t_filter_parametric_testing.test_level_smoother_t_max_tracker/3 (0 ms)
+[ RUN      ] 30dB_40dB_65dB_85dB/level_smoother_t_filter_parametric_testing.test_level_smoother_t_decay_timeconstant/0
+[       OK ] 30dB_40dB_65dB_85dB/level_smoother_t_filter_parametric_testing.test_level_smoother_t_decay_timeconstant/0 (0 ms)
+[ RUN      ] 30dB_40dB_65dB_85dB/level_smoother_t_filter_parametric_testing.test_level_smoother_t_decay_timeconstant/1
+[       OK ] 30dB_40dB_65dB_85dB/level_smoother_t_filter_parametric_testing.test_level_smoother_t_decay_timeconstant/1 (0 ms)
+[ RUN      ] 30dB_40dB_65dB_85dB/level_smoother_t_filter_parametric_testing.test_level_smoother_t_decay_timeconstant/2
+[       OK ] 30dB_40dB_65dB_85dB/level_smoother_t_filter_parametric_testing.test_level_smoother_t_decay_timeconstant/2 (0 ms)
+[ RUN      ] 30dB_40dB_65dB_85dB/level_smoother_t_filter_parametric_testing.test_level_smoother_t_decay_timeconstant/3
+[       OK ] 30dB_40dB_65dB_85dB/level_smoother_t_filter_parametric_testing.test_level_smoother_t_decay_timeconstant/3 (0 ms)
+[ RUN      ] 30dB_40dB_65dB_85dB/level_smoother_t_filter_parametric_testing.test_level_smoother_t_attack_not_max_min_tracker/0
+[       OK ] 30dB_40dB_65dB_85dB/level_smoother_t_filter_parametric_testing.test_level_smoother_t_attack_not_max_min_tracker/0 (0 ms)
+[ RUN      ] 30dB_40dB_65dB_85dB/level_smoother_t_filter_parametric_testing.test_level_smoother_t_attack_not_max_min_tracker/1
+[       OK ] 30dB_40dB_65dB_85dB/level_smoother_t_filter_parametric_testing.test_level_smoother_t_attack_not_max_min_tracker/1 (0 ms)
+[ RUN      ] 30dB_40dB_65dB_85dB/level_smoother_t_filter_parametric_testing.test_level_smoother_t_attack_not_max_min_tracker/2
+[       OK ] 30dB_40dB_65dB_85dB/level_smoother_t_filter_parametric_testing.test_level_smoother_t_attack_not_max_min_tracker/2 (0 ms)
+[ RUN      ] 30dB_40dB_65dB_85dB/level_smoother_t_filter_parametric_testing.test_level_smoother_t_attack_not_max_min_tracker/3
+[       OK ] 30dB_40dB_65dB_85dB/level_smoother_t_filter_parametric_testing.test_level_smoother_t_attack_not_max_min_tracker/3 (0 ms)
+[ RUN      ] 30dB_40dB_65dB_85dB/level_smoother_t_filter_parametric_testing.test_level_smoother_t_attack_low_pass/0
+[       OK ] 30dB_40dB_65dB_85dB/level_smoother_t_filter_parametric_testing.test_level_smoother_t_attack_low_pass/0 (0 ms)
+[ RUN      ] 30dB_40dB_65dB_85dB/level_smoother_t_filter_parametric_testing.test_level_smoother_t_attack_low_pass/1
+[       OK ] 30dB_40dB_65dB_85dB/level_smoother_t_filter_parametric_testing.test_level_smoother_t_attack_low_pass/1 (0 ms)
+[ RUN      ] 30dB_40dB_65dB_85dB/level_smoother_t_filter_parametric_testing.test_level_smoother_t_attack_low_pass/2
+[       OK ] 30dB_40dB_65dB_85dB/level_smoother_t_filter_parametric_testing.test_level_smoother_t_attack_low_pass/2 (0 ms)
+[ RUN      ] 30dB_40dB_65dB_85dB/level_smoother_t_filter_parametric_testing.test_level_smoother_t_attack_low_pass/3
+[       OK ] 30dB_40dB_65dB_85dB/level_smoother_t_filter_parametric_testing.test_level_smoother_t_attack_low_pass/3 (0 ms)
+[ RUN      ] 30dB_40dB_65dB_85dB/level_smoother_t_filter_parametric_testing.test_level_smoother_t_attack_timeconstant/0
+[       OK ] 30dB_40dB_65dB_85dB/level_smoother_t_filter_parametric_testing.test_level_smoother_t_attack_timeconstant/0 (0 ms)
+[ RUN      ] 30dB_40dB_65dB_85dB/level_smoother_t_filter_parametric_testing.test_level_smoother_t_attack_timeconstant/1
+[       OK ] 30dB_40dB_65dB_85dB/level_smoother_t_filter_parametric_testing.test_level_smoother_t_attack_timeconstant/1 (0 ms)
+[ RUN      ] 30dB_40dB_65dB_85dB/level_smoother_t_filter_parametric_testing.test_level_smoother_t_attack_timeconstant/2
+[       OK ] 30dB_40dB_65dB_85dB/level_smoother_t_filter_parametric_testing.test_level_smoother_t_attack_timeconstant/2 (0 ms)
+[ RUN      ] 30dB_40dB_65dB_85dB/level_smoother_t_filter_parametric_testing.test_level_smoother_t_attack_timeconstant/3
+[       OK ] 30dB_40dB_65dB_85dB/level_smoother_t_filter_parametric_testing.test_level_smoother_t_attack_timeconstant/3 (0 ms)
+[----------] 20 tests from 30dB_40dB_65dB_85dB/level_smoother_t_filter_parametric_testing (6 ms total)
+
+[----------] Global test environment tear-down
+[==========] 35 tests from 3 test suites ran. (7 ms total)
+[  PASSED  ] 35 tests.

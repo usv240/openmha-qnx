@@ -1,0 +1,15 @@
+Running main() from gmock_main.cc
+[==========] Running 3 tests from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 3 tests from wave2spec_testing
+[ RUN      ] wave2spec_testing.scaling
+[       OK ] wave2spec_testing.scaling (0 ms)
+[ RUN      ] wave2spec_testing.ac_variables
+[       OK ] wave2spec_testing.ac_variables (0 ms)
+[ RUN      ] wave2spec_testing.zeropadding_distribution
+[       OK ] wave2spec_testing.zeropadding_distribution (0 ms)
+[----------] 3 tests from wave2spec_testing (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 3 tests from 1 test suite ran. (0 ms total)
+[  PASSED  ] 3 tests.

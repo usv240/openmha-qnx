@@ -1,0 +1,329 @@
+Running main() from gmock_main.cc
+[==========] Running 113 tests from 32 test suites.
+[----------] Global test environment set-up.
+[----------] 5 tests from comm_var_map_t
+[ RUN      ] comm_var_map_t.string_literals_are_available
+[       OK ] comm_var_map_t.string_literals_are_available (0 ms)
+[ RUN      ] comm_var_map_t.is_prepared
+[       OK ] comm_var_map_t.is_prepared (0 ms)
+[ RUN      ] comm_var_map_t.has_key_insert_erase_while_unprepared
+[       OK ] comm_var_map_t.has_key_insert_erase_while_unprepared (0 ms)
+[ RUN      ] comm_var_map_t.insert_erase_disallowed_while_prepared
+[       OK ] comm_var_map_t.insert_erase_disallowed_while_prepared (0 ms)
+[ RUN      ] comm_var_map_t.retrieve_get_entries_size
+[       OK ] comm_var_map_t.retrieve_get_entries_size (0 ms)
+[----------] 5 tests from comm_var_map_t (0 ms total)
+
+[----------] 5 tests from algo_comm_class_t
+[ RUN      ] algo_comm_class_t.insert_var_remove_var
+[       OK ] algo_comm_class_t.insert_var_remove_var (0 ms)
+[ RUN      ] algo_comm_class_t.get_var_int
+[       OK ] algo_comm_class_t.get_var_int (0 ms)
+[ RUN      ] algo_comm_class_t.get_var_float
+[       OK ] algo_comm_class_t.get_var_float (0 ms)
+[ RUN      ] algo_comm_class_t.get_var_double
+[       OK ] algo_comm_class_t.get_var_double (0 ms)
+[ RUN      ] algo_comm_class_t.get_var_vfloat
+[       OK ] algo_comm_class_t.get_var_vfloat (0 ms)
+[----------] 5 tests from algo_comm_class_t (0 ms total)
+
+[----------] 1 test from ac2matrix_t
+[ RUN      ] ac2matrix_t.insert
+[       OK ] ac2matrix_t.insert (0 ms)
+[----------] 1 test from ac2matrix_t (0 ms total)
+
+[----------] 1 test from acspace2matrix_t
+[ RUN      ] acspace2matrix_t.constructor_insert
+[       OK ] acspace2matrix_t.constructor_insert (0 ms)
+[----------] 1 test from acspace2matrix_t (0 ms total)
+
+[----------] 4 tests from MHA_Error
+[ RUN      ] MHA_Error.helper_function_digits_computes_correct_number_of_decimal_digits
+[       OK ] MHA_Error.helper_function_digits_computes_correct_number_of_decimal_digits (0 ms)
+[ RUN      ] MHA_Error.MHA_Error_is_a_subclass_of_std_exception
+[       OK ] MHA_Error.MHA_Error_is_a_subclass_of_std_exception (0 ms)
+[ RUN      ] MHA_Error.snprintf_required_length_computes_correct_length
+[       OK ] MHA_Error.snprintf_required_length_computes_correct_length (0 ms)
+[ RUN      ] MHA_Error.format_string_conversions
+[       OK ] MHA_Error.format_string_conversions (0 ms)
+[----------] 4 tests from MHA_Error (0 ms total)
+
+[----------] 1 test from fspacing_t
+[ RUN      ] fspacing_t.error_message_on_edge_frequency_0_in_log_mode
+(mha_fftfb) In edge frequency mode, an edge frequency of 0 Hz translates to -Inf on the logarithmic scales, which prevents reasonable filter shape computation.  Choose either non-zero edge frequencies, or a non-logarithmic frequency scale, or center frequency mode for the filterbank.
+[       OK ] fspacing_t.error_message_on_edge_frequency_0_in_log_mode (0 ms)
+[----------] 1 test from fspacing_t (0 ms total)
+
+[----------] 6 tests from Test_mha_fifo_t
+[ RUN      ] Test_mha_fifo_t.overflow_protection
+[       OK ] Test_mha_fifo_t.overflow_protection (0 ms)
+[ RUN      ] Test_mha_fifo_t.test_size_0
+[       OK ] Test_mha_fifo_t.test_size_0 (0 ms)
+[ RUN      ] Test_mha_fifo_t.test_size_1
+[       OK ] Test_mha_fifo_t.test_size_1 (0 ms)
+[ RUN      ] Test_mha_fifo_t.test_available_space_20
+[       OK ] Test_mha_fifo_t.test_available_space_20 (0 ms)
+[ RUN      ] Test_mha_fifo_t.test_size_200
+[       OK ] Test_mha_fifo_t.test_size_200 (0 ms)
+[ RUN      ] Test_mha_fifo_t.test_placement_new
+[       OK ] Test_mha_fifo_t.test_placement_new (0 ms)
+[----------] 6 tests from Test_mha_fifo_t (0 ms total)
+
+[----------] 1 test from Test_mha_fifo_lf_t
+[ RUN      ] Test_mha_fifo_lf_t.mha_fifo_lf_t
+[       OK ] Test_mha_fifo_lf_t.mha_fifo_lf_t (339 ms)
+[----------] 1 test from Test_mha_fifo_lf_t (339 ms total)
+
+[----------] 5 tests from Test_mha_drifter_fifo_t
+[ RUN      ] Test_mha_drifter_fifo_t.test_constructor
+[       OK ] Test_mha_drifter_fifo_t.test_constructor (0 ms)
+[ RUN      ] Test_mha_drifter_fifo_t.test_startup_write_first
+[       OK ] Test_mha_drifter_fifo_t.test_startup_write_first (0 ms)
+[ RUN      ] Test_mha_drifter_fifo_t.test_startup_read_first
+[       OK ] Test_mha_drifter_fifo_t.test_startup_read_first (0 ms)
+[ RUN      ] Test_mha_drifter_fifo_t.test_overrun
+[       OK ] Test_mha_drifter_fifo_t.test_overrun (0 ms)
+[ RUN      ] Test_mha_drifter_fifo_t.test_underrun
+[       OK ] Test_mha_drifter_fifo_t.test_underrun (0 ms)
+[----------] 5 tests from Test_mha_drifter_fifo_t (0 ms total)
+
+[----------] 1 test from Test_mha_fifo_lw_t
+[ RUN      ] Test_mha_fifo_lw_t.test_blocksize_adaptation
+[       OK ] Test_mha_fifo_lw_t.test_blocksize_adaptation (12 ms)
+[----------] 1 test from Test_mha_fifo_lw_t (12 ms total)
+
+[----------] 1 test from Test_mha_dblbuf_t
+[ RUN      ] Test_mha_dblbuf_t.test_blocksize_adaptation
+[       OK ] Test_mha_dblbuf_t.test_blocksize_adaptation (15 ms)
+[----------] 1 test from Test_mha_dblbuf_t (15 ms total)
+
+[----------] 6 tests from Test_mha_rt_fifo_t
+[ RUN      ] Test_mha_rt_fifo_t.test_initial_state
+[       OK ] Test_mha_rt_fifo_t.test_initial_state (0 ms)
+[ RUN      ] Test_mha_rt_fifo_t.test_push
+[       OK ] Test_mha_rt_fifo_t.test_push (0 ms)
+[ RUN      ] Test_mha_rt_fifo_t.test_poll
+[       OK ] Test_mha_rt_fifo_t.test_poll (0 ms)
+[ RUN      ] Test_mha_rt_fifo_t.test_poll_1
+[       OK ] Test_mha_rt_fifo_t.test_poll_1 (0 ms)
+[ RUN      ] Test_mha_rt_fifo_t.test_remove_abandonned
+[       OK ] Test_mha_rt_fifo_t.test_remove_abandonned (0 ms)
+[ RUN      ] Test_mha_rt_fifo_t.test_remove_all
+[       OK ] Test_mha_rt_fifo_t.test_remove_all (0 ms)
+[----------] 6 tests from Test_mha_rt_fifo_t (0 ms total)
+
+[----------] 2 tests from make_friendly_number
+[ RUN      ] make_friendly_number.real_types
+[       OK ] make_friendly_number.real_types (0 ms)
+[ RUN      ] make_friendly_number.complex_types
+[       OK ] make_friendly_number.complex_types (0 ms)
+[----------] 2 tests from make_friendly_number (0 ms total)
+
+[----------] 1 test from fir_lp
+[ RUN      ] fir_lp.ctor
+[       OK ] fir_lp.ctor (2 ms)
+[----------] 1 test from fir_lp (2 ms total)
+
+[----------] 7 tests from polyphase_resampling_t
+[ RUN      ] polyphase_resampling_t.buffer_space
+[       OK ] polyphase_resampling_t.buffer_space (0 ms)
+[ RUN      ] polyphase_resampling_t.compute_interpolation_decimation_factors
+[       OK ] polyphase_resampling_t.compute_interpolation_decimation_factors (0 ms)
+[ RUN      ] polyphase_resampling_t.write
+[       OK ] polyphase_resampling_t.write (0 ms)
+[ RUN      ] polyphase_resampling_t.level
+[       OK ] polyphase_resampling_t.level (0 ms)
+[ RUN      ] polyphase_resampling_t.filter
+[       OK ] polyphase_resampling_t.filter (0 ms)
+[ RUN      ] polyphase_resampling_t.filter_underflow
+[       OK ] polyphase_resampling_t.filter_underflow (0 ms)
+[ RUN      ] polyphase_resampling_t.readable_frames
+[       OK ] polyphase_resampling_t.readable_frames (0 ms)
+[----------] 7 tests from polyphase_resampling_t (1 ms total)
+
+[----------] 4 tests from o1flt_maxtrack_t
+[ RUN      ] o1flt_maxtrack_t.pass_max
+[       OK ] o1flt_maxtrack_t.pass_max (0 ms)
+[ RUN      ] o1flt_maxtrack_t.decay_one_sample
+[       OK ] o1flt_maxtrack_t.decay_one_sample (0 ms)
+[ RUN      ] o1flt_maxtrack_t.decay_some_samples
+[       OK ] o1flt_maxtrack_t.decay_some_samples (0 ms)
+[ RUN      ] o1flt_maxtrack_t.decay_many_samples
+[       OK ] o1flt_maxtrack_t.decay_many_samples (0 ms)
+[----------] 4 tests from o1flt_maxtrack_t (0 ms total)
+
+[----------] 5 tests from mha_os
+[ RUN      ] mha_os.mha_hasenv
+[       OK ] mha_os.mha_hasenv (0 ms)
+[ RUN      ] mha_os.mha_setenv_delenv
+[       OK ] mha_os.mha_setenv_delenv (0 ms)
+[ RUN      ] mha_os.mha_getenv
+[       OK ] mha_os.mha_getenv (0 ms)
+[ RUN      ] mha_os.mha_stash_environment_variable_t_hide_existing
+[       OK ] mha_os.mha_stash_environment_variable_t_hide_existing (0 ms)
+[ RUN      ] mha_os.mha_stash_environment_variable_t_hide_nonexisting
+[       OK ] mha_os.mha_stash_environment_variable_t_hide_nonexisting (0 ms)
+[----------] 5 tests from mha_os (0 ms total)
+
+[----------] 2 tests from mha_parser
+[ RUN      ] mha_parser.insert_2_subparsers_with_same_name_fails
+[       OK ] mha_parser.insert_2_subparsers_with_same_name_fails (0 ms)
+[ RUN      ] mha_parser.num_brackets
+[       OK ] mha_parser.num_brackets (0 ms)
+[----------] 2 tests from mha_parser (0 ms total)
+
+[----------] 6 tests from Test_mha_plugin_rtcfg_t
+[ RUN      ] Test_mha_plugin_rtcfg_t.test_initial_state
+[       OK ] Test_mha_plugin_rtcfg_t.test_initial_state (0 ms)
+[ RUN      ] Test_mha_plugin_rtcfg_t.test_push_config
+[       OK ] Test_mha_plugin_rtcfg_t.test_push_config (0 ms)
+[ RUN      ] Test_mha_plugin_rtcfg_t.test_poll_config
+[       OK ] Test_mha_plugin_rtcfg_t.test_poll_config (0 ms)
+[ RUN      ] Test_mha_plugin_rtcfg_t.test_peek_config
+[       OK ] Test_mha_plugin_rtcfg_t.test_peek_config (0 ms)
+[ RUN      ] Test_mha_plugin_rtcfg_t.test_cleanup_unused_cfg
+[       OK ] Test_mha_plugin_rtcfg_t.test_cleanup_unused_cfg (0 ms)
+[ RUN      ] Test_mha_plugin_rtcfg_t.test_remove_all_cfg
+[       OK ] Test_mha_plugin_rtcfg_t.test_remove_all_cfg (0 ms)
+[----------] 6 tests from Test_mha_plugin_rtcfg_t (0 ms total)
+
+[----------] 5 tests from ringbuffer_t
+[ RUN      ] ringbuffer_t.initial_filling
+[       OK ] ringbuffer_t.initial_filling (0 ms)
+[ RUN      ] ringbuffer_t.impossible_prefill
+[       OK ] ringbuffer_t.impossible_prefill (0 ms)
+[ RUN      ] ringbuffer_t.write
+[       OK ] ringbuffer_t.write (0 ms)
+[ RUN      ] ringbuffer_t.discard
+[       OK ] ringbuffer_t.discard (0 ms)
+[ RUN      ] ringbuffer_t.wrap_bug
+[       OK ] ringbuffer_t.wrap_bug (0 ms)
+[----------] 5 tests from ringbuffer_t (0 ms total)
+
+[----------] 3 tests from blockprocessing_polyphase_resampling_t
+[ RUN      ] blockprocessing_polyphase_resampling_t.test_44100_17400_512_64
+[       OK ] blockprocessing_polyphase_resampling_t.test_44100_17400_512_64 (5 ms)
+[ RUN      ] blockprocessing_polyphase_resampling_t.test_44100_17400_512_64_roundtrip
+[       OK ] blockprocessing_polyphase_resampling_t.test_44100_17400_512_64_roundtrip (11 ms)
+[ RUN      ] blockprocessing_polyphase_resampling_t.test_48k_16k_64_20_roundtrip
+[       OK ] blockprocessing_polyphase_resampling_t.test_48k_16k_64_20_roundtrip (5 ms)
+[----------] 3 tests from blockprocessing_polyphase_resampling_t (22 ms total)
+
+[----------] 13 tests from mha_signal_helper_functions
+[ RUN      ] mha_signal_helper_functions.for_each
+[       OK ] mha_signal_helper_functions.for_each (0 ms)
+[ RUN      ] mha_signal_helper_functions.lin2db
+[       OK ] mha_signal_helper_functions.lin2db (0 ms)
+[ RUN      ] mha_signal_helper_functions.db2lin
+[       OK ] mha_signal_helper_functions.db2lin (0 ms)
+[ RUN      ] mha_signal_helper_functions.sq2db
+[       OK ] mha_signal_helper_functions.sq2db (0 ms)
+[ RUN      ] mha_signal_helper_functions.db2sq
+[       OK ] mha_signal_helper_functions.db2sq (0 ms)
+[ RUN      ] mha_signal_helper_functions.pa2dbspl
+[       OK ] mha_signal_helper_functions.pa2dbspl (0 ms)
+[ RUN      ] mha_signal_helper_functions.dbspl2pa
+[       OK ] mha_signal_helper_functions.dbspl2pa (0 ms)
+[ RUN      ] mha_signal_helper_functions.pa22dbspl
+[       OK ] mha_signal_helper_functions.pa22dbspl (0 ms)
+[ RUN      ] mha_signal_helper_functions.dbspl2pa2
+[       OK ] mha_signal_helper_functions.dbspl2pa2 (0 ms)
+[ RUN      ] mha_signal_helper_functions.smp2sec
+[       OK ] mha_signal_helper_functions.smp2sec (0 ms)
+[ RUN      ] mha_signal_helper_functions.sec2smp
+[       OK ] mha_signal_helper_functions.sec2smp (0 ms)
+[ RUN      ] mha_signal_helper_functions.freq2bin
+[       OK ] mha_signal_helper_functions.freq2bin (0 ms)
+[ RUN      ] mha_signal_helper_functions.bin2freq
+[       OK ] mha_signal_helper_functions.bin2freq (0 ms)
+[----------] 13 tests from mha_signal_helper_functions (0 ms total)
+
+[----------] 3 tests from MHATableLookup_xy_linear_interpolation
+[ RUN      ] MHATableLookup_xy_linear_interpolation.values_at_mesh_points
+[       OK ] MHATableLookup_xy_linear_interpolation.values_at_mesh_points (0 ms)
+[ RUN      ] MHATableLookup_xy_linear_interpolation.interpolate_between_mesh_points
+[       OK ] MHATableLookup_xy_linear_interpolation.interpolate_between_mesh_points (0 ms)
+[ RUN      ] MHATableLookup_xy_linear_interpolation.table_extrapolates
+[       OK ] MHATableLookup_xy_linear_interpolation.table_extrapolates (0 ms)
+[----------] 3 tests from MHATableLookup_xy_linear_interpolation (0 ms total)
+
+[----------] 3 tests from MHATableLookup_xy_log_interpolation
+[ RUN      ] MHATableLookup_xy_log_interpolation.values_at_mesh_points
+[       OK ] MHATableLookup_xy_log_interpolation.values_at_mesh_points (0 ms)
+[ RUN      ] MHATableLookup_xy_log_interpolation.interpolate_between_mesh_points
+[       OK ] MHATableLookup_xy_log_interpolation.interpolate_between_mesh_points (0 ms)
+[ RUN      ] MHATableLookup_xy_log_interpolation.table_extrapolates
+[       OK ] MHATableLookup_xy_log_interpolation.table_extrapolates (0 ms)
+[----------] 3 tests from MHATableLookup_xy_log_interpolation (0 ms total)
+
+[----------] 3 tests from MHATableLookup_linear_table
+[ RUN      ] MHATableLookup_linear_table.values_at_mesh_points
+[       OK ] MHATableLookup_linear_table.values_at_mesh_points (0 ms)
+[ RUN      ] MHATableLookup_linear_table.interpolate_between_mesh_points
+[       OK ] MHATableLookup_linear_table.interpolate_between_mesh_points (0 ms)
+[ RUN      ] MHATableLookup_linear_table.table_extrapolates
+[       OK ] MHATableLookup_linear_table.table_extrapolates (0 ms)
+[----------] 3 tests from MHATableLookup_linear_table (0 ms total)
+
+[----------] 7 tests from xy_table_t
+[ RUN      ] xy_table_t.lookup_InRange
+[       OK ] xy_table_t.lookup_InRange (0 ms)
+[ RUN      ] xy_table_t.test_interp_InRange
+[       OK ] xy_table_t.test_interp_InRange (0 ms)
+[ RUN      ] xy_table_t.test_lookup_OutOfRange
+[       OK ] xy_table_t.test_lookup_OutOfRange (0 ms)
+[ RUN      ] xy_table_t.test_interp_OutOfRange
+[       OK ] xy_table_t.test_interp_OutOfRange (0 ms)
+[ RUN      ] xy_table_t.test_interp_SingleEntry
+[       OK ] xy_table_t.test_interp_SingleEntry (0 ms)
+[ RUN      ] xy_table_t.test_interp_NonMonotonicInsertion
+[       OK ] xy_table_t.test_interp_NonMonotonicInsertion (0 ms)
+[ RUN      ] xy_table_t.test_interp_XFun
+[       OK ] xy_table_t.test_interp_XFun (0 ms)
+[----------] 7 tests from xy_table_t (0 ms total)
+
+[----------] 3 tests from is_multiple_of
+[ RUN      ] is_multiple_of.int_zero_and_int_max
+[       OK ] is_multiple_of.int_zero_and_int_max (0 ms)
+[ RUN      ] is_multiple_of.true
+[       OK ] is_multiple_of.true (0 ms)
+[ RUN      ] is_multiple_of.false
+[       OK ] is_multiple_of.false (0 ms)
+[----------] 3 tests from is_multiple_of (0 ms total)
+
+[----------] 3 tests from is_power_of_two
+[ RUN      ] is_power_of_two.int_zero_and_int_max
+[       OK ] is_power_of_two.int_zero_and_int_max (0 ms)
+[ RUN      ] is_power_of_two.true
+[       OK ] is_power_of_two.true (0 ms)
+[ RUN      ] is_power_of_two.false
+[       OK ] is_power_of_two.false (0 ms)
+[----------] 3 tests from is_power_of_two (0 ms total)
+
+[----------] 1 test from strip
+[ RUN      ] strip.strip
+[       OK ] strip.strip (0 ms)
+[----------] 1 test from strip (0 ms total)
+
+[----------] 1 test from spl2hl
+[ RUN      ] spl2hl.spl2hl
+[       OK ] spl2hl.spl2hl (0 ms)
+[----------] 1 test from spl2hl (0 ms total)
+
+[----------] 2 tests from is_denormal
+[ RUN      ] is_denormal.real
+[       OK ] is_denormal.real (0 ms)
+[ RUN      ] is_denormal.complex
+[       OK ] is_denormal.complex (0 ms)
+[----------] 2 tests from is_denormal (0 ms total)
+
+[----------] 2 tests from InstantiationName/test_underflow_t
+[ RUN      ] InstantiationName/test_underflow_t.can_read_available_samples_but_not_more/0
+[       OK ] InstantiationName/test_underflow_t.can_read_available_samples_but_not_more/0 (0 ms)
+[ RUN      ] InstantiationName/test_underflow_t.can_read_available_samples_but_not_more/1
+[       OK ] InstantiationName/test_underflow_t.can_read_available_samples_but_not_more/1 (0 ms)
+[----------] 2 tests from InstantiationName/test_underflow_t (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 113 tests from 32 test suites ran. (396 ms total)
+[  PASSED  ] 113 tests.

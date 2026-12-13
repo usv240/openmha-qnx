@@ -45,7 +45,8 @@ over from the killed and the hung openMHA.
 
 [![ci](https://github.com/usv240/openmha-qnx/actions/workflows/ci.yml/badge.svg)](https://github.com/usv240/openmha-qnx/actions/workflows/ci.yml)
 **The port.** openMHA on QNX 8.0, with 11 patches, built from a fresh clone with one command for x86_64 and
-64-bit ARM: all 233 unit tests of the 14 openMHA test runners that build for QNX pass on both, as do 132
+64-bit ARM: all 233 unit tests of the 14 openMHA test runners that build for QNX pass on both, and on
+real ARM hardware ([QNX on AWS Graviton3](docs/results/graviton)), as do 132
 on-target checks, and 138 on the image with a QNX security policy enforced. Category: **Open-Source
 Contribution & Ports**, plus a [codelab](https://usv240.github.io/openmha-qnx/qnx-audio-qemu/)
 ([source](codelab/qnx-audio-qemu.md)). It fills a gap: of the 153 ports in qnx-ports/build-files on
@@ -360,10 +361,11 @@ Soft sounds get more gain than loud ones, and the output never passes the ceilin
 Hearing aids aim for a total delay of about 10 ms or less, which the processing reaches from 2 ms
 blocks down. The live chain uses 16 ms blocks, because shorter blocks drop audio under QEMU's emulated
 sound card ([engineering log](docs/engineering-log.md#block-size)); on hardware the target is 1-2 ms.
-Processing speed under emulation is in [`file-timing-qnx.txt`](docs/results/file-timing-qnx.txt): 4.0
-times real time at 16 ms blocks and 1.0 times at 1 ms blocks in the latest run, which ran beside the
-live chain's two openMHAs on QEMU's two emulated CPUs (it varies by up to about 1x between runs; see the
-engineering log).
+**On real ARM hardware** (QNX OS 8.0.5 on AWS Graviton3, the same build and test script;
+[record](docs/results/graviton)): the chain runs **115 times faster than real time at 16 ms blocks and
+43 times at 1 ms blocks**, and every level, ceiling and delay figure matches the emulator's at all four
+block sizes. All 233 unit tests pass there too. Under emulation, beside the live chain's
+two openMHAs, the figures are in [`file-timing-qnx.txt`](docs/results/file-timing-qnx.txt).
 
 **Delay through the live chain** ([`delay-test.sh`](target/delay-test.sh): the guard puts clicks into the
 blocks it has captured, in place of the microphone, and finds them in openMHA's output): **82 ms**, the sum
@@ -561,8 +563,9 @@ the system-log, accounting and hearing-test checks (11 of 11, [record](docs/resu
 the second supplier's processing in openMHA's place (25 of 25 in 5 runs, [record](docs/results/any-processor-aarch64le.txt)). Two fixes
 were needed, both found by that first run: the driver now finds the sound card in virtio-mmio slots, since
 QNX has no PCI for `virt` (driver patch 0003), and one openMHA test allowed too little for ARM's fused
-multiply-add (openMHA patch 0010). ARM ran under emulation (QEMU TCG on a PC), so the timings in this
-README are from x86_64 only.
+multiply-add (openMHA patch 0010). The same ARM build then ran on real hardware, QNX OS 8.0.5 on AWS
+Graviton3: 233 of 233 unit tests, and the hearing-aid chain 43 to 115 times faster than real time from
+1 ms to 16 ms blocks, with the same level, ceiling and delay figures as the emulator ([record](docs/results/graviton)).
 
 ## Run
 

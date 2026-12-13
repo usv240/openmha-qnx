@@ -1,0 +1,59 @@
+Running main() from gmock_main.cc
+[==========] Running 22 tests from 3 test suites.
+[----------] Global test environment set-up.
+[----------] 1 test from enum_arg_type_t
+[ RUN      ] enum_arg_type_t.test_values_differ_from_each_other
+[       OK ] enum_arg_type_t.test_values_differ_from_each_other (0 ms)
+[----------] 1 test from enum_arg_type_t (0 ms total)
+
+[----------] 1 test from enum_val_type_t
+[ RUN      ] enum_val_type_t.test_values_differ_from_each_other
+[       OK ] enum_val_type_t.test_values_differ_from_each_other (0 ms)
+[----------] 1 test from enum_val_type_t (0 ms total)
+
+[----------] 20 tests from test_ac_mul_t
+[ RUN      ] test_ac_mul_t.test_state_after_constructor
+[       OK ] test_ac_mul_t.test_state_after_constructor (0 ms)
+[ RUN      ] test_ac_mul_t.prepare_does_not_change_signal_dimensions
+[       OK ] test_ac_mul_t.prepare_does_not_change_signal_dimensions (0 ms)
+[ RUN      ] test_ac_mul_t.prepare_with_nonexisting_first_ac_variable_fails
+[       OK ] test_ac_mul_t.prepare_with_nonexisting_first_ac_variable_fails (0 ms)
+[ RUN      ] test_ac_mul_t.prepare_with_nonexisting_second_ac_variable_fails
+[       OK ] test_ac_mul_t.prepare_with_nonexisting_second_ac_variable_fails (0 ms)
+[ RUN      ] test_ac_mul_t.prepare_with_mismatching_ac_sizes_fails
+[       OK ] test_ac_mul_t.prepare_with_mismatching_ac_sizes_fails (0 ms)
+[ RUN      ] test_ac_mul_t.prepare_with_invalid_expression_fails
+[       OK ] test_ac_mul_t.prepare_with_invalid_expression_fails (0 ms)
+[ RUN      ] test_ac_mul_t.prepare_real_real_succeeds
+[       OK ] test_ac_mul_t.prepare_real_real_succeeds (0 ms)
+[ RUN      ] test_ac_mul_t.prepare_real_squaring_succeeds
+[       OK ] test_ac_mul_t.prepare_real_squaring_succeeds (0 ms)
+[ RUN      ] test_ac_mul_t.prepare_real_complex_succeeds
+[       OK ] test_ac_mul_t.prepare_real_complex_succeeds (0 ms)
+[ RUN      ] test_ac_mul_t.prepare_complex_real_succeeds
+[       OK ] test_ac_mul_t.prepare_complex_real_succeeds (0 ms)
+[ RUN      ] test_ac_mul_t.prepare_complex_complex_succeeds
+[       OK ] test_ac_mul_t.prepare_complex_complex_succeeds (0 ms)
+[ RUN      ] test_ac_mul_t.prepare_complex_squaring_succeeds
+[       OK ] test_ac_mul_t.prepare_complex_squaring_succeeds (0 ms)
+[ RUN      ] test_ac_mul_t.prepare_multiply_nonfloat_fails
+[       OK ] test_ac_mul_t.prepare_multiply_nonfloat_fails (0 ms)
+[ RUN      ] test_ac_mul_t.process_real_real
+[       OK ] test_ac_mul_t.process_real_real (0 ms)
+[ RUN      ] test_ac_mul_t.process_real_squaring
+[       OK ] test_ac_mul_t.process_real_squaring (0 ms)
+[ RUN      ] test_ac_mul_t.process_real_complex
+[       OK ] test_ac_mul_t.process_real_complex (0 ms)
+[ RUN      ] test_ac_mul_t.process_complex_real
+[       OK ] test_ac_mul_t.process_complex_real (0 ms)
+[ RUN      ] test_ac_mul_t.process_complex_complex
+[       OK ] test_ac_mul_t.process_complex_complex (0 ms)
+[ RUN      ] test_ac_mul_t.process_complex_squaring
+[       OK ] test_ac_mul_t.process_complex_squaring (0 ms)
+[ RUN      ] test_ac_mul_t.process_reinserts_result_acvariable
+[       OK ] test_ac_mul_t.process_reinserts_result_acvariable (0 ms)
+[----------] 20 tests from test_ac_mul_t (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 22 tests from 3 test suites ran. (0 ms total)
+[  PASSED  ] 22 tests.

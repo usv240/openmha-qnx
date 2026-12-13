@@ -1,0 +1,19 @@
+Running main() from gmock_main.cc
+[==========] Running 5 tests from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 5 tests from fft_find_bin
+[ RUN      ] fft_find_bin.dc_and_nyguist
+[       OK ] fft_find_bin.dc_and_nyguist (0 ms)
+[ RUN      ] fft_find_bin.linearity
+[       OK ] fft_find_bin.linearity (0 ms)
+[ RUN      ] fft_find_bin.symmetry
+[       OK ] fft_find_bin.symmetry (0 ms)
+[ RUN      ] fft_find_bin.rounding
+[       OK ] fft_find_bin.rounding (0 ms)
+[ RUN      ] fft_find_bin.out_of_range
+[       OK ] fft_find_bin.out_of_range (0 ms)
+[----------] 5 tests from fft_find_bin (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 5 tests from 1 test suite ran. (0 ms total)
+[  PASSED  ] 5 tests.

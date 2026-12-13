@@ -1,0 +1,21 @@
+Running main() from gmock_main.cc
+[==========] Running 6 tests from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 6 tests from altconfig_t_testing
+[ RUN      ] altconfig_t_testing.set_algos_success
+[       OK ] altconfig_t_testing.set_algos_success (0 ms)
+[ RUN      ] altconfig_t_testing.set_algos_fail
+[       OK ] altconfig_t_testing.set_algos_fail (0 ms)
+[ RUN      ] altconfig_t_testing.set_algo_success
+[       OK ] altconfig_t_testing.set_algo_success (0 ms)
+[ RUN      ] altconfig_t_testing.set_algo_fail
+[       OK ] altconfig_t_testing.set_algo_fail (0 ms)
+[ RUN      ] altconfig_t_testing.set_algos_fail_recovery_removes
+[       OK ] altconfig_t_testing.set_algos_fail_recovery_removes (0 ms)
+[ RUN      ] altconfig_t_testing.set_algos_fail_recovery_preserves
+[       OK ] altconfig_t_testing.set_algos_fail_recovery_preserves (0 ms)
+[----------] 6 tests from altconfig_t_testing (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 6 tests from 1 test suite ran. (0 ms total)
+[  PASSED  ] 6 tests.
