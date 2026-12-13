@@ -7,12 +7,15 @@
 #   sh /data/live-demo.sh noguard   the same openMHA settings straight on the sound card (MHAIOalsa), with
 #                                   QNX's launcher (SLM, restart at once) as the only repair, as before the guard
 #   sh /data/live-demo.sh back      the normal chain again (hearing-up.sh)
-# Add "auto" (sh live-demo.sh guard auto) to make the kills by themselves, about 10 s and 22 s after the
-# start, for a speaker who has no hand free; it ends at 32 s.
+# Add "auto" (sh live-demo.sh guard auto) to make the faults by themselves, for a speaker who has no hand
+# free: the openMHA being heard is killed about 10 s after the start, and both openMHAs during a seat-belt
+# chime at about 22 s (in noguard mode, two single kills).
+# Every fault is announced with a countdown (3, 2, 1, now) so the speaker can time the sentence.
 #
 # Then type a key and Enter (Enter alone = k):
 #   k  kill -9 the openMHA being heard        b  kill -9 both openMHAs (guard mode)
 #   s  SIGSTOP the openMHA being heard (a hang; guard mode)
+#   c  kill -9 both openMHAs while the car sends a seat-belt chime (guard mode)
 #   q  end, and print what each fault cost
 # After each fault the script prints the audio the sound card did not play around it (the virtio driver's own
 # byte counter against wall time, the meter of recovery-time.sh), and in guard mode what the guard played
@@ -37,14 +40,19 @@ stop_all() { slay -f slm hearing-panel hearing-scene mha-resmgr mha mha-b hearin
 
 # Before any fault the chain is whole again and has run 3 s: a key typed while the last fault was still
 # being measured waits for that, so no fault lands on an openMHA that has only just restarted.
-settle() { [ $MODE = guard ] && both; sleep 3; }
+settle() {
+    [ $MODE = guard ] && both
+    if [ "$1" = "no fault" ]; then sleep 3; return; fi
+    for n in 3 2 1; do echo "   $n"; sleep 1; done
+    echo "   now: $1"
+}
 
 # A fault and its cost. $1 = what was done ("no fault" measures the meter's own noise). The meter reads the
 # card's counter just before the fault, 4 s after it, and then once a second until a whole second has
 # played (at most 20 s), so a gap that has not ended yet is never under-counted. It reads seldom on purpose:
 # every reading starts processes, and on QEMU a poll every 0.1 s slows the very restarts it times.
 fault() {
-    settle
+    settle "$1"
     fb0=$(gs fallback); cv0=$(gs covered_by_standby); sl0=$(gs silent_blocks)
     s0=$(stamp); t=$(echo "$T0 $(now)" | awk '{printf "%.1f", $2 - $1}')
     echo "$(now) $1" >> /tmp/guard-faults.txt
@@ -52,6 +60,8 @@ fault() {
         "kill -9 the openMHA being heard") if [ $MODE = guard ]; then kill -9 $(gs client_pid); else slay -s KILL mha; fi ;;
         "kill -9 both openMHAs") slay -s KILL mha mha-b ;;
         "SIGSTOP the openMHA being heard") kill -STOP $(gs client_pid) ;;
+        "kill -9 both openMHAs during a seat-belt chime")
+            slay -s KILL mha mha-b; on -u 1505:1505 /data/hearing-alert -r 4 ;;
     esac >/dev/null 2>&1
     sleep 4; last=$(stamp); i=0
     while [ $i -lt 16 ]; do
@@ -74,22 +84,24 @@ keys() {
     T0=$(now); rm -f /tmp/guard-faults.txt
     fault "no fault"   # the meter's noise, to read the faults against
     if [ "$AUTO" = auto ]; then
-        say "automatic faults at 10 s and 22 s; talk now"
+        say "automatic faults at about 10 s and 22 s; talk now"
         while [ "$(echo "$T0 $(now)" | awk '{print int($2 - $1)}')" -lt 7 ]; do sleep 0.2; done
         fault "kill -9 the openMHA being heard"
-        while [ "$(echo "$T0 $(now)" | awk '{print int($2 - $1)}')" -lt 22 ]; do sleep 0.2; done
-        fault "kill -9 the openMHA being heard"
+        while [ "$(echo "$T0 $(now)" | awk '{print int($2 - $1)}')" -lt 19 ]; do sleep 0.2; done
+        if [ $MODE = guard ]; then fault "kill -9 both openMHAs during a seat-belt chime"
+        else fault "kill -9 the openMHA being heard"; fi
         while [ "$(echo "$T0 $(now)" | awk '{print int($2 - $1)}')" -lt 32 ]; do sleep 0.2; done
         return
     fi
-    echo "ready: k (or Enter) kills the openMHA you hear, b both, s hangs it, q ends"
+    echo "ready: k (or Enter) kills the openMHA you hear, b both, c both during a chime, s hangs it, q ends"
     while read k; do
         case ${k:-k} in
             k) fault "kill -9 the openMHA being heard" ;;
             b) [ $MODE = guard ] && fault "kill -9 both openMHAs" || echo "noguard has one openMHA: use k" ;;
             s) [ $MODE = guard ] && fault "SIGSTOP the openMHA being heard" || echo "noguard: use k" ;;
+            c) [ $MODE = guard ] && fault "kill -9 both openMHAs during a seat-belt chime" || echo "noguard: use k" ;;
             q) break ;;
-            *) echo "k, b, s or q" ;;
+            *) echo "k, b, c, s or q" ;;
         esac
     done
 }
