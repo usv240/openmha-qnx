@@ -9,7 +9,7 @@
 #   sh /data/live-demo.sh back      the normal chain again (hearing-up.sh)
 # Add "auto" (sh live-demo.sh guard auto) to make the faults by themselves, for a speaker who has no hand
 # free: the openMHA being heard is killed about 10 s after the start, and both openMHAs during a seat-belt
-# chime at about 22 s (in noguard mode, two single kills).
+# chime at about 26 s (in noguard mode, two single kills); it ends at 36 s.
 # Every fault is announced with a countdown (3, 2, 1, now) so the speaker can time the sentence.
 #
 # Then type a key and Enter (Enter alone = k):
@@ -84,13 +84,13 @@ keys() {
     T0=$(now); rm -f /tmp/guard-faults.txt
     fault "no fault"   # the meter's noise, to read the faults against
     if [ "$AUTO" = auto ]; then
-        say "automatic faults at about 10 s and 22 s; talk now"
+        say "automatic faults at about 10 s and 26 s; talk now"
         while [ "$(echo "$T0 $(now)" | awk '{print int($2 - $1)}')" -lt 7 ]; do sleep 0.2; done
         fault "kill -9 the openMHA being heard"
-        while [ "$(echo "$T0 $(now)" | awk '{print int($2 - $1)}')" -lt 19 ]; do sleep 0.2; done
+        while [ "$(echo "$T0 $(now)" | awk '{print int($2 - $1)}')" -lt 23 ]; do sleep 0.2; done
         if [ $MODE = guard ]; then fault "kill -9 both openMHAs during a seat-belt chime"
         else fault "kill -9 the openMHA being heard"; fi
-        while [ "$(echo "$T0 $(now)" | awk '{print int($2 - $1)}')" -lt 32 ]; do sleep 0.2; done
+        while [ "$(echo "$T0 $(now)" | awk '{print int($2 - $1)}')" -lt 36 ]; do sleep 0.2; done
         return
     fi
     echo "ready: k (or Enter) kills the openMHA you hear, b both, c both during a chime, s hangs it, q ends"
