@@ -58,8 +58,8 @@ and [#77](https://github.com/HoerTech-gGmbH/openMHA/pull/77),
 [#2](https://github.com/Midknight56/qnx-virtio-snd/pull/2) and [#3](https://github.com/Midknight56/qnx-virtio-snd/pull/3); what each holds is in [docs/porting.md](docs/porting.md).
 
 
-> openMHA, the hearing-research platform, running on QNX 8.0: on x86_64 and 64-bit ARM, with a guard that
-> keeps the sound playing through software faults.
+> openMHA, the hearing-research platform, running on QNX 8.0: on x86_64 and 64-bit ARM, proven on real
+> ARM hardware (AWS Graviton3), with a guard that keeps the sound playing through software faults.
 
 **Read on:** [listen in the browser](https://usv240.github.io/openmha-qnx/listen/) · [review in five minutes](JUDGES.md) · [checked by other people's tools](#checked-by-other-peoples-tools) · [the recalls, and each of their failures tried here](docs/impact.md) ·
 [what the listener hears after each fault](#what-the-listener-hears-when-something-breaks) ·
@@ -618,8 +618,9 @@ brings back the normal chain.
 
 ## Next steps
 
-- Real hardware: a Raspberry Pi 5 on QNX 8.0 with 1-2 ms blocks, where the delay table above projects the
-  live chain's delay coming down to a few milliseconds.
+- Live sound on a Raspberry Pi 5 on QNX 8.0 with 1-2 ms blocks, building on the Graviton3 run, where the
+  chain already runs 43 times faster than real time at 1 ms blocks; the delay table above projects the live
+  chain's delay coming down to a few milliseconds.
 - The upstream pull requests merged, so openMHA builds from QNX's own ports.
 - The room classifier trained on recorded rooms.
 

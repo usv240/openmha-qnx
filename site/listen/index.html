@@ -41,6 +41,7 @@
   audio { width: 100%; margin-top: 8px; }
   code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.92em; background: var(--step); padding: 1px 5px; border-radius: 4px; }
   .film video { background: var(--surface); }
+  .film { margin-bottom: 48px; }
   footer { color: var(--soft); font-size: 15px; margin-top: 48px; }
   footer p { max-width: 80ch; }
   @media (max-width: 760px) {
@@ -114,8 +115,16 @@
     <video controls muted loop playsinline preload="metadata" src="panel-faults.mp4"></video>
   </section>
 
+  <h2>Proven on QNX 8.0</h2>
+  <div class="tally" aria-label="Proven on QNX 8.0">
+    <div><a href="https://github.com/usv240/openmha-qnx/tree/main/docs/results/graviton">openMHA unit tests passing on real ARM hardware, QNX on AWS Graviton3</a><b>233 of 233</b></div>
+    <div><a href="https://github.com/usv240/openmha-qnx/tree/main/docs/results/graviton">faster than real time at 1 ms blocks, the hearing-aid chain on Graviton3</a><b>43&times;</b></div>
+    <div><a href="https://github.com/usv240/openmha-qnx#readme">on-target checks passing on x86_64 and 64-bit ARM</a><b>132 of 132</b></div>
+    <div><a href="https://github.com/usv240/openmha-qnx/blob/main/docs/independent-checks.md">fuzzed messages sent to the hearing resource manager by another entrant's tool</a><b>236,090</b></div>
+  </div>
+
   <footer>
-    <p>Recorded on QNX 8.0 in QEMU.
+    <p>Recorded on QNX 8.0 in QEMU; timed on QNX 8.0 on AWS Graviton3.
     <a href="https://github.com/usv240/openmha-qnx">Source</a> ·
     <a href="https://github.com/usv240/openmha-qnx/blob/main/JUDGES.md">Review in five minutes</a> ·
     <a href="../qnx-audio-qemu/">Codelab: sound on QNX 8.0 in QEMU</a> ·

@@ -26,6 +26,7 @@ which CI runs on every push.
 | Any supplier's processor gets the same protection through one header | [any-processor-qnx.txt](docs/results/any-processor-qnx.txt) | [`guard_client.h`](guard/guard_client.h), [`speech-lift.c`](guard/speech-lift.c) |
 | Three tools by other entrants (a fuzzer, an image auditor, a trace analyzer) found two problems, both fixed and measured | [independent-checks.md](docs/independent-checks.md), [fuzz](docs/results/fuzz-mha-resmgr-qnx.txt), [audit](docs/results/sentinel-qnx.txt), [trace](docs/results/tracelens-takeover-qnx.txt) | resfuzz, Sentinel, TraceLens |
 | The same chain runs on 64-bit ARM | [test-hearing-aarch64le.txt](docs/results/test-hearing-aarch64le.txt), [observe-aarch64le.txt](docs/results/observe-aarch64le.txt) | `ARCH=aarch64le` build |
+| On real ARM hardware (QNX OS 8.0.5 on AWS Graviton3): 233 of 233 unit tests, and the chain 43 times faster than real time at 1 ms blocks | [docs/results/graviton](docs/results/graviton) | [`run-unit-tests.sh`](target/run-unit-tests.sh), [`file-tests.sh`](target/file-tests.sh) |
 
 The full fault table, with how "missing" is measured and its noise, is in the
 [README](README.md#what-the-listener-hears-when-something-breaks).
@@ -66,6 +67,7 @@ QEMU in about 90 minutes, and [Build](README.md#build) and [Run](README.md#run) 
 
 ## Next steps
 
-The measurements here are from QNX 8.0 in QEMU on x86_64 and on 64-bit ARM (Cortex-A76, the Raspberry Pi 5's
-core). Next are real hardware with 1-2 ms blocks, the upstream pull requests merged, and the room classifier
-trained on recorded rooms ([Next steps](README.md#next-steps)).
+The chain runs on QNX 8.0 in QEMU on x86_64 and on 64-bit ARM (Cortex-A76, the Raspberry Pi 5's core), and
+on real ARM hardware, QNX on AWS Graviton3. Next are live sound on a Raspberry Pi 5 with 1-2 ms blocks, the
+upstream pull requests merged, and the room classifier trained on recorded rooms
+([Next steps](README.md#next-steps)).
