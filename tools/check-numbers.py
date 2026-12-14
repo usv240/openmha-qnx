@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """check-numbers.py - fail if a headline number in the README is not what the raw results say.
 
-Each claim below pairs a phrase in README.md with the line in docs/results (or docs/listen, docs/scene)
+"The README" here is README.md and docs/details.md (the full tables moved there), read as one text.
+Each claim below pairs a phrase in the README with the line in docs/results (or docs/listen, docs/scene)
 that it comes from. After a new results run, a stale README fails here instead of reaching a reader.
 Runs in CI with the Python standard library only.
 
@@ -40,7 +41,8 @@ CLAIMS = [
 
 
 def main() -> int:
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    # The README keeps the headline; docs/details.md keeps the full tables. Both are checked as one text.
+    readme = "\n".join((ROOT / p).read_text(encoding="utf-8") for p in ("README.md", "docs/details.md"))
     bad = 0
     for phrase, path, pattern, what in CLAIMS:
         if phrase not in readme:

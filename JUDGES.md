@@ -29,7 +29,7 @@ which CI runs on every push.
 | On real ARM hardware (QNX OS 8.0.5 on AWS Graviton3): 233 of 233 unit tests, and the chain 43 times faster than real time at 1 ms blocks | [docs/results/graviton](docs/results/graviton) | [`run-unit-tests.sh`](target/run-unit-tests.sh), [`file-tests.sh`](target/file-tests.sh) |
 
 The full fault table, with how "missing" is measured and its noise, is in the
-[README](README.md#what-the-listener-hears-when-something-breaks).
+[details page](docs/details.md#what-the-listener-hears-when-something-breaks).
 
 ## 3. Run something without QNX (1 minute)
 
