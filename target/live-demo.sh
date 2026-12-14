@@ -11,6 +11,8 @@
 # free: the openMHA being heard is killed about 10 s after the start, and both openMHAs during a seat-belt
 # chime at about 28 s (in noguard mode, two single kills); it ends at 38 s.
 # Every fault is announced with a countdown (3, 2, 1, now) so the speaker can time the sentence.
+# WAIT=n (default 16) caps the seconds spent waiting for a whole played second after a fault; on a slow
+# host a smaller cap keeps the faults on time (the guard's own counts do not depend on it).
 #
 # Then type a key and Enter (Enter alone = k):
 #   k  kill -9 the openMHA being heard        b  kill -9 both openMHAs (guard mode)
@@ -64,7 +66,7 @@ fault() {
             slay -s KILL mha mha-b; on -u 1505:1505 /data/hearing-alert -r 4 ;;
     esac >/dev/null 2>&1
     sleep 4; last=$(stamp); i=0
-    while [ $i -lt 16 ]; do
+    while [ $i -lt ${WAIT:-16} ]; do
         sleep 1; i=$((i+1)); cur=$(stamp)
         [ "$(missing "$last" "$cur")" -lt 50 ] && break
         last=$cur
